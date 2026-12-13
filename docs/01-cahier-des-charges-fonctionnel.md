@@ -214,7 +214,7 @@ La profondeur de réalisation est volontairement inégale : les modules 3, 4 et 
 |---|---|
 | Ouvert | Première détection d'une erreur type. Confiance faible si reconnue seulement par la réponse finale, moyenne si reconnue à une étape ou par un contrôle de notation ou de contexte. |
 | Confirmé | Deuxième occurrence de la même erreur type (confiance haute). |
-| Écarté | Activité discriminante ou de vérification réussie alors que le diagnostic est ouvert et qu'aucune intervention n'a eu lieu. |
+| Écarté | Activité discriminante ou de vérification réussie alors que le diagnostic est ouvert et qu'aucune intervention n'a eu lieu. La réussite d'un exercice d'entraînement ne suffit pas. |
 | En résolution | Toutes les activités de vérification d'une intervention réussies. |
 | Résolu | Activité discriminante réussie lors d'une séance ultérieure. |
 | Escaladé | Deux interventions en échec : signalé à l'enseignant, plus d'action automatique. |
@@ -223,7 +223,7 @@ La profondeur de réalisation est volontairement inégale : les modules 3, 4 et 
 
 **Règles métier — politique du tuteur** (pack `mastery_policy.yaml`).
 
-- RG-M5-02 Confiance faible ou moyenne → d'abord **vérifier l'hypothèse** : proposer une activité qui discrimine l'erreur type, non encore faite (ordre : discriminante, entraînement, puis vérification).
+- RG-M5-02 Confiance faible ou moyenne → d'abord **vérifier l'hypothèse** : proposer une activité qui discrimine l'erreur type, non encore faite (ordre : discriminante, entraînement, puis vérification). Si l'activité proposée est un exercice d'entraînement et qu'il est réussi, l'hypothèse reste ouverte et le tuteur propose ensuite une activité de vérification : une bonne réponse ne prouve pas la maîtrise.
 - RG-M5-03 Confiance haute → appliquer l'intervention de plus haute priorité du catalogue, non encore essayée, pour cette erreur type.
 - RG-M5-04 Après une intervention → proposer ses activités de vérification. Succès : « en résolution ». Échec : intervention suivante.
 - RG-M5-05 Deux échecs → « escaladé » ; recommandation adressée à l'enseignant.

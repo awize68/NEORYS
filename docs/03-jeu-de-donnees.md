@@ -14,19 +14,19 @@ data/
 │   ├── competencies.yaml       6 compétences (C1 à C6)
 │   ├── misconceptions.yaml     8 erreurs types et leurs détecteurs
 │   ├── interventions.yaml      7 interventions
-│   ├── activities.yaml         26 activités : 15 d'entraînement, 3 de remédiation, 8 de vérification
+│   ├── activities.yaml         27 activités : 15 d'entraînement, 3 de remédiation, 9 de vérification
 │   ├── assessments.yaml        1 contrôle de 6 questions sur 20 points
 │   └── mastery_policy.yaml     poids des preuves, états de maîtrise, politique du tuteur
 └── demo/                                   # données de DÉMONSTRATION (hors pack)
     ├── institution.yaml        établissement, utilisateurs, classe, cours, ressources
-    ├── learning_events.yaml    3 élèves fictifs, 3 séances, 45 traces avec leurs étapes
+    ├── learning_events.yaml    3 élèves fictifs, 4 séances, 47 traces avec leurs étapes
     ├── expected_states.yaml    GÉNÉRÉ : état attendu après chaque séance
     └── documents/              cours et contrôle au format DOCX, à importer dans la démo
 ```
 
 Le pack est indépendant des élèves : il pourrait être réutilisé par n'importe quel établissement. Les données de démonstration référencent le pack par les codes (`C3`, `M01`, `E10`).
 
-**Vérification.** `python tools/validate_pack.py` contrôle les références, vérifie avec SymPy chaque énoncé, solution, ligne de corrigé, représentation sur la droite graduée et réponse de contexte, puis rejoue les 45 traces et vérifie les erreurs détectées, les décisions du tuteur et, par non-régression, les états de maîtrise de `expected_states.yaml`. État actuel : **validation OK**.
+**Vérification.** `python tools/validate_pack.py` contrôle les références, vérifie avec SymPy chaque énoncé, solution, ligne de corrigé, représentation sur la droite graduée et réponse de contexte, puis rejoue les 47 traces et vérifie les erreurs détectées, les décisions du tuteur et, par non-régression, les états de maîtrise de `expected_states.yaml`. État actuel : **validation OK**.
 
 ## 2. Niveau et compétences
 
@@ -87,6 +87,7 @@ Prérequis : **P1** calculer avec les nombres relatifs ; **P2** développer et r
 | E13 | 3x > 9, droite graduée | x > 3 | C5, C6 | entraînement | M05 |
 | E14 | 3 € la séance, budget 20 € | 6 séances | C1, (C5), C6 | entraînement | M07 |
 | E15 | Vrai/faux : −4x > 8 ⇒ x > −2 | faux | C5 | discriminante | M02 |
+| E16 | Ticket de bus à 2 €, budget 15 € | 7 tickets | C6, (C5) | vérification | M07 |
 | R01 | Balance : x + 3 = 10 | 7 | C2 | remédiation | — |
 | R02 | Balance : 2x + 4 = 12 | 4 | C2, (C4) | remédiation | — |
 | R03 | Comparer 2x < 6 et −2x < 6 | x > −3 | C5 | remédiation | — |
@@ -133,7 +134,7 @@ Couverture : les six compétences sont évaluées ; C6 et C5 pèsent le plus (Q4
 | E11 4x ≥ −12 | correct | correct | correct |
 | E13 3x > 9 | « x > 3 », réponse seule | correct | x > 3 mais borne 3 incluse → **M05** |
 
-### Séance 2 (tutorat) et séance 3 (contrôle)
+### Séance 2 (tutorat), séance 3 (contrôle) et séance 4 (suivi d'Inès)
 
 | | Inès (A) | Tom (B) | Sami (C) |
 |---|---|---|---|
@@ -141,6 +142,7 @@ Couverture : les six compétences sont évaluées ; C6 et C5 pèsent le plus (Q4
 | Séance 2 | R01, R02 réussies ; V01, V02 réussies → M01 **en résolution** | E12 : x ≤ −5 → M02 **confirmée** → I02 ; R03, V03, E15 réussies → **en résolution** | V04 réussie → M05 **écartée** |
 | Contrôle (S3) | Q1 à Q5 justes ; Q6 sans conclusion → **M07** ouverte | tout juste | tout juste |
 | Après S3 | M01 **résolue** ; M07 ouverte → le tuteur propose E14 | M02 **résolue** | rien à signaler |
+| Suivi (S4) | E14 réussi : M07 **reste ouverte** (un exercice d'entraînement ne suffit pas) → vérification E16 réussie → M07 **écartée** | — | — |
 
 ### États de maîtrise calculés (extrait de `expected_states.yaml`)
 
@@ -149,6 +151,7 @@ Couverture : les six compétences sont évaluées ; C6 et C5 pèsent le plus (Q4
 | **Inès** après S1 | non observée | fragile | en cours | fragile | maîtrisée | en cours |
 | après S2 | non observée | en cours | en cours | en cours | maîtrisée | en cours |
 | après S3 | en cours | maîtrisée | maîtrisée | maîtrisée | maîtrisée | fragile |
+| après S4 | maîtrisée | maîtrisée | maîtrisée | maîtrisée | maîtrisée | en cours |
 | **Tom** après S1 | non observée | en cours | maîtrisée | en cours | fragile | en cours |
 | après S2 | non observée | en cours | maîtrisée | en cours | en cours | en cours |
 | après S3 | en cours | en cours | maîtrisée | maîtrisée | maîtrisée | maîtrisée |

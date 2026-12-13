@@ -122,19 +122,25 @@ Sami représente correctement x > −1 : borne −1 exclue, solutions à droite.
 
 **Étape 13. Résultats du contrôle.**
 Les réponses des trois élèves sont analysées par le même moteur.
-- Inès réussit Q2 et Q3 (transpositions correctes) : M01 passe à **résolu**. Mais sur Q6 elle trouve x ≤ 45/6 sans conclure : **M07** ouverte, et le tuteur propose l'activité E14.
+- Inès réussit Q2 et Q3 (transpositions correctes) : M01 passe à **résolu**. Mais sur Q6 elle trouve x ≤ 45/6 sans conclure : **M07** ouverte (confiance moyenne), et le tuteur propose l'exercice E14.
 - Tom réussit Q5 avec le changement de sens : M02 **résolu**.
 - Sami réussit tout.
 
-**Étape 14. Le tableau de bord final.**
+**Étape 14. Inès : une réussite ne suffit pas (séance 4).**
+*Écran : Espace élève Inès, puis fiche élève.* Inès réussit E14 (3 € la séance, 20 € : « 6 séances au maximum »).
+- [Règle] E14 est un exercice d'entraînement : sa réussite **ne suffit pas** à écarter l'hypothèse. M07 reste **ouverte** et le tuteur enchaîne sur l'activité de vérification **E16** (tickets de bus à 2 €, 15 €).
+- Inès répond « 7 tickets au maximum » : M07 est **écartée**, sans remédiation.
+> Message : « Une bonne réponse ne prouve pas la maîtrise. NEORYS demande une seconde preuve, ciblée, avant de conclure. »
+
+**Étape 15. Le tableau de bord final.**
 
 | | C1 | C2 | C3 | C4 | C5 | C6 |
 |---|---|---|---|---|---|---|
-| Inès | en cours | **maîtrisée** | maîtrisée | **maîtrisée** | maîtrisée | **fragile** (M07) |
+| Inès | **maîtrisée** | **maîtrisée** | maîtrisée | **maîtrisée** | maîtrisée | en cours |
 | Tom | en cours | en cours | maîtrisée | maîtrisée | **maîtrisée** | maîtrisée |
 | Sami | en cours | en cours | maîtrisée | maîtrisée | maîtrisée | maîtrisée |
 
-On clique sur « Inès › C2 › Pourquoi maîtrisée ? » : liste des preuves (trois erreurs M01 en séance 1, puis R01, R02, V01, V02 et Q2 réussies), poids cumulé, aucune erreur dans les trois dernières preuves, M01 résolue. Puis on ouvre le journal : chaque validation, diagnostic, décision et résultat est horodaté.
+On clique sur « Inès › C2 › Pourquoi maîtrisée ? » : liste des preuves (deux erreurs M01 en séance 1, puis R01, R02, V01, V02 et Q2 réussies), poids cumulé, aucune erreur dans les trois dernières preuves, M01 résolue. Puis on ouvre le journal : chaque validation, diagnostic, décision et résultat est horodaté.
 > Message de clôture : « NEORYS a compris le cours, structuré les compétences avec vous, identifié trois difficultés différentes, adapté l'aide, vérifié son effet, et vous rend compte de tout. Ajouter un chapitre de géométrie, c'est ajouter un nouveau pack, pas reconstruire l'application. »
 
 ---
@@ -148,8 +154,8 @@ On clique sur « Inès › C2 › Pourquoi maîtrisée ? » : liste des preuves 
 | Référentiel (liens compétences ↔ activités) | Étape 4 |
 | Analyse des erreurs (difficultés distinctes) | Étapes 5 et 6 |
 | Adaptation (interventions différentes) | Étapes 7 à 11 |
-| Suivi (mise à jour du profil) | Étapes 8, 13 et 14 |
-| Traçabilité | Étape 14 (journal, « Pourquoi ? ») |
+| Suivi (mise à jour du profil) | Étapes 8, 13, 14 et 15 |
+| Traçabilité | Étape 15 (journal, « Pourquoi ? ») |
 | Extensibilité | Message de clôture ; démonstration technique optionnelle : chargement d'un second pack |
 
 ## Annexe — Plan B

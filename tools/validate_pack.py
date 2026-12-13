@@ -402,6 +402,7 @@ def replay(pack, demo, comps, miscs, intvs, acts, items):
                     fail(f"{ev['id']} : erreur type {res['misconception']} attendue {exp.get('misconception')}")
                 if "rupture_line" in exp and res["rupture_line"] != exp["rupture_line"]:
                     fail(f"{ev['id']} : rupture ligne {res['rupture_line']} attendue {exp['rupture_line']}")
+                # (le contrôle diagnostics_after est fait plus bas, après la mise à jour des diagnostics)
                 for e in evidences_for(ev, it, res, miscs, policy):
                     evidence[e["competency"]].append(e)
                 log.append((ev["id"], it["id"], res["correct"], res["misconception"], res["detector"]))
@@ -439,6 +440,15 @@ def replay(pack, demo, comps, miscs, intvs, acts, items):
                         elif d["status"] == "resolving" and sid != d.get("resolving_since") and m in it.get(
                                 "discriminates", []):
                             d["status"] = "resolved"
+                if "next_after" in exp:
+                    recos = recommend(diags, tried, done_acts, comps, miscs, intvs, acts)
+                    got = [r.get("activity") or r.get("intervention") for r in recos]
+                    if got != exp["next_after"]:
+                        fail(f"{ev['id']} : le tuteur propose ensuite {got}, attendu {exp['next_after']}")
+                for m, status in exp.get("diagnostics_after", {}).items():
+                    got = diags.get(m, {}).get("status")
+                    if got != status:
+                        fail(f"{ev['id']} : diagnostic {m} = {got}, attendu {status}")
 
             # --- état après la séance + décision du tuteur
             def linked(c, statuses):
@@ -511,6 +521,7 @@ EXPECTED_DECISIONS = {
     ("U-S-A", "S3"): [("M07", "discriminating_activity", "E14")],
     ("U-S-B", "S3"): [],
     ("U-S-C", "S3"): [],
+    ("U-S-A", "S4"): [],  # E14 réussi n'écarte pas M07 ; c'est E16 (vérification) qui l'écarte
 }
 
 

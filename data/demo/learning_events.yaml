@@ -11,12 +11,14 @@
 #   context_answer  : conclusion dans le contexte (problèmes)
 #   fields / boolean: pour les activités d'identification, de vérification ou vrai/faux
 #   expect          : ANNOTATION DE RÉFÉRENCE (vérité terrain pour les tests), jamais lue par le moteur :
-#                       correct, misconception détectée, numéro de la ligne où l'équivalence se casse.
+#                       correct, misconception détectée, numéro de la ligne où l'équivalence se casse,
+#                       et éventuellement le statut attendu des diagnostics juste après la trace (diagnostics_after).
 
 sessions:
   - { id: S1, label: "Séance 1 — Activités diagnostiques", date: 2027-01-11 }
   - { id: S2, label: "Séance 2 — Tutorat adaptatif",      date: 2027-01-13 }
   - { id: S3, label: "Séance 3 — Contrôle n°1",            date: 2027-01-18 }
+  - { id: S4, label: "Séance 4 — Suivi après le contrôle",   date: 2027-01-20 }
 
 students:
   - id: U-S-A
@@ -184,3 +186,13 @@ events:
   - { id: LE-C-16, student: U-S-C, session: S3, assessment_item: A1-Q6, at: "2027-01-18T08:30:00",
       steps: ["6*x <= 45", "x <= 15/2"], context_answer: 7,
       expect: { correct: true } }
+
+  # ========================== SÉANCE 4 — SUIVI (Inès, M07) ==========================
+  # Le tuteur propose d'abord E14 (entraînement). Réussi, il NE suffit PAS à écarter M07 :
+  # l'hypothèse reste ouverte et le tuteur enchaîne sur l'activité de vérification E16.
+  - { id: LE-A-17, student: U-S-A, session: S4, activity: E14, at: "2027-01-20T10:02:00",
+      steps: ["3*x <= 20", "x <= 20/3"], context_answer: 6,
+      expect: { correct: true, diagnostics_after: { M07: open }, next_after: [E16] } }
+  - { id: LE-A-18, student: U-S-A, session: S4, activity: E16, at: "2027-01-20T10:07:00",
+      steps: ["2*x <= 15", "x <= 15/2"], context_answer: 7,
+      expect: { correct: true, diagnostics_after: { M07: rejected }, next_after: [] } }
