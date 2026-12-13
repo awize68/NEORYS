@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill, Tag } from "../components/ui";
 import { api, type ExtractedItemOut, type ResourceDetail } from "../lib/api";
-import { EXTRACTION_KIND, EXTRACTION_KIND_ORDER, RESOURCE_STATUS, TABLE_LABEL } from "../lib/labels";
+import { EXTRACTION_KIND, EXTRACTION_KIND_ORDER, EXTRACTION_KIND_PLURAL, RESOURCE_STATUS, TABLE_LABEL } from "../lib/labels";
 
 type Filter = "pending" | "validated" | "rejected" | "all";
 const KIND_TABLE: Record<string, string | null> = {
@@ -275,7 +275,7 @@ function ItemList({
         return (
           <section key={k}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {EXTRACTION_KIND[k]}s ({group.length})
+              {EXTRACTION_KIND_PLURAL[k]} ({group.length})
             </h3>
             <div className="space-y-2">
               {group.map((i) => (

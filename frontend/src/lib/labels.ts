@@ -101,6 +101,18 @@ export const EXTRACTION_KIND: Record<string, string> = {
   exercise: "Exercice",
 };
 
+export const EXTRACTION_KIND_PLURAL: Record<string, string> = {
+  objective: "Objectifs",
+  competency: "Compétences",
+  prerequisite: "Prérequis",
+  definition: "Définitions",
+  concept: "Notions",
+  misconception: "Erreurs types",
+  method: "Méthodes",
+  example: "Exemples",
+  exercise: "Exercices",
+};
+
 export const EXTRACTION_KIND_ORDER = [
   "objective",
   "competency",
