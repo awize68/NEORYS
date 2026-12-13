@@ -1,0 +1,273 @@
+// Client HTTP minimal de l'API NEORYS. Le jeton est conservé dans le stockage local du navigateur.
+
+const TOKEN_KEY = "neorys.token";
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const token = tokenStore.get();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const res = await fetch(path, { ...init, headers });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      const body = await res.json();
+      msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
+    } catch {
+      /* corps non JSON */
+    }
+    if (res.status === 401) tokenStore.clear();
+    throw new ApiError(res.status, msg);
+  }
+  return res.json() as Promise<T>;
+}
+
+// ---------------------------------------------------------------- types
+export type Role = "admin" | "teacher" | "student";
+export type MasteryState = "not_observed" | "fragile" | "in_progress" | "mastered";
+
+export interface Me {
+  id: string;
+  code: string | null;
+  role: Role;
+  display_name: string;
+  pseudonym: string | null;
+  username: string;
+  courses: { code: string; label: string }[];
+}
+
+export interface SessionRef {
+  code: string;
+  label: string;
+  date: string | null;
+}
+
+export interface CompetencyRef {
+  code: string;
+  label: string;
+}
+
+export interface Decision {
+  id: string;
+  student_id?: string;
+  student?: string;
+  misconception: string | null;
+  misconception_label?: string | null;
+  confidence?: string | null;
+  action: string;
+  intervention: string | null;
+  intervention_label: string | null;
+  activity: string | null;
+  activity_label?: string | null;
+  activity_statement?: string | null;
+  rationale: string | null;
+  rule: string | null;
+  status: string;
+  outcome: string | null;
+  session: string | null;
+}
+
+export interface Dashboard {
+  course: { code: string; label: string };
+  pack: { code: string; version: string; title: string };
+  sessions: SessionRef[];
+  session: string | null;
+  competencies: CompetencyRef[];
+  students: {
+    id: string;
+    code: string;
+    name: string;
+    pseudonym: string | null;
+    mastery: Record<string, MasteryState>;
+    diagnostics: { misconception: string; label: string; status: string; confidence: string }[];
+    needs_attention: boolean;
+    attention_reasons: string[];
+  }[];
+  distribution: Record<string, Partial<Record<MasteryState, number>>>;
+  class_misconceptions: { code: string; label: string; students: string[]; occurrences: number }[];
+  decisions: Decision[];
+  alerts: { competency: string; kind: string; message: string }[];
+}
+
+export interface Analysis {
+  correct: boolean;
+  core_correct: boolean;
+  with_steps: boolean;
+  rupture_line: number | null;
+  line_results: boolean[] | null;
+  line_solutions?: string[];
+  misconception: string | null;
+  misconception_label?: string | null;
+  detector: string | null;
+  expected_solution?: string | null;
+  student_solution?: string | null;
+  message?: string | null;
+  engine?: string;
+}
+
+export interface NumberLine {
+  bound: string;
+  closed: boolean;
+  side: "left" | "right";
+}
+
+export interface TraceEvent {
+  id: string;
+  code: string | null;
+  session: string | null;
+  occurred_at: string;
+  activity: { code: string; title: string; statement: string; role: string; type: string };
+  input_mode: string;
+  steps: string[] | null;
+  final_answer: string | null;
+  number_line: NumberLine | null;
+  context_answer: number | null;
+  boolean_answer: boolean | null;
+  form_answer: Record<string, string> | null;
+  via_recommendation: string | null;
+  analysis: Analysis | null;
+  evidence: { competency: string; polarity: number; weight: number; kind: string }[];
+}
+
+export interface DiagnosticOut {
+  id: string;
+  misconception: string | null;
+  label: string | null;
+  description: string | null;
+  likely_cause: string | null;
+  competencies: string[];
+  status: string;
+  confidence: string;
+  provenance: string;
+  opened_in: string | null;
+  transitions: { from: string | null; to: string; session: string | null; event: string | null; rule: string | null }[];
+  supports: string[];
+  contradicts: string[];
+}
+
+export interface MasteryRow {
+  session?: string | null;
+  state: MasteryState;
+  positive_weight: number;
+  evidence_count: number;
+  explanation: string | null;
+}
+
+export interface StudentProfile {
+  student: { id: string; code: string | null; name: string; pseudonym: string | null };
+  course: { code: string; label: string };
+  sessions: SessionRef[];
+  session: string | null;
+  competencies: CompetencyRef[];
+  mastery: Record<string, MasteryRow>;
+  history: Record<string, MasteryRow[]>;
+  diagnostics: DiagnosticOut[];
+  recommendations: Decision[];
+  events: TraceEvent[];
+}
+
+export interface WhyOut {
+  competency: CompetencyRef;
+  state: MasteryState;
+  explanation: string;
+  policy: { version: number; window: number; weights: Record<string, number> };
+  evidence: {
+    event: string | null;
+    session: string | null;
+    activity: string;
+    kind: string;
+    polarity: number;
+    weight: number;
+    misconception: string | null;
+    in_window: boolean;
+  }[];
+}
+
+export interface ReferentialCompetency {
+  code: string;
+  label: string;
+  description: string;
+  criteria: string[];
+  requires: string[];
+  prerequisites: string[];
+  concepts: string[];
+  depth: number;
+  misconceptions: string[];
+  interventions: string[];
+  activities: { code: string; title: string; statement: string; role: string; link: string; discriminates: string[] }[];
+  assessment_items: { code: string; statement: string; points: number | null }[];
+  coverage: { activities: number; discriminating: number; verification: number; assessed: boolean };
+  validation_status: string;
+  provenance_type: string;
+  provenance_ref: string | null;
+  version: number;
+}
+
+export interface Referential {
+  pack: { code: string; version: string; title: string; level: Record<string, string>; domain_engine: string };
+  competencies: ReferentialCompetency[];
+  concepts: { code: string; label: string; definition: string }[];
+  prerequisites: { code: string; label: string; description: string; indicators: string[] }[];
+  misconceptions: {
+    code: string;
+    label: string;
+    description: string;
+    likely_cause: string;
+    competencies: string[];
+    detectors: { type: string; mutation?: string; rule?: string }[];
+    interventions: string[];
+    discriminated_by: string[];
+    validation_status: string;
+  }[];
+  interventions: {
+    code: string;
+    label: string;
+    kind: string;
+    targets: string[];
+    explanation: string;
+    activities: string[];
+    verification: string[];
+    priority: number;
+  }[];
+}
+
+export interface PreviewOut {
+  activity: { code: string; statement: string; type: string; role: string };
+  engine: string;
+  analysis: Analysis & { line_solutions: string[]; unreadable_line: number | null };
+  misconception: {
+    code: string;
+    label: string;
+    description: string;
+    likely_cause: string;
+    interventions: { code: string; label: string }[];
+  } | null;
+  evidence: { competency: string; polarity: number; weight: number; kind: string }[];
+}
+
+export interface SandboxActivity {
+  code: string;
+  title: string;
+  statement: string;
+  type: string;
+  role: string;
+  relation: string;
+  worked_solution: string[];
+  has_number_line: boolean;
+  has_context: boolean;
+}

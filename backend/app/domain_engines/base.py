@@ -1,0 +1,80 @@
+"""Interface commune des moteurs de domaine.
+
+Un moteur de domaine sait vérifier, de façon DÉTERMINISTE, les réponses d'une discipline
+(algèbre, géométrie, physique...). Le cœur pédagogique ne connaît que cette interface
+et le résultat `Analysis` : il ne lit jamais les champs `math` / `expected` d'une activité.
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.packs.schema import Activity, Misconception
+
+
+@dataclass
+class Response:
+    """Réponse brute d'un élève, telle que saisie (champ `LearningEvent`)."""
+
+    steps: list[str] = field(default_factory=list)
+    final_answer: str | None = None
+    number_line: dict[str, Any] | None = None
+    context_answer: Any = None
+    boolean: bool | None = None
+    fields: dict[str, Any] | None = None
+
+    @classmethod
+    def from_mapping(cls, d: dict[str, Any]) -> Response:
+        return cls(
+            steps=list(d.get("steps") or []),
+            final_answer=d.get("final_answer"),
+            number_line=d.get("number_line"),
+            context_answer=d.get("context_answer"),
+            boolean=d.get("boolean"),
+            fields=d.get("fields"),
+        )
+
+
+@dataclass
+class Analysis:
+    """Résultat de l'analyse d'une réponse : la seule chose que le cœur consomme."""
+
+    correct: bool = False
+    core_correct: bool = False
+    """Le résultat mathématique est juste (indépendamment de la représentation ou du contexte)."""
+    with_steps: bool = False
+    rupture_line: int | None = None
+    """Index (0 = 1re ligne) de la première ligne non équivalente à la précédente."""
+    misconception: str | None = None
+    detector: str | None = None
+    line_results: list[bool] = field(default_factory=list)
+    """Pour chaque ligne : True si elle a les mêmes solutions que la précédente (ou l'énoncé)."""
+    line_solutions: list[str] = field(default_factory=list)
+    """Ensemble des solutions de chaque ligne, pour l'affichage et l'explication."""
+    expected_solution: str | None = None
+    student_solution: str | None = None
+    unreadable_line: int | None = None
+    message: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+
+class DomainEngine(ABC):
+    id: str
+    version: str
+
+    @abstractmethod
+    def check_activity(self, activity: Activity) -> list[str]:
+        """Vérifie la cohérence mathématique d'une activité du pack. Renvoie les erreurs."""
+
+    @abstractmethod
+    def check_misconception(self, misconception: Misconception) -> list[str]:
+        """Vérifie que l'exemple d'une erreur type est reconnu par ses propres détecteurs."""
+
+    @abstractmethod
+    def analyze(
+        self, activity: Activity, response: Response, misconceptions: dict[str, Misconception]
+    ) -> Analysis:
+        """Analyse une réponse d'élève de façon déterministe."""

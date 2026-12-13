@@ -4,7 +4,9 @@
 
 Ce dépôt contient le **premier noyau fonctionnel** de NEORYS : un PoC sur le chapitre « équations et inéquations du premier degré », conçu pour devenir la base de la plateforme complète.
 
-## État actuel : étape 1, conception
+## État actuel : étape 2, squelette applicatif
+
+L'application est navigable de bout en bout sur le scénario de démonstration (Inès, Tom, Sami) : tableau de bord enseignant, fiche élève avec le « Pourquoi ? » de chaque état, référentiel, et analyse ligne à ligne d'une réponse.
 
 | Livrable | Emplacement |
 |---|---|
@@ -15,7 +17,48 @@ Ce dépôt contient le **premier noyau fonctionnel** de NEORYS : un PoC sur le c
 | Scénario de démonstration pas à pas | [docs/04-scenario-demonstration.md](docs/04-scenario-demonstration.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
-| Vérification du pack et rejeu du scénario | [tools/validate_pack.py](tools/validate_pack.py) |
+| API FastAPI, cœur pédagogique, moteur SymPy, migrations | [backend/](backend/README.md) |
+| Application React | [frontend/](frontend/README.md) |
+
+## Démarrage rapide (Windows 11 + WSL2 + Docker Desktop)
+
+1. Installer **Docker Desktop** et activer l'intégration WSL2 (Paramètres › Resources › WSL integration › Ubuntu).
+2. Dans un terminal **Ubuntu (WSL)**, cloner le dépôt **dans le système de fichiers Linux** (par exemple `~/code/neorys`), pas dans `/mnt/c/...` : c'est beaucoup plus rapide et le rechargement à chaud fonctionne.
+   ```bash
+   git clone https://github.com/awize68/neorys.git ~/code/neorys
+   cd ~/code/neorys
+   docker compose up --build
+   ```
+3. Ouvrir **http://localhost:5173** et choisir un compte de démonstration (mot de passe `demo`) :
+
+   | Identifiant | Rôle | Ce qu'on voit |
+   |---|---|---|
+   | `martin` | enseignante (Mme Martin) | tableau de bord de la 3e A, fiches élèves, référentiel |
+   | `ines`, `tom`, `sami` | élèves | leur parcours, et « M'exercer » pour envoyer une nouvelle réponse |
+   | `admin` | administration | réinitialiser la démo, recharger le pack, journal |
+
+Au premier démarrage, le backend applique les migrations Alembic puis charge le pack et les 45 traces de démonstration. L'API est documentée sur **http://localhost:8000/docs**.
+
+Si le dépôt est malgré tout sous `/mnt/c/...` (dossier Windows), activer la scrutation des fichiers :
+```bash
+CHOKIDAR_USEPOLLING=true WATCHFILES_FORCE_POLLING=true docker compose up --build
+```
+
+Commandes utiles :
+```bash
+docker compose exec backend python -m pytest                 # tests du backend (base neorys_test)
+docker compose exec backend python -m app.cli reset-demo     # remettre la démo à zéro
+docker compose exec backend python -m app.cli validate-pack  # vérifier le pack (références + SymPy)
+docker compose down -v                                       # tout arrêter et effacer la base
+```
+
+## Parcours de démonstration conseillé
+
+1. `martin` › Tableau de bord › **Après séance 1** : trois élèves, trois erreurs différentes, et les décisions du tuteur (I01 pour Inès, E12 pour Tom, V04 pour Sami). Bandeau : C1 n'a pas été observée.
+2. Cliquer sur **Inès** › ouvrir la trace LE-A-01 : la ligne 2 est en rouge, M01 reconnue par une transformation fautive.
+3. Passer **Après séance 2** puis **3** : C2 passe de « fragile » à « en cours » (pas de maîtrise le jour de la remédiation), puis « maîtrisée ». Bouton **Pourquoi ?** sur C2 : la liste des preuves et la règle.
+4. **Référentiel** › C5 : prérequis, erreur type M02, intervention I02, activités discriminantes, question Q5 du contrôle.
+5. **Analyser une réponse** : saisir librement des étapes (`3x + 5 = 20`, `3x = 20 + 5`…) et voir le diagnostic en direct.
 
 ## Principes
 
@@ -24,7 +67,7 @@ Ce dépôt contient le **premier noyau fonctionnel** de NEORYS : un PoC sur le c
 - Tout porte une **provenance** et un **statut de validation** (proposé, validé, à réviser, rejeté).
 - Un chapitre est un **pack de données** : ajouter un chapitre ne modifie pas le cœur.
 
-## Vérifier le jeu de données
+## Vérifier le jeu de données (outil de conception)
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -39,8 +82,9 @@ python tools/validate_pack.py --write    # régénère data/demo/expected_states
 docs/       conception
 data/       packs de chapitre et données de démonstration
 tools/      outils de conception (validation, rejeu)
-backend/    API FastAPI (étape 2)
-frontend/   application React + TypeScript + Tailwind (étape 2)
+backend/    API FastAPI, cœur pédagogique, moteur SymPy, migrations Alembic, tests pytest
+frontend/   application React + TypeScript + Vite + Tailwind
+docker/     initialisation de PostgreSQL (base de test)
 ```
 
 Stack cible : React + TypeScript + Tailwind, Python + FastAPI, PostgreSQL + pgvector, SymPy, Docker Compose. Développement sous Windows 11 + WSL2 (Ubuntu) + Docker Desktop.

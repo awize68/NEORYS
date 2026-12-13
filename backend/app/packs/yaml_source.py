@@ -1,0 +1,170 @@
+"""Lecture et validation d'un pack de chapitre depuis ses fichiers YAML."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import ValidationError
+
+from app.domain_engines import get_engine
+from app.packs.schema import (
+    Activity,
+    Assessment,
+    Competency,
+    Concept,
+    ConceptRelation,
+    Intervention,
+    MasteryPolicy,
+    Misconception,
+    Pack,
+    PackManifest,
+    Prerequisite,
+)
+
+
+class PackInvalid(Exception):
+    def __init__(self, errors: list[str]):
+        super().__init__(f"{len(errors)} erreur(s) dans le pack :\n- " + "\n- ".join(errors))
+        self.errors = errors
+
+
+def _load(path: Path) -> Any:
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def _with_defaults(raw: dict, key: str) -> list[dict]:
+    """Applique le bloc `defaults` d'un fichier du pack à chacun de ses objets."""
+    defaults = raw.get("defaults", {}) or {}
+    return [{**defaults, **obj} for obj in raw.get(key, [])]
+
+
+def read_pack_dir(pack_dir: Path | str) -> Pack:
+    """Lit un pack. Lève PackInvalid si un fichier ne respecte pas le schéma."""
+    pack_dir = Path(pack_dir)
+    try:
+        manifest = PackManifest.model_validate(_load(pack_dir / "pack.yaml"))
+        files = manifest.files
+        raw = {k: _load(pack_dir / files[k]) for k in (
+            "concepts", "prerequisites", "competencies", "misconceptions", "interventions",
+            "activities", "assessments", "mastery_policy")}
+        assessments = {}
+        for a in _with_defaults(raw["assessments"], "assessments"):
+            a["items"] = [{**it, "role": "assessment", "assessment_id": a["id"]} for it in a["items"]]
+            assessments[a["id"]] = Assessment.model_validate(a)
+        course_path = pack_dir / files.get("course", "course.md")
+        pack = Pack(
+            manifest=manifest,
+            concepts={c["id"]: Concept.model_validate(c) for c in _with_defaults(raw["concepts"], "concepts")},
+            concept_relations=[ConceptRelation.model_validate(r) for r in raw["concepts"].get("relations", [])],
+            prerequisites={p["id"]: Prerequisite.model_validate(p)
+                           for p in _with_defaults(raw["prerequisites"], "prerequisites")},
+            competencies={c["id"]: Competency.model_validate(c)
+                          for c in _with_defaults(raw["competencies"], "competencies")},
+            misconceptions={m["id"]: Misconception.model_validate(m)
+                            for m in _with_defaults(raw["misconceptions"], "misconceptions")},
+            interventions={i["id"]: Intervention.model_validate(i)
+                           for i in _with_defaults(raw["interventions"], "interventions")},
+            activities={a["id"]: Activity.model_validate(a)
+                        for a in _with_defaults(raw["activities"], "activities")},
+            assessments=assessments,
+            policy=MasteryPolicy.model_validate(raw["mastery_policy"]),
+            course_markdown=course_path.read_text(encoding="utf-8") if course_path.exists() else None,
+        )
+    except (ValidationError, KeyError, FileNotFoundError) as exc:
+        raise PackInvalid([f"lecture du pack : {exc}"]) from exc
+    return pack
+
+
+@dataclass
+class PackReport:
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+
+def validate_pack(pack: Pack) -> PackReport:
+    """Cohérence des références + vérification mathématique par le moteur de domaine."""
+    r = PackReport()
+    fail = r.errors.append
+    comps, miscs, intvs = pack.competencies, pack.misconceptions, pack.interventions
+    acts, items = pack.activities, pack.items
+
+    all_ids = [*pack.concepts, *pack.prerequisites, *comps, *miscs, *intvs, *acts, *items]
+    dup = sorted({i for i in all_ids if all_ids.count(i) > 1})
+    if dup:
+        fail(f"identifiants dupliqués : {dup}")
+    for rel in pack.concept_relations:
+        for k in (rel.from_, rel.to):
+            if k not in pack.concepts:
+                fail(f"relation de notion vers {k} inconnu")
+    for c in comps.values():
+        for k in c.concepts:
+            if k not in pack.concepts:
+                fail(f"{c.id} : notion {k} inconnue")
+        for p in c.prerequisites:
+            if p not in pack.prerequisites:
+                fail(f"{c.id} : prérequis {p} inconnu")
+        for q in c.requires:
+            if q not in comps:
+                fail(f"{c.id} : compétence requise {q} inconnue")
+    for m in miscs.values():
+        for c in m.competencies:
+            if c not in comps:
+                fail(f"{m.id} : compétence {c} inconnue")
+        for i in m.interventions:
+            if i not in intvs:
+                fail(f"{m.id} : intervention {i} inconnue")
+    for i in intvs.values():
+        for m in i.targets:
+            if m not in miscs:
+                fail(f"{i.id} : erreur type {m} inconnue")
+        for a in i.activities + i.verification:
+            if a not in acts:
+                fail(f"{i.id} : activité {a} inconnue")
+    for a in list(acts.values()) + list(items.values()):
+        for c in a.competencies:
+            if c.id not in comps:
+                fail(f"{a.id} : compétence {c.id} inconnue")
+        for m in a.discriminates:
+            if m not in miscs:
+                fail(f"{a.id} : erreur type {m} inconnue")
+    _check_acyclic(pack, fail)
+
+    engine = get_engine(pack.manifest.domain_engine.id)
+    for a in list(acts.values()) + list(items.values()):
+        r.errors.extend(engine.check_activity(a))
+    for m in miscs.values():
+        r.errors.extend(engine.check_misconception(m))
+    return r
+
+
+def _check_acyclic(pack: Pack, fail) -> None:
+    state: dict[str, int] = {}
+
+    def visit(c: str) -> None:
+        if state.get(c) == 1:
+            fail(f"cycle dans le graphe des compétences autour de {c}")
+            return
+        if state.get(c) == 2:
+            return
+        state[c] = 1
+        for q in pack.competencies[c].requires:
+            if q in pack.competencies:
+                visit(q)
+        state[c] = 2
+
+    for c in pack.competencies:
+        visit(c)
+
+
+def read_and_validate(pack_dir: Path | str) -> Pack:
+    pack = read_pack_dir(pack_dir)
+    report = validate_pack(pack)
+    if not report.ok:
+        raise PackInvalid(report.errors)
+    return pack

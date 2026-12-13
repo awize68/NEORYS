@@ -1,0 +1,76 @@
+"""Commandes d'administration.
+
+    python -m app.cli validate-pack [chemin]   vérifie un pack (références + SymPy), sans base
+    python -m app.cli load-pack [chemin]       charge ou met à jour un pack en base
+    python -m app.cli reset-demo               base de démonstration complète (efface tout)
+    python -m app.cli seed-demo --if-empty     idem, seulement si la base est vide (démarrage Docker)
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from app.config import get_settings
+from app.db import session_factory
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m app.cli")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    v = sub.add_parser("validate-pack")
+    v.add_argument("path", nargs="?")
+    lp = sub.add_parser("load-pack")
+    lp.add_argument("path", nargs="?")
+    sub.add_parser("reset-demo")
+    sd = sub.add_parser("seed-demo")
+    sd.add_argument("--if-empty", action="store_true")
+    args = ap.parse_args(argv)
+    s = get_settings()
+
+    if args.cmd == "validate-pack":
+        from app.packs.yaml_source import PackInvalid, read_pack_dir, validate_pack
+
+        try:
+            pack = read_pack_dir(Path(args.path or s.pack_dir))
+        except PackInvalid as exc:
+            print(exc)
+            return 1
+        report = validate_pack(pack)
+        if report.ok:
+            print(f"Pack {pack.manifest.id} v{pack.manifest.version} : validation OK "
+                  f"({len(pack.competencies)} compétences, {len(pack.misconceptions)} erreurs types, "
+                  f"{len(pack.activities)} activités, {len(pack.items)} questions).")
+            return 0
+        print("\n".join(f"- {e}" for e in report.errors))
+        return 1
+
+    db = session_factory()()
+    try:
+        if args.cmd == "load-pack":
+            from app.packs.loader import load_pack
+
+            report = load_pack(db, Path(args.path or s.pack_dir))
+            db.commit()
+            print(report.summary())
+        elif args.cmd == "reset-demo":
+            from app.services.seed import reset_demo
+
+            report = reset_demo(db)
+            print(report.summary())
+            print("Base de démonstration prête.")
+        elif args.cmd == "seed-demo":
+            from app.services.seed import is_empty, reset_demo
+
+            if args.if_empty and not is_empty(db):
+                print("Base déjà initialisée : rien à faire.")
+                return 0
+            print(reset_demo(db).summary())
+            print("Base de démonstration prête.")
+    finally:
+        db.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

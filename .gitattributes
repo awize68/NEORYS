@@ -1,0 +1,4 @@
+# Fins de ligne LF dans le dépôt, même depuis Windows (les scripts shell en dépendent).
+* text=auto eol=lf
+*.docx binary
+*.png binary
