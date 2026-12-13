@@ -1,0 +1,69 @@
+# Vérité terrain — fn02-fiche-exercices-fonctions.pdf
+
+document:
+  fichier: fn02-fiche-exercices-fonctions.pdf
+  format: pdf
+  type: exercices
+  referentiel: data/corpus/fonctions-lineaires-affines/referentiel-reference.yaml
+  enseignant_fictif: M. Garnier
+  style: "Fiche d'exercices sans barème, avec deux graphiques à lire placés à droite de l'énoncé (mise en page en deux colonnes)."
+  texte_extractible: true
+  particularites:
+    - "Les exercices 2 et 6 reposent ENTIÈREMENT sur un graphique (image sans texte) : l'IA ne peut pas en connaître les réponses ; elle doit tout de même rattacher les questions aux compétences (FC3, FC5). Les réponses ci-dessous sont celles des fonctions qui ont servi à tracer les courbes."
+    - "Indices Unicode dans les noms de fonctions (f₁ … f₆, p₁, p₂)."
+    - "L'exercice 7 relie deux chapitres : il mobilise aussi l'inéquation 9x > 30 + 6x (compétences C5 et C6 du pack équations)."
+    - "L'exercice 3 contient deux pièges classiques : f₅(x) = 7 (constante, donc affine) et f₆(x) = 2(x + 1) − 2 (linéaire après développement)."
+
+attendu:
+  objectifs: []
+  notions: []
+  notions_optionnelles: [FK02, FK03, FK06, FK07, FK10, FK11, FK12, FK15]
+
+  competences:
+    - { ref: FC2, role: main, passage: "Déterminer l'antécédent de 1 par f" }
+    - { ref: FC3, role: main, passage: "Lire les antécédents de 0 par g" }
+    - { ref: FC4, role: main, passage: "baisse tous ses prix de 30 %" }
+    - { ref: FC5, role: main, passage: "Lire l'ordonnée à l'origine de chaque droite" }
+    - { ref: FC6, role: main, passage: "Déterminer la fonction affine f telle que f(2) = 1 et f(5) = 10" }
+    - { ref: FC1, role: secondary, passage: "dire si elle est linéaire, affine, ou ni l'un ni l'autre" }
+
+  prerequis: []
+  prerequis_optionnels: [FP2, FP3, FP4]
+
+  erreurs_types: []
+  erreurs_types_optionnelles: [FM01, FM02, FM04, FM07, FM08]
+
+  items:
+    - id: "1"
+      sous_items:
+        - { id: "1a-0", type: calcul, math: "-2*0 + 5", reponse: "5", competences: [{ ref: FC2, role: main }] }
+        - { id: "1a-3", type: calcul, math: "-2*3 + 5", reponse: "-1", competences: [{ ref: FC2, role: main }] }
+        - { id: "1a-m1", type: calcul, math: "-2*(-1) + 5", reponse: "7", competences: [{ ref: FC2, role: main }] }
+        - { id: "1b", type: equation, math: "-2*x + 5 = 1", reponse: "2", competences: [{ ref: FC2, role: main }], erreurs_discriminees: [FM01] }
+    - id: "2"
+      fonction_tracee: "x**2/2 - 2"
+      sous_items:
+        - { id: "2a", type: calcul, math: "2**2/2 - 2", reponse: "0", competences: [{ ref: FC3, role: main }], erreurs_discriminees: [FM02] }
+        - { id: "2b", type: antecedents, math: "x**2/2 - 2 = 0", solutions: ["-2", "2"], competences: [{ ref: FC3, role: main }], erreurs_discriminees: [FM01, FM08] }
+        - { id: "2c", type: antecedents, math: "x**2/2 - 2 = -2", solutions: ["0"], competences: [{ ref: FC3, role: main }] }
+        - { id: "2d", type: antecedents, math: "x**2/2 - 2 = 6", solutions: ["-4", "4"], competences: [{ ref: FC3, role: main }] }
+    - { id: "3", type: ouvert, reponse: "f₁ linéaire (donc affine) ; f₂ affine ; f₃ ni l'un ni l'autre ; f₄ linéaire ; f₅ affine (constante) ; f₆ linéaire (2x)", competences: [{ ref: FC1, role: main }, { ref: FC5, role: main }], erreurs_discriminees: [FM04] }
+    - id: "4"
+      sous_items:
+        - { id: "4a", type: ouvert, reponse: "p(x) = 0,7x ; p est linéaire", competences: [{ ref: FC4, role: main }], erreurs_discriminees: [FM07] }
+        - { id: "4b", type: calcul, math: "Rational(7,10)*80", reponse: "56", competences: [{ ref: FC4, role: main }] }
+        - { id: "4c", type: equation, math: "Rational(7,10)*x = 35", reponse: "50", competences: [{ ref: FC4, role: main }, { ref: FC2, role: main }], erreurs_discriminees: [FM01] }
+    - { id: "5", type: affine_deux_points, couples: [["2", "1"], ["5", "10"]], reponse: "3*x - 5", competences: [{ ref: FC6, role: main }], erreurs_discriminees: [FM05] }
+    - id: "6"
+      droites_tracees: ["2*x + 1", "-x + 3"]
+      sous_items:
+        - { id: "6a", type: ouvert, reponse: "d1 : 1 ; d2 : 3", competences: [{ ref: FC5, role: main }], erreurs_discriminees: [FM03] }
+        - { id: "6b", type: ouvert, reponse: "d1 : 2 ; d2 : −1", competences: [{ ref: FC5, role: main }] }
+        - { id: "6c", type: ouvert, reponse: "f(x) = 2x + 1 ; g(x) = −x + 3", competences: [{ ref: FC5, role: main }], erreurs_discriminees: [FM03] }
+    - id: "7"
+      sous_items:
+        - { id: "7a", type: ouvert, reponse: "p₁(x) = 9x ; p₂(x) = 30 + 6x", competences: [{ ref: FC4, role: main }, { ref: FC6, role: main }] }
+        - { id: "7b", type: representation, reponse: "deux droites, la première passe par l'origine", competences: [{ ref: FC5, role: main }] }
+        - { id: "7c", type: inequation, math: "9*x > 30 + 6*x", reponse: "x > 10", contexte: { entier: true, entier_min: 11, conclusion: "à partir de 11 séances" }, competences: [{ ref: FC6, role: main }], liens_autre_chapitre: ["maths-equations-inequations-1#C5", "maths-equations-inequations-1#C6"] }
+
+ne_doit_pas_etre_extrait: []

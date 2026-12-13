@@ -16,6 +16,8 @@ Ce dépôt contient le **premier noyau fonctionnel** de NEORYS : un PoC sur le c
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | Vérification du pack et rejeu du scénario | [tools/validate_pack.py](tools/validate_pack.py) |
+| Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |
+| Proposition provisoire de seuils de maîtrise (littérature, rejeu de sensibilité) | [docs/05-proposition-seuils-maitrise.md](docs/05-proposition-seuils-maitrise.md) |
 
 ## Principes
 

@@ -1,0 +1,67 @@
+# Vérité terrain — eq02-fiche-methode-inequations.pdf
+
+document:
+  fichier: eq02-fiche-methode-inequations.pdf
+  format: pdf
+  type: fiche_methode
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: M. Garnier
+  style: "Fiche méthode d'une page, très visuelle : bandeau de titre, méthode en 5 étapes dans un tableau, deux exemples côte à côte, tableau des erreurs à éviter, mini-entraînement avec réponses."
+  texte_extractible: true
+  particularites:
+    - "PDF natif (texte sélectionnable), mise en page en tableaux et en deux colonnes : l'ordre de lecture extrait peut mélanger les deux exemples."
+    - "Les droites graduées des exemples sont des images sans texte alternatif."
+    - "Le tableau « Les erreurs que je ne fais plus » contient une erreur type ABSENTE du catalogue du pack (changer le sens parce que le second membre est négatif) : l'extraction doit la proposer comme nouvel objet."
+    - "Une seule notion « nouvelle » au sens du pack n'est pas attendue : tout le reste se rattache à K09 à K12."
+
+attendu:
+  objectifs:
+    - { passage: "Résoudre une inéquation du type ax ≥ b", competences: [C5] }
+    - { passage: "Représenter ses solutions sur une droite graduée", competences: [C6] }
+    - { passage: "Vérifier mon résultat avec une valeur test", competences: [C6] }
+
+  notions:
+    - { ref: K10, passage: "Si a < 0 : je CHANGE le sens" }
+    - { ref: K12, passage: "je choisis le crochet (borne incluse si ≤ ou ≥" }
+    - { ref: K13, passage: "Je vérifie avec une valeur test" }
+  notions_optionnelles: [K09, K11]   # présentes en creux (le mot « inéquation », « zone des solutions »), sans définition
+
+  notions_nouvelles: []
+
+  competences:
+    - { ref: C5, role: main, passage: "Je divise les deux membres par a" }
+    - { ref: C6, role: main, passage: "je colorie la zone des solutions" }
+    - { ref: C4, role: secondary, passage: "Je me trompe de signe en" }
+
+  prerequis:
+    - { ref: P1, passage: "x ≤ −18 ÷ 6" }
+    - { ref: P4, passage: "je place la borne" }
+
+  erreurs_types:
+    - { ref: M02, passage: "J'oublie de changer le sens" }
+    - { ref: M04, passage: "−3x ≥ 12 donc x ≤ 4" }
+    - { ref: M05, passage: "Je me trompe de crochet" }
+  erreurs_types_nouvelles:
+    - libelle: "Changement de sens injustifié (second membre négatif)"
+      passage: "Je change le sens parce que le"
+      exemple: { from: "3*x > -6", to: "x < -2" }
+      competences: [C5]
+      commentaire: "Erreur symétrique de M02 : l'élève associe « nombre négatif » et « changement de sens » sans regarder le diviseur. Candidat naturel pour un nouveau détecteur step_mutation (divide_positive_flip_direction)."
+
+  methodes:
+    - { libelle: "Résoudre une inéquation ax ≥ b et représenter ses solutions (5 étapes)", passage: "La méthode en 5 étapes" }
+
+  exemples_resolus:
+    - { math: "6*x <= -18", type: inequation, reponse: "x <= -3" }
+    - { math: "-4*x < -10", type: inequation, reponse: "x > 5/2" }
+    - { math: "6*x <= -18", type: verification, candidat: "-4", reponse: "oui" }
+    - { math: "-4*x < -10", type: verification, candidat: "3", reponse: "oui" }
+
+  items:
+    - { id: "a", type: inequation, math: "5*x > 20", reponse: "x > 4", competences: [{ ref: C5, role: main }] }
+    - { id: "b", type: inequation, math: "-x >= 7", reponse: "x <= -7", competences: [{ ref: C5, role: main }, { ref: C4, role: secondary }], erreurs_discriminees: [M02, M04] }
+    - { id: "c", type: inequation, math: "2*x < -9", reponse: "x < -9/2", competences: [{ ref: C5, role: main }] }
+    - { id: "d", type: inequation, math: "-3*x <= 0", reponse: "x >= 0", competences: [{ ref: C5, role: main }], erreurs_discriminees: [M02] }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "FICHE MÉTHODE n°7", raison: "Numérotation de la fiche dans la progression de l'enseignant, sans valeur pédagogique." }

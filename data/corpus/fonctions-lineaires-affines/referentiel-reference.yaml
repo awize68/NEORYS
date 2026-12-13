@@ -1,0 +1,63 @@
+# Référentiel de référence du chapitre « Fonctions linéaires et affines » (3e).
+#
+# Ce n'est PAS encore un pack NEORYS complet (pas d'activités, d'interventions ni de politique
+# de maîtrise) : c'est la référence minimale qui permet de mesurer l'extraction IA sur un
+# second chapitre, sans toucher au cœur. Il a vocation à devenir data/packs/maths-fonctions-1
+# une fois validé par un enseignant. Les identifiants sont préfixés par F pour éviter toute
+# collision avec le pack des équations (K, C, P, M).
+#
+# Programme de référence : programme de mathématiques du cycle 4 en vigueur en 3e en 2026-2027
+# (thème « Organisation et gestion de données, fonctions ») ; le programme publié au BO n° 10
+# du 5 mars 2026 ne s'appliquera en 3e qu'à la rentrée 2028 et conserve ces contenus
+# (image, antécédent, fonctions linéaires et affines, lien avec la proportionnalité).
+
+id: maths-fonctions-lineaires-affines-1
+version: 0.1.0
+level: { target: "3e" }
+provenance: { type: teacher_authored, author: "Équipe NEORYS (à faire valider par un enseignant de mathématiques)" }
+validation_status: proposed
+domain_engine:
+  id: algebra.functions_1var     # nouveau moteur de domaine à prévoir (SymPy) : évaluer f(x), résoudre f(x) = y
+  implementation: sympy
+
+concepts:
+  - { id: FK01, label: Fonction, definition: "Processus qui, à un nombre x, associe un unique nombre f(x)." }
+  - { id: FK02, label: Image, definition: "f(x) est l'image de x par f." }
+  - { id: FK03, label: Antécédent, definition: "x est un antécédent de y si f(x) = y ; un nombre peut avoir zéro, un ou plusieurs antécédents." }
+  - { id: FK04, label: "Notations f(x) et f : x ↦ …", definition: "f(3) se lit « f de 3 » ; f : x ↦ 3x − 4 désigne la fonction." }
+  - { id: FK05, label: Tableau de valeurs, definition: "Tableau associant des valeurs de x à leurs images." }
+  - { id: FK06, label: Représentation graphique, definition: "Ensemble des points de coordonnées (x ; f(x)) dans un repère." }
+  - { id: FK07, label: Fonction linéaire, definition: "Fonction de la forme x ↦ ax." }
+  - { id: FK08, label: Coefficient d'une fonction linéaire, definition: "Le nombre a dans x ↦ ax ; c'est le coefficient de proportionnalité." }
+  - { id: FK09, label: Fonction linéaire et proportionnalité, definition: "Une fonction linéaire modélise une situation de proportionnalité ; sa représentation est une droite passant par l'origine." }
+  - { id: FK10, label: Fonction affine, definition: "Fonction de la forme x ↦ ax + b ; cas particuliers linéaire (b = 0) et constante (a = 0)." }
+  - { id: FK11, label: Coefficient directeur, definition: "Le nombre a de x ↦ ax + b ; variation de f(x) quand x augmente de 1." }
+  - { id: FK12, label: Ordonnée à l'origine, definition: "Le nombre b de x ↦ ax + b ; ordonnée du point d'intersection avec l'axe des ordonnées." }
+  - { id: FK13, label: Droite représentative, definition: "La représentation graphique d'une fonction affine est une droite." }
+  - { id: FK14, label: Accroissements proportionnels, definition: "a = (f(x₂) − f(x₁)) / (x₂ − x₁)." }
+  - { id: FK15, label: Coefficient multiplicateur d'un pourcentage, definition: "Augmenter de t % revient à multiplier par 1 + t/100 ; diminuer de t %, par 1 − t/100." }
+
+prerequisites:
+  - { id: FP1, label: Reconnaître et utiliser la proportionnalité, description: "Tableau de proportionnalité, coefficient, quatrième proportionnelle.", external_competency_ref: null }
+  - { id: FP2, label: Se repérer dans le plan, description: "Lire et placer un point de coordonnées (abscisse ; ordonnée).", external_competency_ref: null }
+  - { id: FP3, label: Calculer la valeur d'une expression littérale, description: "Substituer une valeur à x et respecter les priorités.", external_competency_ref: "maths-equations-inequations-1#P3" }
+  - { id: FP4, label: Résoudre une équation du premier degré, description: "Nécessaire pour déterminer un antécédent par le calcul.", external_competency_ref: "maths-equations-inequations-1#C3" }
+  - { id: FP5, label: Calculer avec les nombres relatifs, description: "Règle des signes.", external_competency_ref: "maths-equations-inequations-1#P1" }
+
+competencies:
+  - { id: FC1, label: "Utiliser le vocabulaire et les notations des fonctions", concepts: [FK01, FK02, FK03, FK04], prerequisites: [], requires: [] }
+  - { id: FC2, label: "Calculer une image et déterminer un antécédent par le calcul", concepts: [FK02, FK03], prerequisites: [FP3, FP4, FP5], requires: [FC1] }
+  - { id: FC3, label: "Passer d'une représentation à une autre (formule, tableau, graphique) ; lire graphiquement images et antécédents", concepts: [FK05, FK06], prerequisites: [FP2], requires: [FC1] }
+  - { id: FC4, label: "Modéliser une situation de proportionnalité par une fonction linéaire (dont pourcentages)", concepts: [FK07, FK08, FK09, FK15], prerequisites: [FP1], requires: [FC2] }
+  - { id: FC5, label: "Reconnaître une fonction affine, tracer sa droite et déterminer graphiquement ses coefficients", concepts: [FK10, FK11, FK12, FK13], prerequisites: [FP2], requires: [FC3] }
+  - { id: FC6, label: "Déterminer une fonction affine à partir de deux images ou d'une situation, et l'utiliser pour comparer", concepts: [FK14, FK10], prerequisites: [FP4], requires: [FC5] }
+
+misconceptions:
+  - { id: FM01, label: "Confusion image / antécédent", example: "« l'antécédent de 2 par f(x) = 3x − 4 est 2 » (calcule f(2) au lieu de résoudre f(x) = 2)", competencies: [FC1, FC2] }
+  - { id: FM02, label: "Lecture graphique avec axes inversés", example: "lit l'image sur l'axe des abscisses", competencies: [FC3] }
+  - { id: FM03, label: "Confusion entre coefficient directeur et ordonnée à l'origine", example: "f(x) = −3x + 5 : « a = 5, b = −3 »", competencies: [FC5] }
+  - { id: FM04, label: "Toute fonction affine serait proportionnelle", example: "f(x) = 2x + 3 traitée comme une situation de proportionnalité", competencies: [FC4, FC5] }
+  - { id: FM05, label: "Accroissements inversés", example: "a = (x₂ − x₁) / (f(x₂) − f(x₁))", competencies: [FC6] }
+  - { id: FM06, label: "f(x) lu comme un produit f × x", example: "f(3) = 3f", competencies: [FC1] }
+  - { id: FM07, label: "Coefficient multiplicateur d'une baisse", example: "baisse de 20 % : multiplier par 0,2", competencies: [FC4] }
+  - { id: FM08, label: "Un nombre aurait toujours un unique antécédent", example: "« l'antécédent de 0 est 1 » pour f(x) = x² − 1", competencies: [FC1, FC3] }
