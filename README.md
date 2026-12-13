@@ -164,7 +164,14 @@ Sur un portable sans carte graphique dédiée (une puce Intel UHD n'est pas util
 
 Avec 14 Go de RAM partagés entre Windows, Docker (WSL2) et PostgreSQL, fermer les applications lourdes pendant une analyse, et passer à `qwen3:4b` si la machine sature (`OLLAMA_MODEL=qwen3:4b`). On peut plafonner la mémoire de WSL2 dans `%UserProfile%\.wslconfig` (`[wsl2]` puis `memory=6GB`) pour en laisser à Ollama.
 
-**Ce qui change avec un petit modèle.** Le mode « thinking » de Qwen3 est désactivé (`OLLAMA_THINK=false`) et le contexte fixé à 8192 jetons. L'extraction est **découpée** : le document est coupé en morceaux d'environ 5 000 caractères et chaque morceau est interrogé trois fois (objectifs, compétences et prérequis ; définitions, notions et erreurs types ; méthodes, exemples et exercices), avec un schéma JSON restreint passé à Ollama. Une réponse qui ne respecte pas le schéma est renvoyée au modèle avec la liste des erreurs, deux fois au plus ; si elle reste invalide, ce morceau est sauté et signalé. Le cours de démonstration demande 6 appels, le corpus complet 36. Sur CPU, compter **une à trois minutes par appel** (ordre de grandeur, à mesurer sur votre machine) : l'analyse tourne en tâche de fond et l'écran affiche « appel 3 sur 6 ». `LLM_TIMEOUT_SECONDS` (600 par défaut) borne la durée d'un appel.
+**Ce qui change avec un petit modèle.** Le mode « thinking » de Qwen3 est désactivé (`OLLAMA_THINK=false`) et le contexte fixé à 8192 jetons. L'extraction est **découpée** : le document est coupé en le moins de morceaux possible (un seul jusqu'à 8 000 caractères) et chaque morceau est interrogé trois fois (objectifs, compétences et prérequis ; définitions, notions et erreurs types ; méthodes, exemples et exercices), avec un schéma JSON restreint passé à Ollama. Une réponse qui ne respecte pas le schéma est renvoyée au modèle avec la liste des erreurs, deux fois au plus ; si elle reste invalide, ce morceau est sauté et signalé. Le cours de démonstration demande 3 appels, le corpus complet 30. Sur CPU, compter **une à trois minutes par appel** (ordre de grandeur, à mesurer sur votre machine) : l'analyse tourne en tâche de fond et l'écran affiche « appel 2 sur 3 », le temps écoulé et le temps restant estimé. `LLM_TIMEOUT_SECONDS` (600 par défaut) borne la durée d'un appel.
+
+**Aller plus vite sur CPU.**
+- **Cache** : une réponse valide est gardée (`backend/var/llm_cache`), repérée par le modèle, le prompt et le texte du morceau. Relancer l'analyse, réimporter le même document ou refaire une évaluation ne rappelle pas le modèle (`--no-cache` pour forcer, `LLM_CACHE=false` pour désactiver).
+- **Préfixe commun** : consigne, référentiel et document sont en tête du prompt, la demande propre à chaque groupe à la fin. Les trois appels d'un morceau commencent donc par le même texte et Ollama ne le recalcule pas : garder `OLLAMA_NUM_PARALLEL=1` (défaut) et ne pas changer `OLLAMA_NUM_CTX` entre deux analyses, ce qui rechargerait le modèle. Mesuré sur un serveur simulé : deux fois moins de jetons à calculer sur le corpus (environ 12 400 au lieu de 25 200), 3 appels au lieu de 6 pour le cours de démo ([docs/06](docs/06-analyse-des-ressources.md)).
+- **Réponses courtes** : 1 536 jetons au plus par appel (`OLLAMA_NUM_PREDICT` pour changer), ce qui coupe un modèle qui boucle ; une réponse tronquée n'est pas relancée.
+- **Réflexion coupée et contrôlée** : `think: false` est envoyé à chaque appel ; si le modèle renvoie malgré tout un raisonnement, `eval-extraction` affiche un avertissement. La ligne « Appels : … jetons envoyés …, reçus … » en fin d'évaluation donne le coût réel sur votre machine.
+- **Un seul appel par document** (option) : `EXTRACTION_STRATEGY=single` avec `OLLAMA_NUM_CTX=16384`. Le document n'est lu qu'une fois, mais toute la réponse (une cinquantaine d'éléments) sort d'un bloc : plus fragile avec un 9B. À comparer chez vous : `eval-extraction --provider ollama --strategy single` puis `--strategy focused`.
 
 **Qwen 3.5 et le schéma JSON.** Avec la famille Qwen 3.5 et la réflexion désactivée, plusieurs versions d'Ollama ignorent le schéma passé dans `format` sur `/api/chat`, alors qu'elles le respectent sur `/api/generate` ([ollama#14645](https://github.com/ollama/ollama/issues/14645), corrigé d'après les rapports vers la version 0.31.2). NEORYS appelle donc `/api/generate` par défaut (`OLLAMA_ENDPOINT=generate`) ; une réponse qui ne serait malgré tout pas du JSON valide est renvoyée au modèle pour correction. Version d'Ollama : `ollama --version`.
 
@@ -187,9 +194,9 @@ La sortie structurée passe par `response_format` (schéma JSON) ; si le service
 ### Mesurer la qualité de l'extraction
 
 ```bash
-docker compose exec backend python -m app.cli eval-extraction --provider ollama              # cours de démo, ~6 appels
+docker compose exec backend python -m app.cli eval-extraction --provider ollama              # cours de démo, 3 appels
 docker compose exec backend python -m app.cli eval-extraction --provider ollama --model qwen3:4b
-docker compose exec backend python -m app.cli eval-corpus --provider ollama --json /tmp/corpus.json   # 10 documents, ~36 appels
+docker compose exec backend python -m app.cli eval-corpus --provider ollama --json /tmp/corpus.json   # 10 documents, 30 appels
 docker compose exec backend python -m app.cli eval-corpus --provider openai_compat
 ```
 

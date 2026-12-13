@@ -78,9 +78,10 @@ class EvalReport:
     sourced: int
     by_kind: dict[str, int]
     tables: dict[str, TableScore]
+    usage: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"document": self.document, "provider": self.provider, "model": self.model,
+        return {"document": self.document, "provider": self.provider, "model": self.model, "usage": self.usage,
                 "elements": self.elements, "sourced": self.sourced, "by_kind": self.by_kind,
                 "tables": {t: {"expected": s.expected, "found": s.found, "missing": s.missing,
                                "recall": round(s.recall, 3), "recall_lexical_only": round(s.recall_lexical, 3),
@@ -148,4 +149,5 @@ def evaluate_extraction(document: Path, pack: Pack, provider: LlmProvider,
     for it in items:
         by_kind[it.kind] = by_kind.get(it.kind, 0) + 1
     return EvalReport(document=Path(document).name, provider=provider.name, model=result.model or "?",
-                      elements=len(items), sourced=sum(1 for i in items if i.sourced), by_kind=by_kind, tables=tables)
+                      elements=len(items), sourced=sum(1 for i in items if i.sourced), by_kind=by_kind, tables=tables,
+                      usage=dict(svc.usage))

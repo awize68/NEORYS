@@ -58,6 +58,9 @@ class ClaudeProvider(LlmProvider):
         self.model, self.effort, self.max_tokens = model, effort, max_tokens
         self._client = client
 
+    def cache_identity(self) -> str:
+        return f"anthropic|{self.model}|effort={self.effort}"
+
     @property
     def client(self):
         if self._client is None:

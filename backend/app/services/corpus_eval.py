@@ -99,6 +99,7 @@ class DocResult:
     """ok | non mesurée : <raison> | échec : <raison> | sans objet"""
     model: str | None = None
     skipped_calls: int = 0
+    usage: dict[str, Any] = field(default_factory=dict)
     elements: int = 0
     tables: dict[str, TableResult] = field(default_factory=dict)
     new_expected: list[dict[str, Any]] = field(default_factory=list)
@@ -176,6 +177,7 @@ def evaluate_document(truth_path: Path, doc_path: Path, provider: LlmProvider | 
               for k, c in enumerate(parsed)]
     by_id = {c.id: c for c in chunks}
     svc = LlmService(provider)
+    res.usage = svc.usage  # même objet : rempli au fil des appels, y compris en cas d'échec
     try:
         plan = plan_extraction(provider, doc_path.stem, level, chunks, catalog, hashlib.sha256(data).hexdigest())
         result = run_plan(svc, plan, on_step)

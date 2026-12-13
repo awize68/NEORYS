@@ -81,6 +81,8 @@ class Prompt:
     output_model: type[BaseModel]
     offline: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     system: str | None = None
+    max_output_tokens: int | None = None
+    """Plafond de la réponse pour les modèles locaux (Ollama `num_predict`) : coupe une génération qui boucle."""
 
     def render(self, variables: dict[str, Any]) -> str:
         return self.template.format(**{k: v for k, v in variables.items() if not k.startswith("_")})
@@ -146,30 +148,28 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
             "Réponds en JSON conforme au schéma fourni."
         ),
         output_model=DocumentExtraction,
+        max_output_tokens=8192,
     ),
     *[Prompt(
         id=f"extract_focused_{group}",
-        version=1,
-        system=(
-            "Tu aides un professeur de mathématiques de collège à analyser son cours. "
-            "Tu recopies ce qui est écrit dans le document ; tu n'inventes rien. Tu réponds en JSON."
-        ),
+        version=3,
+        # Tout ce qui précède « Types demandés » est IDENTIQUE pour les trois groupes d'un morceau (et la consigne
+        # et le référentiel le sont pour tous les morceaux d'un chapitre) : Ollama réutilise le calcul déjà fait
+        # sur ce préfixe et ne lit que la courte fin propre au groupe.
+        system="Tu analyses un cours de mathématiques de collège. Tu recopies le document, tu n'inventes rien. "
+               "Tu réponds en JSON.",
         template=(
-            "Voici un extrait d'un document de cours (« {title} », {level}). Chaque bloc commence par "
-            "son identifiant entre crochets.\n\n<document>\n{chunks}\n</document>\n\n"
-            "Liste UNIQUEMENT les éléments de ces types :\n{kinds_help}\n\n"
-            "Codes existants que tu peux utiliser dans match_code :\n{catalog}\n\n"
-            "Pour chaque élément :\n"
-            "- kind : un des types ci-dessus ;\n"
-            "- label : intitulé court, en français ;\n"
-            "- content : le texte utile, recopié ou résumé en une ou deux phrases ;\n"
-            "- source_block : l'identifiant du bloc, par exemple \"b012\" ;\n"
-            "- source_quote : quelques mots copiés EXACTEMENT dans ce bloc ;\n"
-            "- match_code : le code de la liste qui désigne la même chose, sinon null.\n"
-            "Si l'extrait ne contient aucun élément de ces types, réponds {{\"elements\": []}}.\n"
-            "Exemple de réponse : {example}"
+            "Consigne : lis le document, puis liste SEULEMENT les éléments des types demandés à la fin. "
+            "Pour chaque élément : kind ; label (intitulé court) ; content (une phrase au plus, vide pour un "
+            "exercice) ; source_block (ex. \"b012\") ; source_quote (3 à 8 mots copiés exactement du bloc) ; "
+            "match_code (code ci-dessous qui désigne la même chose, sinon null). "
+            "Aucun élément : {{\"elements\": []}}.\n"
+            "Codes du référentiel : {catalog}\n\n"
+            "Document « {title} » ({level}), en blocs [bNNN] :\n{chunks}\n\n"
+            "Types demandés :\n{kinds_help}\nExemple : {example}"
         ),
         output_model=FOCUSED_MODELS[group],
+        max_output_tokens=1536,
     ) for group in FOCUS_GROUPS],
 ]}
 
@@ -194,6 +194,6 @@ FOCUS_EXAMPLE = {
     "notions": '{"elements": [{"kind": "definition", "label": "Inéquation", "content": "Une inéquation est une '
                'inégalité qui contient une inconnue.", "source_block": "b031", "source_quote": "Une inéquation est", '
                '"match_code": "K09"}]}',
-    "activites": '{"elements": [{"kind": "exercise", "label": "Résoudre 3x + 5 = 20", "content": "Résoudre 3x + 5 = '
-                 '20.", "source_block": "b046", "source_quote": "Résoudre 3x + 5 = 20", "match_code": null}]}',
+    "activites": '{"elements": [{"kind": "exercise", "label": "Résoudre 3x + 5 = 20", "content": "", '
+                 '"source_block": "b046", "source_quote": "Résoudre 3x + 5 = 20", "match_code": null}]}',
 }

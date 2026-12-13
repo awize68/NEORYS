@@ -31,6 +31,7 @@ def _llm_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--model", default=None, help="modèle à utiliser (ex. qwen3:4b), à la place de celui configuré")
     p.add_argument("--strategy", default=None, choices=("auto", "single", "focused"))
     p.add_argument("--record", action="store_true", help="enregistre les sorties pour les rejouer hors ligne")
+    p.add_argument("--no-cache", action="store_true", help="rappelle le modèle même si la réponse est en cache")
 
 
 def _progress(name: str):
@@ -50,6 +51,20 @@ def _corpus_progress():
     def show(name: str, done: int, total: int) -> None:
         shows.setdefault(name, _progress(name))(done, total)  # type: ignore[operator]
     return show
+
+
+def _usage_line(usages: list[dict]) -> str:
+    tot: dict[str, float] = {}
+    for u in usages:
+        for k, v in u.items():
+            tot[k] = tot.get(k, 0) + v
+    line = (f"Appels : {int(tot.get('calls', 0))} dont {int(tot.get('cache_hits', 0))} servis par le cache ; "
+            f"jetons envoyés {int(tot.get('tokens_in', 0))}, reçus {int(tot.get('tokens_out', 0))} "
+            f"({int(tot.get('attempts', 0))} essais) ; durée {tot.get('seconds', 0):.0f} s.")
+    if tot.get("thinking_chars"):
+        line += (f"\nATTENTION : le modèle a renvoyé {int(tot['thinking_chars'])} caractères de réflexion malgré "
+                 "think=false : vérifier la version d'Ollama et OLLAMA_THINK.")
+    return line
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,7 +91,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if getattr(args, "strategy", None):
         os.environ["EXTRACTION_STRATEGY"] = args.strategy
-        get_settings.cache_clear()
+    if getattr(args, "no_cache", False):
+        os.environ["LLM_CACHE"] = "false"
+    get_settings.cache_clear()
     s = get_settings()
 
     if args.cmd == "validate-pack":
@@ -114,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Extraction impossible : {exc}")
             return 1
         print(report.render())
+        print(_usage_line([report.usage]))
         if args.json:
             Path(args.json).write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
         return 0
@@ -128,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
         progress = None if provider is None or provider.name == "offline" else _corpus_progress()
         results = evaluate_corpus(Path(args.corpus or s.data_dir / "corpus"), provider, s.data_dir.parent, progress)
         print(render(results))
+        if provider is not None:
+            print(_usage_line([r.usage for r in results if r.usage]))
         if args.json:
             Path(args.json).write_text(json.dumps([r.to_dict() for r in results], ensure_ascii=False, indent=2,
                                                   default=str), encoding="utf-8")

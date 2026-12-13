@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     ollama_endpoint: str = Field("generate", validation_alias=_env("ollama_endpoint"))
     """`generate` (défaut) : respecte le schéma JSON même sans réflexion ; `chat` pour les versions corrigées."""
     ollama_num_ctx: int = Field(8192, validation_alias=_env("ollama_num_ctx"))
+    ollama_num_predict: int = Field(0, validation_alias=_env("ollama_num_predict"))
+    """Plafond de jetons d'une réponse ; 0 = celui du prompt (1 536 par appel découpé, 8 192 en un seul appel)."""
+    llm_cache: bool = Field(True, validation_alias=_env("llm_cache"))
+    """Réutilise une réponse déjà obtenue pour le même prompt, le même texte et le même modèle (sans rappel)."""
+    llm_cache_dir: Path = Field(Path(__file__).resolve().parents[1] / "var" / "llm_cache",
+                                validation_alias=_env("llm_cache_dir"))
     ollama_think: bool = Field(False, validation_alias=_env("ollama_think"))
     """Mode « thinking » de Qwen3 : désactivé pour l'extraction (plus rapide, JSON plus fiable)."""
     llm_repairs: int = Field(2, validation_alias=_env("llm_repairs", "ollama_repairs"))
@@ -60,7 +66,8 @@ class Settings(BaseSettings):
     extraction_strategy: str = Field("auto", validation_alias=_env("extraction_strategy"))
     """auto : un seul appel pour Claude, extraction ciblée (par type et par morceau) pour un modèle local ;
     `single` ou `focused` pour forcer."""
-    extraction_window_chars: int = 5000
+    extraction_window_chars: int = 8000
+    """Taille d'un morceau (caractères). 8 000 caractères ≈ 2 500 jetons : tient avec la réponse dans num_ctx 8192."""
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: str = "high"
     llm_recordings_dir_override: Path | None = None

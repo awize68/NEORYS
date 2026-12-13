@@ -495,10 +495,25 @@ function ItemCard({
   );
 }
 
+function formatDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} min ${String(s % 60).padStart(2, "0")} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
 function ExtractionProgress({ run }: { run: ExtractionRunOut | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
   const total = run?.steps_total ?? 1;
   const done = run?.status === "running" ? run.steps_done : 0;
   const pct = Math.round((100 * done) / Math.max(total, 1));
+  const elapsed = run ? (now - new Date(run.started_at).getTime()) / 1000 : 0;
+  // estimation : durée moyenne des appels déjà faits × appels restants (les réponses en cache sont instantanées)
+  const remaining = done > 0 ? (elapsed / done) * (total - done) : null;
   return (
     <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
       <p>
@@ -515,6 +530,14 @@ function ExtractionProgress({ run }: { run: ExtractionRunOut | null }) {
             appel {Math.min(done + 1, total)} sur {total}
           </span>
         </div>
+      )}
+      {run && (
+        <p className="text-xs tabular-nums text-sky-700">
+          Temps écoulé : {formatDuration(elapsed)}
+          {remaining !== null
+            ? ` · reste environ ${formatDuration(remaining)}`
+            : " · estimation après le premier appel"}
+        </p>
       )}
     </div>
   );

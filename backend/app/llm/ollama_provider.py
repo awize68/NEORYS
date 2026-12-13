@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from app.llm.provider import LlmUnavailable
-from app.llm.repairing import RepairingJsonProvider, inline_refs  # noqa: F401  (inline_refs réexporté)
+from app.llm.repairing import ChatReply, RepairingJsonProvider, inline_refs  # noqa: F401  (inline_refs réexporté)
 
 
 class OllamaProvider(RepairingJsonProvider):
@@ -30,17 +30,25 @@ class OllamaProvider(RepairingJsonProvider):
 
     def __init__(self, base_url: str = "http://localhost:11434", model: str = "qwen3.5:9b", num_ctx: int = 8192,
                  repairs: int = 2, timeout_s: float = 600.0, think: bool = False, temperature: float = 0.1,
-                 endpoint: str = "generate", client: httpx.Client | None = None):
+                 endpoint: str = "generate", num_predict: int = 0, client: httpx.Client | None = None):
         if endpoint not in ("generate", "chat"):
             raise LookupError(f"OLLAMA_ENDPOINT inconnu : {endpoint} (generate ou chat)")
-        self.endpoint = endpoint
+        self.endpoint, self.num_predict = endpoint, num_predict
         self.base_url, self.model, self.num_ctx = base_url.rstrip("/"), model, num_ctx
         self.repairs, self.think, self.temperature, self.timeout_s = repairs, think, temperature, timeout_s
         self.client = client or httpx.Client(timeout=httpx.Timeout(timeout_s, connect=10.0))
 
-    def _chat(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> tuple[str, bool]:
-        common = {"model": self.model, "format": schema, "stream": False, "think": self.think, "keep_alive": "15m",
-                  "options": {"temperature": self.temperature, "num_ctx": self.num_ctx}}
+    def cache_identity(self) -> str:
+        return f"ollama|{self.model}|ctx={self.num_ctx}|think={self.think}|t={self.temperature}|{self.endpoint}"
+
+    def _chat(self, messages: list[dict[str, str]], schema: dict[str, Any], max_tokens: int | None) -> ChatReply:
+        options: dict[str, Any] = {"temperature": self.temperature, "num_ctx": self.num_ctx}
+        # plafond de réponse : OLLAMA_NUM_PREDICT s'il est fixé, sinon celui du prompt (coupe une boucle)
+        if self.num_predict or max_tokens:
+            options["num_predict"] = self.num_predict or max_tokens
+        # num_ctx reste FIXE d'un appel à l'autre : le changer forcerait Ollama à recharger le modèle.
+        common = {"model": self.model, "format": schema, "stream": False, "think": self.think, "keep_alive": "30m",
+                  "options": options}
         if self.endpoint == "chat":
             url, body = f"{self.base_url}/api/chat", {**common, "messages": messages}
         else:
@@ -61,10 +69,13 @@ class OllamaProvider(RepairingJsonProvider):
             raise LlmUnavailable(f"Erreur Ollama ({r.status_code}) : {r.text[:300]}")
         data = r.json()
         if self.endpoint == "generate":
-            text = data.get("response", "")
+            text, thinking = data.get("response", ""), data.get("thinking") or ""
         else:
-            text = (data.get("message") or {}).get("content", "")
-        return text or "", data.get("done_reason") == "length"
+            msg = data.get("message") or {}
+            text, thinking = msg.get("content", ""), msg.get("thinking") or ""
+        return ChatReply(text=text or "", truncated=data.get("done_reason") == "length",
+                         tokens_in=int(data.get("prompt_eval_count") or 0), tokens_out=int(data.get("eval_count") or 0),
+                         thinking_chars=len(thinking))
 
 
 def flatten(messages: list[dict[str, str]]) -> dict[str, str]:

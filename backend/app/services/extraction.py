@@ -14,6 +14,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import math
 import re
 import unicodedata
 import uuid
@@ -144,6 +145,15 @@ def render_chunks(chunks: Sequence[Any]) -> str:
     return "\n".join(f"[{c.anchor}] ({KIND_FR.get(c.kind, c.kind)}) {c.text}" for c in chunks)
 
 
+_COMPACT_PREFIX = {"heading": "# ", "list": "(liste) ", "exercise": "(exercice) ", "table": "(tableau) "}
+
+
+def render_chunks_compact(chunks: Sequence[Any]) -> str:
+    """Rendu court pour les modèles locaux : pas d'étiquette « (paragraphe) », blocs vides omis."""
+    return "\n".join(f"[{c.anchor}] {_COMPACT_PREFIX.get(c.kind, '')}{c.text}" for c in chunks
+                     if len(c.text.strip()) >= 3)
+
+
 def referential_catalog(db: Session, pack_id: uuid.UUID | None) -> dict[str, dict[str, Any]]:
     """Objets du référentiel candidats au rapprochement : code -> {table, label, description, id}."""
     out: dict[str, dict[str, Any]] = {}
@@ -179,9 +189,6 @@ def extraction_variables(title: str, level: str, chunks: Sequence[Any], catalog:
 # le document est découpé en morceaux et chaque morceau est interrogé trois fois, une par groupe de
 # types d'éléments (référentiel, notions, activités), avec un schéma restreint. Plus d'appels, mais
 # chacun est court et simple : un modèle de 4 à 8 milliards de paramètres s'en sort bien mieux.
-GROUP_TABLES = {"referentiel": ("competency", "prerequisite"), "notions": ("concept", "misconception"),
-                "activites": ()}
-
 
 @dataclass
 class ExtractionStep:
@@ -206,13 +213,16 @@ def choose_strategy(provider: LlmProvider) -> str:
 
 
 def chunk_windows(chunks: Sequence[Any], max_chars: int) -> list[list[Any]]:
-    """Morceaux de blocs consécutifs d'au plus `max_chars` caractères, coupés de préférence avant un titre."""
+    """Le moins de morceaux possible (chaque morceau coûte trois appels), d'au plus `max_chars` caractères,
+    de tailles équilibrées et coupés de préférence avant un titre."""
+    sizes = [len(c.text) + 10 for c in chunks]
+    count = max(1, math.ceil(sum(sizes) / max_chars))
+    target = sum(sizes) / count
     windows: list[list[Any]] = [[]]
     size = 0
-    for c in chunks:
-        n = len(c.text) + 20
+    for c, n in zip(chunks, sizes, strict=True):
         cur = windows[-1]
-        if cur and (size + n > max_chars or (c.kind == "heading" and size > 0.6 * max_chars)):
+        if cur and (size + n > max_chars or (c.kind == "heading" and size > 0.8 * target and len(windows) < count)):
             windows.append([])
             size = 0
         windows[-1].append(c)
@@ -228,14 +238,16 @@ def plan_extraction(provider: LlmProvider, title: str, level: str, chunks: Seque
             PROMPT_ID, extraction_variables(title, level, chunks, catalog, checksum), "document entier")])
     version = max(PROMPTS[f"{FOCUSED_ID}_{g}"].version for g in FOCUS_GROUPS)
     windows = chunk_windows(chunks, get_settings().extraction_window_chars)
+    # référentiel complet (toutes tables) : il fait partie du préfixe commun à tous les appels
+    compact_catalog = "; ".join(f"{code} {c['label']}" for code, c in catalog.items()) or "aucun"
     steps = []
     for i, window in enumerate(windows, start=1):
         for group, kinds in FOCUS_GROUPS.items():
-            sub = {code: c for code, c in catalog.items() if c["table"] in GROUP_TABLES[group]}
             steps.append(ExtractionStep(f"{FOCUSED_ID}_{group}", {
                 "title": title, "level": f"niveau {level}" if level else "niveau non précisé",
-                "chunks": render_chunks(window), "kinds_help": "\n".join(f"- {FOCUS_HELP[k]}" for k in kinds),
-                "catalog": render_catalog(sub) if sub else "(aucun code : laisse match_code à null)",
+                "chunks": render_chunks_compact(window),
+                "kinds_help": "\n".join(f"- {FOCUS_HELP[k]}" for k in kinds),
+                "catalog": compact_catalog,
                 "example": FOCUS_EXAMPLE[group],
                 "_replay_key": f"{checksum}-{group}-w{i}" if checksum else None,
             }, f"morceau {i}/{len(windows)}, {group}"))
@@ -351,6 +363,7 @@ def extract_resource(db: Session, res: m.Resource, llm: LlmService, user: m.User
     res.processing_status = "extracted" if items else "validated"
     _audit(db, user, "resource.extraction", res, {"run": str(run.id), "items": len(items), "strategy": plan.strategy,
                                                    "calls": len(plan.steps), "skipped": len(result.skipped),
+                                                   "usage": dict(llm.usage),
                                                    "unsourced": sum(1 for i in items if not i.sourced)})
     db.flush()
     return run

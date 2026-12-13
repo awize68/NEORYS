@@ -14,6 +14,7 @@ os.environ.setdefault("NEORYS_DEMO_MODE", "true")
 os.environ["NEORYS_LLM_PROVIDER"] = "offline"  # les tests n'appellent jamais d'API externe
 os.environ["LLM_PROVIDER"] = "offline"  # la forme sans préfixe l'emporte : on la neutralise aussi
 os.environ.pop("EXTRACTION_STRATEGY", None)
+os.environ["LLM_CACHE"] = "false"  # le cache des réponses est testé explicitement (test_llm_local.py)
 os.environ.pop("NEORYS_EXTRACTION_STRATEGY", None)
 os.environ.setdefault("NEORYS_STORAGE_DIR", tempfile.mkdtemp(prefix="neorys-test-storage-"))
 

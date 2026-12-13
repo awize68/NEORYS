@@ -41,12 +41,19 @@ class LlmRawResult:
     model: str
     latency_ms: int = 0
     cost: float | None = None
+    usage: dict[str, int] | None = None
+    """Jetons envoyés / reçus (tous essais compris), si le fournisseur les donne."""
+    cached: bool = False
 
 
 class LlmProvider(ABC):
     name: str
     small_model: bool = False
     """Vrai pour un modèle local : l'extraction lui est servie en tâches plus petites."""
+
+    def cache_identity(self) -> str | None:
+        """Ce qui détermine la réponse en plus du prompt (fournisseur, modèle, réglages). None : pas de cache."""
+        return None
 
     @abstractmethod
     def complete_json(self, prompt: Prompt, variables: dict[str, Any], schema: dict[str, Any]) -> LlmRawResult:
@@ -117,6 +124,9 @@ class RecordingProvider(LlmProvider):
         self.inner, self.recordings_dir = inner, Path(recordings_dir)
         self.name, self.small_model = inner.name, inner.small_model
 
+    def cache_identity(self) -> str | None:
+        return self.inner.cache_identity()
+
     def complete_json(self, prompt: Prompt, variables: dict[str, Any], schema: dict[str, Any]) -> LlmRawResult:
         raw = self.inner.complete_json(prompt, variables, schema)
         key = replay_key(prompt, variables)
@@ -130,9 +140,30 @@ class RecordingProvider(LlmProvider):
 
 
 class LlmService:
-    def __init__(self, provider: LlmProvider, db: Session | None = None):
+    def __init__(self, provider: LlmProvider, db: Session | None = None, *, cache_dir: Path | None = None,
+                 use_cache: bool | None = None):
+        from app.config import get_settings
+
+        s = get_settings()
         self.provider, self.db = provider, db
         self.last_model: str | None = None
+        self.use_cache = s.llm_cache if use_cache is None else use_cache
+        self.cache_dir = Path(cache_dir or s.llm_cache_dir)
+        self.usage = {"calls": 0, "cache_hits": 0, "model_calls": 0, "attempts": 0, "tokens_in": 0, "tokens_out": 0,
+                      "thinking_chars": 0, "seconds": 0.0}
+        """Cumul sur la vie du service : appels, réponses servies par le cache, jetons envoyés et reçus."""
+
+    # ----------------------------------------------------------------------- cache des réponses
+    def _cache_path(self, prompt: Prompt, variables: dict[str, Any], schema: dict[str, Any]) -> Path | None:
+        """Empreinte : identité du modèle (nom, réglages) + prompt (id, version, système) + texte envoyé + schéma.
+        Le texte envoyé contient les blocs du morceau : un même morceau, même dans un autre fichier, est retrouvé."""
+        identity = self.provider.cache_identity() if self.use_cache else None
+        if not identity:
+            return None
+        key = json.dumps([identity, prompt.id, prompt.version, prompt.system, prompt.render(variables), schema],
+                         ensure_ascii=False, sort_keys=True)
+        digest = hashlib.sha256(key.encode()).hexdigest()
+        return self.cache_dir / digest[:2] / f"{digest}.json"
 
     def run(self, prompt_id: str, variables: dict[str, Any]) -> tuple[BaseModel, m.LlmCall | None]:
         """Exécute un prompt. Toute réponse est journalisée ; seule une réponse conforme est renvoyée."""
@@ -142,22 +173,45 @@ class LlmService:
         input_hash = hashlib.sha256(payload.encode()).hexdigest()
         t0 = time.perf_counter()
         error, parsed, raw, unavailable = None, None, None, False
-        try:
-            raw = self.provider.complete_json(prompt, variables, schema)
-            parsed = prompt.output_model.model_validate(raw.output)
-        except ValidationError as exc:
-            error = f"sortie non conforme au schéma : {exc.error_count()} erreur(s)"
-        except LlmOutputRejected as exc:
-            error = str(exc)
-        except LlmUnavailable as exc:
-            error, unavailable = str(exc), True
+        self.usage["calls"] += 1
+        cache_path = self._cache_path(prompt, variables, schema)
+        if cache_path is not None and cache_path.exists():
+            try:
+                hit = json.loads(cache_path.read_text(encoding="utf-8"))
+                parsed = prompt.output_model.model_validate(hit["output"])
+                raw = LlmRawResult(output=hit["output"], model=hit["model"], latency_ms=0, cost=0.0, cached=True)
+                self.usage["cache_hits"] += 1
+            except (ValueError, KeyError, ValidationError):
+                parsed, raw = None, None  # entrée de cache illisible : on rappelle le modèle
+        if raw is None:
+            self.usage["model_calls"] += 1
+            try:
+                raw = self.provider.complete_json(prompt, variables, schema)
+                parsed = prompt.output_model.model_validate(raw.output)
+            except ValidationError as exc:
+                error = f"sortie non conforme au schéma : {exc.error_count()} erreur(s)"
+            except LlmOutputRejected as exc:
+                error = str(exc)
+            except LlmUnavailable as exc:
+                error, unavailable = str(exc), True
+            if raw is not None and raw.usage:
+                for k in ("attempts", "tokens_in", "tokens_out", "thinking_chars"):
+                    self.usage[k] += int(raw.usage.get(k, 0))
+            if parsed is not None and cache_path is not None:
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                cache_path.write_text(json.dumps({"prompt_id": prompt.id, "prompt_version": prompt.version,
+                                                  "model": raw.model, "output": raw.output}, ensure_ascii=False),
+                                      encoding="utf-8")
+        self.usage["seconds"] += time.perf_counter() - t0
         self.last_model = raw.model if raw else None
         latency = raw.latency_ms if raw and raw.latency_ms else int((time.perf_counter() - t0) * 1000)
         call = None
         if self.db is not None:
-            call = m.LlmCall(provider=self.provider.name, model=raw.model if raw else "?", prompt_id=prompt.id,
+            logged_model = (f"cache:{raw.model}" if raw.cached else raw.model)[:100] if raw else "?"
+            call = m.LlmCall(provider=self.provider.name, model=logged_model, prompt_id=prompt.id,
                              prompt_version=prompt.version, input_hash=input_hash,
-                             output=raw.output if raw else None, schema_valid=parsed is not None, error=error,
+                             output=raw.output if raw else None, schema_valid=parsed is not None,
+                             error=error,
                              latency_ms=latency, cost=raw.cost if raw else None)
             self.db.add(call)
             self.db.flush()
@@ -185,7 +239,7 @@ def get_provider(name: str | None = None, *, record: bool = False, model: str | 
 
         provider = OllamaProvider(base_url=s.ollama_base_url, model=model or s.ollama_model, num_ctx=s.ollama_num_ctx,
                                   repairs=s.llm_repairs, timeout_s=s.llm_timeout_seconds, think=s.ollama_think,
-                                  endpoint=s.ollama_endpoint)
+                                  endpoint=s.ollama_endpoint, num_predict=s.ollama_num_predict)
         return RecordingProvider(provider, s.llm_recordings_dir) if record else provider
     if name == "openai_compat":
         from app.llm.openai_compat_provider import OpenAICompatProvider

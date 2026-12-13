@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 
 from app.llm.provider import LlmUnavailable
-from app.llm.repairing import RepairingJsonProvider
+from app.llm.repairing import ChatReply, RepairingJsonProvider
 
 
 class OpenAICompatProvider(RepairingJsonProvider):
@@ -44,8 +44,13 @@ class OpenAICompatProvider(RepairingJsonProvider):
         except httpx.HTTPError as exc:
             raise LlmUnavailable(f"Service injoignable à {self.base_url} : {exc}") from exc
 
-    def _chat(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> tuple[str, bool]:
+    def cache_identity(self) -> str:
+        return f"openai_compat|{self.base_url}|{self.model}|t={self.temperature}"
+
+    def _chat(self, messages: list[dict[str, str]], schema: dict[str, Any], max_tokens: int | None) -> ChatReply:
         body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature}
+        if max_tokens:
+            body["max_tokens"] = max_tokens
         if self.json_schema_mode:
             body["response_format"] = {"type": "json_schema",
                                        "json_schema": {"name": "reponse", "schema": schema, "strict": False}}
@@ -64,5 +69,10 @@ class OpenAICompatProvider(RepairingJsonProvider):
             raise LlmUnavailable("Quota du service atteint (429) : réessayez plus tard ou changez de modèle.")
         if r.status_code >= 400:
             raise LlmUnavailable(f"Erreur du service ({r.status_code}) : {r.text[:300]}")
-        choice = (r.json().get("choices") or [{}])[0]
-        return (choice.get("message") or {}).get("content") or "", choice.get("finish_reason") == "length"
+        data = r.json()
+        choice = (data.get("choices") or [{}])[0]
+        usage = data.get("usage") or {}
+        return ChatReply(text=(choice.get("message") or {}).get("content") or "",
+                         truncated=choice.get("finish_reason") == "length",
+                         tokens_in=int(usage.get("prompt_tokens") or 0),
+                         tokens_out=int(usage.get("completion_tokens") or 0))
