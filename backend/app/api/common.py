@@ -33,6 +33,11 @@ def course_pack_row(db: Session, course: m.Course) -> m.ChapterPack:
 _pack_cache: dict[tuple[str, str], Pack] = {}
 
 
+def invalidate_pack_cache() -> None:
+    """À appeler quand le référentiel change hors rechargement du pack (ex. fusion d'un élément extrait)."""
+    _pack_cache.clear()
+
+
 def load_pack_cached(db: Session, pack_row: m.ChapterPack) -> Pack:
     """Le référentiel ne change qu'au rechargement du pack : on le garde en mémoire par empreinte."""
     key = (pack_row.code, f"{pack_row.version}:{pack_row.source_checksum}:{pack_row.loaded_at}")

@@ -4,6 +4,8 @@
     python -m app.cli load-pack [chemin]       charge ou met à jour un pack en base
     python -m app.cli reset-demo               base de démonstration complète (efface tout)
     python -m app.cli seed-demo --if-empty     idem, seulement si la base est vide (démarrage Docker)
+    python -m app.cli eval-extraction [document] [--provider offline|anthropic] [--record] [--truth f.yaml]
+                                               mesure l'extraction IA d'un cours par rapport au pack (sans base)
 """
 from __future__ import annotations
 
@@ -25,6 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("reset-demo")
     sd = sub.add_parser("seed-demo")
     sd.add_argument("--if-empty", action="store_true")
+    ev = sub.add_parser("eval-extraction")
+    ev.add_argument("document", nargs="?")
+    ev.add_argument("--provider", default=None, help="offline (rejoue l'enregistrement) ou anthropic (API Claude)")
+    ev.add_argument("--record", action="store_true", help="avec anthropic : enregistre la sortie pour la rejouer")
+    ev.add_argument("--truth", default=None, help="vérité terrain YAML (par défaut : le pack)")
+    ev.add_argument("--pack", default=None)
+    ev.add_argument("--json", default=None, help="écrit aussi le rapport en JSON")
     args = ap.parse_args(argv)
     s = get_settings()
 
@@ -44,6 +53,26 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         print("\n".join(f"- {e}" for e in report.errors))
         return 1
+
+    if args.cmd == "eval-extraction":
+        import json
+
+        from app.llm.provider import LlmOutputInvalid, LlmUnavailable, get_provider
+        from app.packs.yaml_source import read_and_validate
+        from app.services.extraction_eval import evaluate_extraction, load_truth
+
+        pack = read_and_validate(Path(args.pack or s.pack_dir))
+        doc = Path(args.document or s.demo_dir / "documents" / "cours-equations.docx")
+        try:
+            report = evaluate_extraction(doc, pack, get_provider(args.provider, record=args.record),
+                                         load_truth(Path(args.truth) if args.truth else None, pack))
+        except (LlmUnavailable, LlmOutputInvalid) as exc:
+            print(f"Extraction impossible : {exc}")
+            return 1
+        print(report.render())
+        if args.json:
+            Path(args.json).write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        return 0
 
     db = session_factory()()
     try:

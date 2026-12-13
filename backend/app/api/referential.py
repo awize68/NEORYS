@@ -24,10 +24,21 @@ def _pack_row(db: Session, code: str) -> m.ChapterPack:
 def _meta(db: Session, pack_row: m.ChapterPack) -> dict[str, dict]:
     """Statut de validation, provenance et version de chaque objet de contenu, par code."""
     out: dict[str, dict] = {}
+    sources: dict = {}
+    for src, res, chunk in db.execute(
+            select(m.ReferentialSource, m.Resource, m.ResourceChunk)
+            .join(m.Resource, m.Resource.id == m.ReferentialSource.resource_id)
+            .outerjoin(m.ResourceChunk, m.ResourceChunk.id == m.ReferentialSource.chunk_id)
+            .where(m.Resource.pack_id == pack_row.id)):
+        sources.setdefault(src.object_id, []).append({
+            "resource_id": str(res.id), "resource": res.title, "resource_version": res.version,
+            "course_id": str(res.course_id) if res.course_id else None,
+            "anchor": chunk.anchor if chunk else None, "quote": src.quote})
     for model in (m.Concept, m.Competency, m.Prerequisite, m.Misconception, m.Intervention, m.Activity, m.Assessment):
         for r in db.scalars(select(model).where(model.pack_id == pack_row.id)):
             out[r.code] = {"validation_status": r.validation_status, "provenance_type": r.provenance_type,
-                           "provenance_ref": r.provenance_ref, "version": r.version}
+                           "provenance_ref": r.provenance_ref, "version": r.version,
+                           "sources": sources.get(r.id, [])}
     return out
 
 

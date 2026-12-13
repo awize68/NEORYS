@@ -80,3 +80,42 @@ export function pretty(expr: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export const RESOURCE_STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: "En attente", cls: "bg-slate-100 text-slate-600 ring-slate-200" },
+  extracting: { label: "Extraction en cours", cls: "bg-sky-50 text-sky-700 ring-sky-200" },
+  extracted: { label: "Extrait, à valider", cls: "bg-amber-50 text-amber-800 ring-amber-200" },
+  validated: { label: "Validé", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  failed: { label: "Échec", cls: "bg-rose-50 text-rose-700 ring-rose-200" },
+};
+
+export const EXTRACTION_KIND: Record<string, string> = {
+  objective: "Objectif",
+  competency: "Compétence",
+  prerequisite: "Prérequis",
+  definition: "Définition",
+  concept: "Notion",
+  misconception: "Erreur type",
+  method: "Méthode",
+  example: "Exemple",
+  exercise: "Exercice",
+};
+
+export const EXTRACTION_KIND_ORDER = [
+  "objective",
+  "competency",
+  "prerequisite",
+  "definition",
+  "concept",
+  "misconception",
+  "method",
+  "example",
+  "exercise",
+];
+
+export const TABLE_LABEL: Record<string, string> = {
+  competency: "compétence",
+  concept: "notion",
+  prerequisite: "prérequis",
+  misconception: "erreur type",
+};

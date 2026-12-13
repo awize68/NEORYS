@@ -14,6 +14,7 @@ export default function Layout() {
     links.push({ to: "/essai", label: "M'exercer" });
   } else {
     if (course) links.push({ to: `/cours/${course}`, label: "Tableau de bord" });
+    if (course) links.push({ to: `/cours/${course}/ressources`, label: "Ressources" });
     links.push({ to: "/referentiel", label: "Référentiel" });
     links.push({ to: "/essai", label: "Analyser une réponse" });
     if (user.role === "admin") links.push({ to: "/admin", label: "Administration" });
@@ -31,6 +32,7 @@ export default function Layout() {
               <NavLink
                 key={l.to}
                 to={l.to}
+                end
                 className={({ isActive }) =>
                   `rounded-md px-3 py-1.5 ${isActive ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`
                 }

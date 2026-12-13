@@ -4,9 +4,9 @@
 
 Ce dépôt contient le **premier noyau fonctionnel** de NEORYS : un PoC sur le chapitre « équations et inéquations du premier degré », conçu pour devenir la base de la plateforme complète.
 
-## État actuel : étape 2, squelette applicatif
+## État actuel : étapes 3 et 4, analyse des ressources par l'IA
 
-L'application est navigable de bout en bout sur le scénario de démonstration (Inès, Tom, Sami) : tableau de bord enseignant, fiche élève avec le « Pourquoi ? » de chaque état, référentiel, et analyse ligne à ligne d'une réponse.
+L'application est navigable de bout en bout sur le scénario de démonstration (Inès, Tom, Sami) : tableau de bord enseignant, fiche élève avec le « Pourquoi ? » de chaque état, référentiel, analyse ligne à ligne d'une réponse, et **analyse des ressources** : l'enseignant importe un cours (PDF, Word), l'IA propose notions, compétences, prérequis, erreurs types, méthodes et exercices avec leur passage source, et l'enseignant valide, modifie ou rejette chaque proposition avant qu'elle n'entre dans le référentiel ([docs/05](docs/05-analyse-des-ressources.md)).
 
 | Livrable | Emplacement |
 |---|---|
@@ -15,6 +15,7 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Modèle de données (17 objets métier) | [docs/02-modele-de-donnees.md](docs/02-modele-de-donnees.md) |
 | Jeu de données pédagogique, description lisible | [docs/03-jeu-de-donnees.md](docs/03-jeu-de-donnees.md) |
 | Scénario de démonstration pas à pas | [docs/04-scenario-demonstration.md](docs/04-scenario-demonstration.md) |
+| Module 2 : import, extraction IA, validation enseignante, évaluation | [docs/05-analyse-des-ressources.md](docs/05-analyse-des-ressources.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | API FastAPI, cœur pédagogique, moteur SymPy, migrations | [backend/](backend/README.md) |
@@ -59,6 +60,9 @@ docker compose down -v                                       # tout arrêter et 
 3. Passer **Après séance 2** puis **3** : C2 passe de « fragile » à « en cours » (pas de maîtrise le jour de la remédiation), puis « maîtrisée ». Bouton **Pourquoi ?** sur C2 : la liste des preuves et la règle.
 4. **Référentiel** › C5 : prérequis, erreur type M02, intervention I02, activités discriminantes, question Q5 du contrôle.
 5. **Analyser une réponse** : saisir librement des étapes (`3x + 5 = 20`, `3x = 20 + 5`…) et voir le diagnostic en direct.
+6. **Ressources** › « Cours — Équations et inéquations » › **Lancer l'analyse IA** : 51 propositions, chacune reliée à son passage (surligné à gauche). Valider l'objectif « résoudre une équation… » (rattaché à C3), modifier puis valider « Image de la balance » (nouvelle notion K14), rejeter un exercice. Le **Référentiel** montre ensuite K14, « validé », provenance IA et passage source.
+
+Sans clé, l'analyse rejoue un enregistrement (`NEORYS_LLM_PROVIDER=offline`). Pour appeler Claude : `ANTHROPIC_API_KEY=... NEORYS_LLM_PROVIDER=anthropic docker compose up`.
 
 ## Principes
 

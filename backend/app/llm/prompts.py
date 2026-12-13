@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,17 +20,29 @@ class StudentExplanation(BaseModel):
     source_intervention: str
 
 
-class ExtractedItem(BaseModel):
-    kind: str  # concept | competency | method | example | objective | prerequisite
-    code_suggestion: str | None = None
-    label: str
-    source_anchor: str
-    """Passage du document d'où vient l'élément (provenance `document`)."""
-    rationale: str = ""
+ExtractionKind = Literal["concept", "definition", "competency", "objective", "prerequisite", "misconception",
+                         "method", "example", "exercise"]
+
+
+class ExtractedElement(BaseModel):
+    """Un élément pédagogique repéré dans un document, avec son passage source."""
+
+    kind: ExtractionKind
+    label: str = Field(min_length=1, max_length=300)
+    """Intitulé court (nom de la notion, de la compétence, de la méthode...)."""
+    content: str = Field(max_length=4000)
+    """Texte utile : définition, description, étapes de la méthode, énoncé de l'exemple ou de l'exercice."""
+    source_block: str
+    """Identifiant du bloc du document d'où vient l'élément (ex. « b012 »)."""
+    source_quote: str = Field(max_length=1000)
+    """Citation EXACTE et courte du bloc source ; elle est vérifiée par le code (F2.4)."""
+    match_code: str | None = None
+    """Code d'un objet EXISTANT du référentiel qui désigne la même chose (ex. « C3 »), sinon null."""
+    rationale: str = Field(default="", max_length=600)
 
 
 class DocumentExtraction(BaseModel):
-    items: list[ExtractedItem]
+    elements: list[ExtractedElement]
 
 
 @dataclass(frozen=True)
@@ -40,20 +52,16 @@ class Prompt:
     template: str
     output_model: type[BaseModel]
     offline: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    system: str | None = None
 
     def render(self, variables: dict[str, Any]) -> str:
-        return self.template.format(**variables)
+        return self.template.format(**{k: v for k, v in variables.items() if not k.startswith("_")})
 
 
 def _offline_explanation(v: dict[str, Any]) -> dict[str, Any]:
     # Hors ligne : on renvoie le texte de référence VALIDÉ du catalogue, sans reformulation.
     return {"text": v["reference_explanation"].strip(), "reading_level": "college",
             "source_intervention": v["intervention_code"]}
-
-
-def _offline_extraction(v: dict[str, Any]) -> dict[str, Any]:
-    # Hors ligne : extraction pré-enregistrée (fournie par l'appelant, typiquement le pack de référence).
-    return {"items": v.get("replay_items", [])}
 
 
 PROMPTS: dict[str, Prompt] = {p.id: p for p in [
@@ -72,13 +80,43 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
     ),
     Prompt(
         id="extract_course_structure",
-        version=1,
+        version=2,
+        system=(
+            "Tu es l'assistant d'analyse documentaire de NEORYS, plateforme d'accompagnement pédagogique. "
+            "Tu aides un enseignant à structurer ses propres supports. Tu PROPOSES des éléments ; "
+            "l'enseignant valide, corrige ou rejette chacun d'eux. Tu ne décides jamais de l'exactitude "
+            "mathématique et tu n'inventes rien qui ne figure pas dans le document."
+        ),
         template=(
-            "Voici un cours découpé en blocs numérotés. Identifie les notions, définitions, méthodes, "
-            "exemples, objectifs et prérequis. Pour chaque élément, indique le bloc source.\n{chunks}\n"
+            "Document : « {title} » ({level}).\n"
+            "Il est découpé en blocs numérotés ; chaque bloc commence par son identifiant entre crochets.\n\n"
+            "<document>\n{chunks}\n</document>\n\n"
+            "Référentiel existant du chapitre (codes à réutiliser dans match_code) :\n"
+            "<referentiel>\n{catalog}\n</referentiel>\n\n"
+            "Repère dans le document les éléments pédagogiques suivants (champ kind) :\n"
+            "- concept : une notion du chapitre (ex. inéquation, membre, solution) ;\n"
+            "- definition : une définition explicitement énoncée "
+            "(label = la notion définie, content = la définition) ;\n"
+            "- competency : une compétence que l'élève doit acquérir, formulée par un verbe d'action ;\n"
+            "- objective : un objectif annoncé par le document (« je sais... »), "
+            "formulé comme une compétence ;\n"
+            "- prerequisite : une connaissance d'un chapitre antérieur, supposée acquise ;\n"
+            "- misconception : une erreur fréquente ou un point de vigilance signalé par le document ;\n"
+            "- method : une méthode ou une procédure (content = ses étapes) ;\n"
+            "- example : un exemple résolu (content = énoncé et résolution, tels qu'écrits) ;\n"
+            "- exercise : un exercice proposé à l'élève (content = énoncé exact).\n\n"
+            "Règles :\n"
+            "1. source_block est l'identifiant du bloc d'où vient l'élément ; source_quote est une citation "
+            "EXACTE, courte (une phrase au plus), copiée caractère pour caractère de ce bloc.\n"
+            "2. match_code : si l'élément désigne le même objet qu'une entrée du référentiel ci-dessus "
+            "(même notion, même compétence, même prérequis, même erreur type), donne son code ; sinon null. "
+            "Ne force pas un rapprochement douteux : null vaut mieux qu'un faux rapprochement.\n"
+            "3. Un objectif du document qui correspond à une compétence du référentiel reçoit ce code.\n"
+            "4. Un même passage peut produire plusieurs éléments de kinds différents.\n"
+            "5. Ne reformule pas les énoncés d'exercices ; ne résous pas les exercices.\n"
+            "6. rationale : une phrase qui justifie le kind et le rapprochement.\n"
             "Réponds en JSON conforme au schéma fourni."
         ),
         output_model=DocumentExtraction,
-        offline=_offline_extraction,
     ),
 ]}

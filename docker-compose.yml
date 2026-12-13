@@ -27,13 +27,17 @@ services:
       NEORYS_DATA_DIR: /data
       NEORYS_JWT_SECRET: ${NEORYS_JWT_SECRET:-dev-only-secret-change-me-in-production-please}
       NEORYS_DEMO_MODE: "true"
-      NEORYS_LLM_PROVIDER: offline
+      # offline : rejoue les enregistrements de data/llm_recordings (aucune clé) ; anthropic : API Claude
+      NEORYS_LLM_PROVIDER: ${NEORYS_LLM_PROVIDER:-offline}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      NEORYS_STORAGE_DIR: /var/neorys/resources
       WATCHFILES_FORCE_POLLING: ${WATCHFILES_FORCE_POLLING:-false}
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
       - ./data:/data:ro
+      - resources:/var/neorys/resources
     depends_on:
       db:
         condition: service_healthy
@@ -53,4 +57,5 @@ services:
 
 volumes:
   pgdata:
+  resources:
   frontend_node_modules:

@@ -53,7 +53,14 @@ Relations : `CoursePack` (cours ↔ packs utilisés, avec la version du pack), `
 
 **4. Resource** — document pédagogique importé.
 `id`, `course_id`, `title`, `mime_type`, `file_uri`, `checksum`, `version`, `uploaded_by`, `uploaded_at`, `processing_status` (`pending`, `extracting`, `extracted`, `validated`, `failed`), `error_message`.
-Objet auxiliaire **ResourceChunk** : `id`, `resource_id`, `order`, `kind` (`heading`, `paragraph`, `list`, `table`, `exercise`), `text`, `locator` (page, bloc, décalage), `embedding` (`vector`, pgvector). C'est la cible des `provenance_ref` de type `document`.
+Objet auxiliaire **ResourceChunk** : `id`, `resource_id`, `order`, `kind` (`heading`, `paragraph`, `list`, `table`, `exercise`), `anchor` (`b001`…), `text`, `locator` (page, paragraphe, section), `embedding` (`vector`, pgvector). C'est la cible des `provenance_ref` de type `document` (`RES-…#b015`).
+Versionnement : `lineage_id` (toutes les versions d'un même document), `original_filename`, `size_bytes`. Réimporter le même fichier ne crée rien ; un fichier de même nom au contenu différent crée la version suivante.
+
+**ExtractionRun** *(module 2)* — `id`, `resource_id`, `llm_call_id`, `prompt_id`, `prompt_version`, `provider`, `model`, `status` (`running`, `succeeded`, `failed`), `error`, `item_count`, `requested_by`, `created_at`, `finished_at`.
+
+**ExtractedItem** *(module 2, zone de proposition)* — `id`, `run_id`, `resource_id`, `kind` (`concept`, `definition`, `competency`, `objective`, `prerequisite`, `misconception`, `method`, `example`, `exercise`), `label`, `content`, `rationale`, `source_chunk_id`, `source_anchor`, `source_quote`, `source_start`, `source_end`, `sourced`, `match_code`, `match_method` (`ai`, `lexical`, `teacher`), `match_score`, `status` (statuts de validation), `edited`, `original` (proposition brute conservée si l'enseignant modifie), `merged_object_type`, `merged_object_id`, `merged_code`, `decided_by`, `decided_at`. N'est jamais lu par le tuteur.
+
+**ReferentialSource** *(module 2 → module 3)* — `object_type`, `object_id`, `resource_id`, `chunk_id`, `extracted_item_id`, `quote` : relie un objet du référentiel aux passages de ressources qui le traitent.
 
 ### 3.3 Référentiel (contenu du pack)
 
@@ -184,6 +191,8 @@ Le chargeur de pack (`pack loader`) lit les fichiers YAML de `data/packs/<pack>/
 | `assessments.yaml` | Assessment, AssessmentItem (+ Activity de rôle `assessment`), RubricCriterion |
 | `mastery_policy.yaml` | MasteryPolicy |
 | `course.md` | Resource de référence (+ ResourceChunk) |
+
+Un objet créé par la validation d'un élément extrait porte `provenance_detail.origin = "resource_extraction"` : le rechargement du pack ne le fait pas passer à `to_review`.
 
 Règles du chargeur : le `code` est la clé de rapprochement ; un objet dont le contenu change reçoit une nouvelle version ; un objet absent du nouveau pack passe à `to_review` (jamais supprimé) ; le pack est rejeté en bloc si `tools/validate_pack.py` échoue.
 

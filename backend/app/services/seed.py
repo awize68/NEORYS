@@ -84,10 +84,14 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
             db.add(m.CoursePack(course_id=crs.id, pack_id=p.id, pack_version=p.version))
         courses[c["id"]] = crs
 
+    # Les documents de démonstration passent par l'import réel (module 2) : stockage, découpage en blocs.
+    from app.services.extraction import import_resource
+
     for r in inst_data.get("resources", []):
-        db.add(m.Resource(code=r["id"], course_id=courses[r["course"]].id, title=r["title"], mime_type=r["mime"],
-                          file_uri=f"data://{r['file'].removeprefix('data/')}", uploaded_by=users[r["uploaded_by"]].id,
-                          processing_status=r.get("processing_status", "pending")))
+        path = data_dir / r["file"].removeprefix("data/")
+        res = import_resource(db, courses[r["course"]], path.name, path.read_bytes(), users[r["uploaded_by"]],
+                              title=r["title"]).resource
+        res.code = r["id"]
 
     # Les traces de démonstration appartiennent au premier cours (un seul dans le PoC).
     course = next(iter(courses.values()))

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import admin, analysis, auth, courses, referential, students
+from app.api import admin, analysis, auth, courses, referential, resources, students
 from app.config import get_settings
 from app.db import get_engine
 
@@ -18,7 +18,8 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"])
-    for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router):
+    for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router,
+              resources.router):
         app.include_router(r)
 
     @app.get("/api/health", tags=["santé"])

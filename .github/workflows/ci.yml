@@ -31,6 +31,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests
       - run: python -m app.cli validate-pack
+      - run: python -m app.cli eval-extraction   # rejoue l'enregistrement de référence, sans clé
       - run: python -m pytest
 
   frontend:

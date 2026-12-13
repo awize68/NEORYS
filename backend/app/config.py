@@ -29,13 +29,25 @@ class Settings(BaseSettings):
     demo_password: str = "demo"
 
     llm_provider: str = "offline"
-    """`offline` : réponses pré-enregistrées, aucun appel réseau (plan B de la démo)."""
+    """`offline` : réponses enregistrées, aucun appel réseau (plan B de la démo) ; `anthropic` : API Claude
+    (clé lue dans la variable d'environnement ANTHROPIC_API_KEY, jamais dans le dépôt)."""
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: str = "high"
+    llm_recordings_dir_override: Path | None = None
+
+    storage_dir: Path = Path(__file__).resolve().parents[1] / "var" / "resources"
+    """Fichiers importés par les enseignants (hors du dépôt ; volume dédié sous Docker)."""
+    max_upload_mb: int = 20
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     @property
     def pack_dir(self) -> Path:
         return self.data_dir / "packs" / self.default_pack
+
+    @property
+    def llm_recordings_dir(self) -> Path:
+        return self.llm_recordings_dir_override or self.data_dir / "llm_recordings"
 
     @property
     def demo_dir(self) -> Path:

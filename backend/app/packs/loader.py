@@ -28,6 +28,9 @@ from app import models as m
 from app.packs import schema as s
 from app.packs.yaml_source import read_and_validate
 
+EXTRACTION_ORIGIN = "resource_extraction"
+"""Marque, dans provenance_detail, les objets nés de la validation d'un élément extrait d'une ressource."""
+
 PROVENANCE_MAP = {"teacher_authored": "teacher", "ai_extraction": "ai"}
 
 
@@ -107,6 +110,8 @@ class _Upserter:
     def mark_missing(self) -> None:
         for model, codes in self.seen.items():
             for row in self.db.scalars(select(model).where(model.pack_id == self.pack.id, model.code.not_in(codes))):
+                if (row.provenance_detail or {}).get("origin") == EXTRACTION_ORIGIN:
+                    continue  # objet créé par validation d'une extraction : il n'a jamais été dans les YAML
                 if row.validation_status != "to_review":
                     row.validation_status = "to_review"
                     self.report.bump("to_review", model.__tablename__)
