@@ -1,0 +1,71 @@
+# Vérité terrain — fn03-evaluation-fonctions.docx
+
+document:
+  fichier: fn03-evaluation-fonctions.docx
+  format: docx
+  type: evaluation
+  referentiel: data/corpus/fonctions-lineaires-affines/referentiel-reference.yaml
+  enseignant_fictif: Mme Benali
+  style: "Contrôle de 55 minutes sur 20 points, points par exercice dans le titre (« Exercice 1 — 4 points ») et par question entre parenthèses ; une courbe à lire et un repère vierge à compléter."
+  texte_extractible: true
+  total_points: 20
+  particularites:
+    - "Barème explicite à deux niveaux, avec virgule décimale (« 1,5 pt ») : la somme des questions doit redonner le total de chaque exercice et 20 au total."
+    - "Cartouche « Nom / Prénom / Classe / Note : ……… / 20 » avec points de suspension : à ne pas prendre pour une question."
+    - "L'exercice 2 repose sur une courbe (image) : réponses non lisibles par l'IA ; ci-dessous, celles de la fonction tracée."
+    - "Pas de grille de compétences dans le document : tout le mapping est à proposer par l'IA."
+
+attendu:
+  objectifs: []
+  notions: []
+  notions_optionnelles: [FK02, FK03, FK06, FK07, FK08, FK10, FK14, FK15]
+
+  competences:
+    - { ref: FC1, role: main, passage: "Compléter : f( …… ) = 8" }
+    - { ref: FC2, role: main, passage: "Déterminer l'antécédent de 11 par f" }
+    - { ref: FC3, role: main, passage: "Répondre par lecture graphique" }
+    - { ref: FC4, role: main, passage: "La fonction k est linéaire et k(4) = −6" }
+    - { ref: FC5, role: main, passage: "Tracer la représentation graphique de k" }
+    - { ref: FC6, role: main, passage: "f est une fonction affine telle que f(−1) = 7 et f(3) = −1" }
+
+  prerequis: []
+  prerequis_optionnels: [FP2, FP4, FP5]
+  erreurs_types: []
+  erreurs_types_optionnelles: [FM01, FM02, FM05, FM08]
+
+  items:
+    - id: "Ex1"
+      points: 4
+      sous_items:
+        - { id: "Ex1a", points: 1, type: calcul, math: "3*2 - 4", reponse: "2", competences: [{ ref: FC2, role: main }] }
+        - { id: "Ex1b", points: 1, type: calcul, math: "3*(-1) - 4", reponse: "-7", competences: [{ ref: FC2, role: main }] }
+        - { id: "Ex1c", points: 1, type: equation, math: "3*x - 4 = 11", reponse: "5", competences: [{ ref: FC2, role: main }], erreurs_discriminees: [FM01] }
+        - { id: "Ex1d", points: 1, type: equation, math: "3*x - 4 = 8", reponse: "4", competences: [{ ref: FC1, role: main }, { ref: FC2, role: main }], erreurs_discriminees: [FM01] }
+    - id: "Ex2"
+      points: 4
+      fonction_tracee: "-x**2 + 4"
+      sous_items:
+        - { id: "Ex2a", points: 1, type: calcul, math: "-(1**2) + 4", reponse: "3", competences: [{ ref: FC3, role: main }], erreurs_discriminees: [FM02] }
+        - { id: "Ex2b", points: 1, type: antecedents, math: "-x**2 + 4 = 0", solutions: ["-2", "2"], competences: [{ ref: FC3, role: main }], erreurs_discriminees: [FM08] }
+        - { id: "Ex2c", points: 1, type: calcul, math: "-(0**2) + 4", reponse: "4", competences: [{ ref: FC3, role: main }] }
+        - { id: "Ex2d", points: 1, type: antecedents, math: "-x**2 + 4 = 5", solutions: [], competences: [{ ref: FC3, role: main }, { ref: FC1, role: secondary }], erreurs_discriminees: [FM08] }
+    - id: "Ex3"
+      points: 5
+      sous_items:
+        - { id: "Ex3a", points: 1.5, type: calcul, math: "Rational(-6, 4)", reponse: "-3/2", competences: [{ ref: FC4, role: main }] }
+        - { id: "Ex3b", points: 1, type: calcul, math: "Rational(-3,2)*10", reponse: "-15", competences: [{ ref: FC2, role: main }] }
+        - { id: "Ex3c", points: 1.5, type: representation, reponse: "droite passant par l'origine et par (2 ; −3)", competences: [{ ref: FC5, role: main }, { ref: FC4, role: secondary }] }
+        - { id: "Ex3d", points: 1, type: calcul, math: "Rational(-3,2)*(-2)", reponse: "3", competences: [{ ref: FC3, role: main }, { ref: FC2, role: secondary }] }
+    - id: "Ex4"
+      points: 4
+      sous_items:
+        - { id: "Ex4a", points: 3, type: affine_deux_points, couples: [["-1", "7"], ["3", "-1"]], reponse: "-2*x + 5", competences: [{ ref: FC6, role: main }], erreurs_discriminees: [FM05] }
+        - { id: "Ex4b", points: 1, type: calcul, math: "-2*3 + 5", reponse: "-1", competences: [{ ref: FC2, role: main }] }
+    - id: "Ex5"
+      points: 3
+      sous_items:
+        - { id: "Ex5a", points: 1.5, type: ouvert, reponse: "x + 0,12x = 1,12x", competences: [{ ref: FC4, role: main }] }
+        - { id: "Ex5b", points: 1.5, type: equation, math: "Rational(112,100)*x = Rational(4480,100)", reponse: "40", competences: [{ ref: FC4, role: main }, { ref: FC2, role: main }], erreurs_discriminees: [FM01] }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "Note : ……… / 20", raison: "Cartouche de la copie, pas une question." }

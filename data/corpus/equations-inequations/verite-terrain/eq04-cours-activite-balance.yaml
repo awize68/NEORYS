@@ -1,0 +1,65 @@
+# Vérité terrain — eq04-cours-activite-balance.docx
+
+document:
+  fichier: eq04-cours-activite-balance.docx
+  format: docx
+  type: activite
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: M. Lefèvre
+  style: "Cours informel de reprise (révision de 4e) : tutoiement, emojis, deux activités d'introduction (programme de calcul, balance), bilan à trous à compléter en classe, « coups de pouce », exemples faits ensemble, défi."
+  texte_extractible: true
+  particularites:
+    - "Police Comic Sans MS, tutoiement, ton oral : le registre ne doit pas dégrader l'extraction."
+    - "Le bilan est un cours À TROUS (« ________ ») : les définitions sont incomplètes. L'extraction doit reconnaître les notions SANS inventer le texte manquant ; une définition extraite d'ici doit être signalée « incomplète »."
+    - "Tirets demi-cadratins (U+2013) à la place du signe moins dans les exemples (correction automatique de Word)."
+    - "AUCUNE inéquation dans ce document : C5, C6, K09 à K12, M02 et M05 ne doivent PAS être extraits (test de précision)."
+    - "La section « Pour aller plus loin » évoque une équation sans solution (2x + 1 = 2x + 5), hors programme de 3e."
+
+attendu:
+  objectifs: []
+
+  notions:
+    - { ref: K01, passage: "Une équation, c'est une" }
+    - { ref: K02, passage: "un nombre inconnu (souvent x)" }
+    - { ref: K05, passage: "trouver la ou les valeurs de x qui" }
+    - { ref: K07, passage: "On a le droit d'ajouter, de soustraire, de multiplier ou de diviser par un même nombre" }
+    - { ref: K13, passage: "Je vérifie TOUJOURS en remplaçant x par ma réponse" }
+  notions_optionnelles: [K06]   # « règle d'or » de la balance, sans le mot « équivalentes »
+
+  notions_nouvelles:
+    - libelle: "Équation sans solution"
+      passage: "Est-ce qu'une équation a toujours une solution"
+      commentaire: "Hors programme de 3e ; à proposer avec statut « proposé » et signaler hors périmètre, ou à ignorer. Ne doit pas contredire K08 (une équation du premier degré a une unique solution)."
+
+  competences:
+    - { ref: C1, role: main, passage: "Écris une équation qui traduit la situation" }
+    - { ref: C2, role: main, passage: "ce que je fais d'un côté du « = », je le fais" }
+    - { ref: C3, role: main, passage: "Ex 1 : 5x + 2 = 3x + 14" }
+    - { ref: C4, role: secondary, passage: "c'est une multiplication cachée" }
+
+  prerequis:
+    - { ref: P2, passage: "le 4 multiplie TOUT ce qu'il y a dans la parenthèse" }
+    - { ref: P3, passage: "Si on choisit 3, que trouve-t-on" }
+
+  erreurs_types:
+    - { ref: M01, passage: "et pas 3x = 26" }
+    - { ref: M03, passage: "et pas x = 9" }
+    - { ref: M06, passage: "le 4 multiplie TOUT" }
+  erreurs_types_nouvelles: []
+
+  methodes:
+    - { libelle: "Règle de la balance : même opération des deux côtés", passage: "RÈGLE D'OR" }
+
+  exemples_resolus:
+    - { math: "5*x + 2 = 3*x + 14", type: equation, reponse: "6" }
+    - { math: "4*(x + 1) = 2*x + 10", type: equation, reponse: "3" }
+
+  items:
+    - { id: "act1-a", type: calcul, math: "4*3 - 7", reponse: "5", competences: [], prerequis: [P3] }
+    - { id: "act1-b", type: equation, math: "4*x - 7 = 25", reponse: "8", competences: [{ ref: C1, role: main }, { ref: C3, role: main }] }
+    - { id: "act2", type: equation, math: "2*x + 7 = 5*x + 1", reponse: "2", competences: [{ ref: C1, role: main }, { ref: C2, role: main }, { ref: C3, role: main }] }
+    - { id: "defi", type: equation, math: "3*x + 8 = 2*x - 3", reponse: "-11", competences: [{ ref: C1, role: main }, { ref: C3, role: main }] }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "(voir le dessin au tableau)", raison: "Renvoi à un support absent du document." }
+  - { texte: "Une équation, c'est une ____________________ avec un nombre inconnu", raison: "Définition à trous : ne pas compléter par une génération IA présentée comme le texte de l'enseignant." }

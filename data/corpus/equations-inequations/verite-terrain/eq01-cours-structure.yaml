@@ -1,0 +1,84 @@
+# Vérité terrain — eq01-cours-structure.docx
+# Ce qu'une extraction parfaite (module 2) doit trouver dans ce document.
+# Format décrit dans data/corpus/README.md ; vérifié par tools/corpus/check_corpus.py.
+
+document:
+  fichier: eq01-cours-structure.docx
+  format: docx
+  type: cours
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: Mme Roux
+  style: "Cours structuré à coller dans le cahier : plan I/II/III, encadrés colorés (Définitions, Propriétés, Méthode, Attention), exemples rédigés, deux droites graduées en image."
+  texte_extractible: true
+  particularites:
+    - "Encadrés réalisés avec des tableaux Word à une cellule : ce sont des tableaux pour python-docx, pas des paragraphes."
+    - "Quatre équations saisies avec l'éditeur d'équations de Word (OMML, fractions 12/4, 6/−2, 10/4, 15/−5) : leur texte n'apparaît PAS dans paragraph.text de python-docx ; il faut lire les éléments m:t."
+    - "Signe moins typographique U+2212 partout (et non le tiret ASCII)."
+    - "Les droites graduées sont des images ; leur seul texte est le texte de remplacement (descr) et la légende."
+    - "Le cours numérote ses propriétés P1 à P5 : ces codes ne sont PAS les prérequis P1 à P4 du pack (homonymie à ne pas rapprocher)."
+
+attendu:
+  objectifs:
+    - { passage: "Je sais mettre un problème en équation ou en inéquation", competences: [C1, C6] }
+    - { passage: "Je sais résoudre une équation du premier degré et vérifier ma solution", competences: [C3] }
+    - { passage: "Je sais résoudre une inéquation du premier degré du type ax ≥ b", competences: [C5] }
+    - { passage: "Je sais représenter les solutions d'une inéquation sur une droite graduée", competences: [C6] }
+
+  notions:
+    - { ref: K01, passage: "Une équation d'inconnue x est une égalité" }
+    - { ref: K02, passage: "désigné par la lettre x" }
+    - { ref: K03, passage: "Premier membre" }
+    - { ref: K04, passage: "Coefficient de x" }
+    - { ref: K05, passage: "Une solution de l'équation est une valeur de x" }
+    - { ref: K06, passage: "les deux équations sont équivalentes" }
+    - { ref: K07, passage: "On peut multiplier ou diviser les deux membres d'une égalité" }
+    - { ref: K08, passage: "peut s'écrire ax + b = 0 avec a ≠ 0" }
+    - { ref: K09, passage: "Une inéquation d'inconnue x est une inégalité" }
+    - { ref: K10, passage: "on obtient une inégalité de sens contraire" }
+    - { ref: K11, passage: "une inéquation a une infinité de solutions" }
+    - { ref: K12, passage: "Représenter les solutions" }
+    - { ref: K13, passage: "On vérifie en remplaçant x par la valeur trouvée" }
+
+  notions_nouvelles: []
+
+  competences:
+    - { ref: C1, role: main, passage: "Traduire l'énoncé par une équation ou une inéquation" }
+    - { ref: C2, role: main, passage: "On obtient alors une équation qui a les mêmes solutions" }
+    - { ref: C3, role: main, passage: "Résoudre une équation du premier degré" }
+    - { ref: C4, role: main, passage: "On divise par −5, qui est négatif" }
+    - { ref: C5, role: main, passage: "Résoudre une inéquation du type ax ≥ b" }
+    - { ref: C6, role: main, passage: "Revenir au problème : la solution a-t-elle un sens" }
+
+  prerequis:
+    - { ref: P1, passage: "Règle des signes" }
+    - { ref: P2, passage: "Distributivité : k(a + b) = ka + kb" }
+    - { ref: P4, passage: "strictement inférieur à" }
+    # P3 (priorités, calcul d'une expression) est mobilisé implicitement dans les vérifications : optionnel.
+  prerequis_optionnels: [P3]
+
+  erreurs_types:
+    - { ref: M03, passage: "on ne soustrait pas 3" }
+    - { ref: M08, passage: "pas 3 par 12" }
+    - { ref: M02, passage: "on change le sens de l'inégalité" }
+    - { ref: M05, passage: "tourné vers l'extérieur" }
+    - { ref: M07, passage: "à partir de 13 séances" }
+  erreurs_types_nouvelles: []
+
+  methodes:
+    - { libelle: "Résoudre une équation du premier degré (4 étapes)", passage: "On regroupe les termes en x dans un membre" }
+    - { libelle: "Mettre un problème en équation ou en inéquation", passage: "Choisir l'inconnue et écrire ce qu'elle représente" }
+
+  exemples_resolus:
+    - { math: "7*x - 4 = 3*x + 8", type: equation, reponse: "3" }
+    - { math: "3*(x - 2) = x + 4", type: equation, reponse: "5" }
+    - { math: "5 - 2*x = 11", type: equation, reponse: "-3" }
+    - { math: "2*x + 3 = 11", type: verification, candidat: "4", reponse: "oui" }
+    - { math: "2*x + 1 > 5", type: verification, candidat: "-1", reponse: "non" }
+    - { math: "4*x >= 10", type: inequation, reponse: "x >= 5/2" }
+    - { math: "-5*x > 15", type: inequation, reponse: "x < -3" }
+    - { math: "60 + 7*x < 12*x", type: inequation, reponse: "x > 12", contexte: { entier: true, conclusion: "13 séances" } }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "Calculer — Modéliser — Représenter — Raisonner", raison: "Compétences du socle commun (6 compétences majeures du cycle 4), pas les compétences C1 à C6 du chapitre." }
+  - { texte: "P5. Si on multiplie", raison: "Numérotation locale des propriétés du cours ; ne pas confondre avec les prérequis P1 à P4." }
+  - { texte: "Rappels de 4e", raison: "Le contenu de l'encadré est un prérequis, pas une notion nouvelle du chapitre." }

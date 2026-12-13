@@ -6,7 +6,7 @@ Ce dépôt contient le **premier noyau fonctionnel** de NEORYS : un PoC sur le c
 
 ## État actuel : étapes 3 et 4, analyse des ressources par l'IA
 
-L'application est navigable de bout en bout sur le scénario de démonstration (Inès, Tom, Sami) : tableau de bord enseignant, fiche élève avec le « Pourquoi ? » de chaque état, référentiel, analyse ligne à ligne d'une réponse, et **analyse des ressources** : l'enseignant importe un cours (PDF, Word), l'IA propose notions, compétences, prérequis, erreurs types, méthodes et exercices avec leur passage source, et l'enseignant valide, modifie ou rejette chaque proposition avant qu'elle n'entre dans le référentiel ([docs/05](docs/05-analyse-des-ressources.md)).
+L'application est navigable de bout en bout sur le scénario de démonstration (Inès, Tom, Sami) : tableau de bord enseignant, fiche élève avec le « Pourquoi ? » de chaque état, référentiel, analyse ligne à ligne d'une réponse, et **analyse des ressources** : l'enseignant importe un cours (PDF, Word), l'IA propose notions, compétences, prérequis, erreurs types, méthodes et exercices avec leur passage source, et l'enseignant valide, modifie ou rejette chaque proposition avant qu'elle n'entre dans le référentiel ([docs/06](docs/06-analyse-des-ressources.md)).
 
 | Livrable | Emplacement |
 |---|---|
@@ -15,9 +15,10 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Modèle de données (17 objets métier) | [docs/02-modele-de-donnees.md](docs/02-modele-de-donnees.md) |
 | Jeu de données pédagogique, description lisible | [docs/03-jeu-de-donnees.md](docs/03-jeu-de-donnees.md) |
 | Scénario de démonstration pas à pas | [docs/04-scenario-demonstration.md](docs/04-scenario-demonstration.md) |
-| Module 2 : import, extraction IA, validation enseignante, évaluation | [docs/05-analyse-des-ressources.md](docs/05-analyse-des-ressources.md) |
+| Module 2 : import, extraction IA, validation enseignante, évaluation | [docs/06-analyse-des-ressources.md](docs/06-analyse-des-ressources.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
+| Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |
 | API FastAPI, cœur pédagogique, moteur SymPy, migrations | [backend/](backend/README.md) |
 | Application React | [frontend/](frontend/README.md) |
 
