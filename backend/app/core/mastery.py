@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.core.evidence import STRONG_KINDS, EvidenceItem
+from app.core.evidence import EvidenceItem
 from app.packs.schema import MasteryPolicy
 
 MASTERED_THRESHOLD = 6
@@ -33,7 +33,7 @@ def mastery_state(
         return MasteryResult("fragile", pos, n, "La preuve la plus récente est négative.")
     if active_diag:
         return MasteryResult("fragile", pos, n, "Une hypothèse de difficulté ouverte vise cette compétence.")
-    strong = any(e.polarity > 0 and e.kind in STRONG_KINDS for e in win)
+    strong = any(e.polarity > 0 and e.strong for e in win)
     recent_neg = any(e.polarity < 0 for e in evs[-3:])
     if pos >= MASTERED_THRESHOLD and strong and not recent_neg and not resolving_diag:
         return MasteryResult(
@@ -44,7 +44,8 @@ def mastery_state(
     if pos < MASTERED_THRESHOLD:
         reasons.append(f"poids positif {pos:g} < {MASTERED_THRESHOLD}")
     if not strong:
-        reasons.append("aucune réussite à une activité discriminante ou de vérification")
+        reasons.append("aucune réussite à une activité discriminante ou de vérification"
+                       + (" obtenue sans indice décisif" if any(e.polarity > 0 and e.hint_level for e in win) else ""))
     if recent_neg:
         reasons.append("une erreur parmi les 3 dernières preuves")
     if resolving_diag:

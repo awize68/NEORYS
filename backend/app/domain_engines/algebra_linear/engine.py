@@ -346,6 +346,79 @@ class AlgebraLinearEngine(DomainEngine):
                     errs.append(f"{m.id} : l'exemple n'est pas reconnu par {d.mutation}")
         return errs
 
+    # ------------------------------------------------------------------ indices du tuteur
+    def same_problem(self, a: Activity, b: Activity) -> bool:
+        """Même énoncé, à l'écriture près (membres développés égaux, éventuellement échangés)."""
+        try:
+            ra, rb = parse_rel(a.math["relation"]), parse_rel(b.math["relation"])
+        except (UnreadableLine, KeyError, TypeError):
+            return False
+        if ra is None or rb is None:
+            return False
+        flip = {"<": ">", ">": "<", "<=": ">=", ">=": "<=", "=": "="}
+        la, oa, rha = ra
+        lb, ob, rhb = rb
+        same = oa == ob and expand(la - lb) == 0 and expand(rha - rhb) == 0
+        swapped = oa == flip[ob] and expand(la - rhb) == 0 and expand(rha - lb) == 0
+        return same or swapped
+
+    def is_solved_form(self, line: str) -> bool:
+        try:
+            rel = parse_rel(line)
+        except UnreadableLine:
+            return False
+        if rel is None:
+            return False
+        lhs, _, rhs = rel
+        return (lhs == X and not rhs.has(X)) or (rhs == X and not lhs.has(X))
+
+    def next_move(self, line: str) -> str | None:
+        """Codes : expand, gather_x, remove_constant, divide, divide_negative (inéquation)."""
+        try:
+            raw = parse_rel(line, evaluate=False)
+            rel = parse_rel(line)
+        except UnreadableLine:
+            return None
+        if rel is None or raw is None:
+            return None
+        if _has_distributable(raw[0]) or _has_distributable(raw[2]):
+            return "expand"
+        lhs, op, rhs = (expand(rel[0]), rel[1], expand(rel[2]))
+        al, ar = lhs.coeff(X, 1), rhs.coeff(X, 1)
+        if al == 0 and ar == 0:
+            return None
+        if al != 0 and ar != 0:
+            return "gather_x"
+        side, coef = (lhs, al) if al != 0 else (rhs, ar)
+        if side.subs(X, 0) != 0:
+            return "remove_constant"
+        if coef != 1:
+            return "divide_negative" if op != "=" and coef < 0 else "divide"
+        return None
+
+    def counter_check(self, prev_line: str, line: str) -> dict[str, Any] | None:
+        try:
+            prev_rel, cur_rel = parse_rel(prev_line), parse_rel(line)
+            if prev_rel is None or cur_rel is None:
+                return None
+            diff = solset(cur_rel) - solset(prev_rel)
+        except UnreadableLine:
+            return None
+        value = None
+        if isinstance(diff, FiniteSet) and len(diff):
+            value = sorted(diff, key=lambda v: (abs(v), v))[0]
+        elif diff != S.EmptySet:
+            value = next((S(v) for k in range(0, 101) for v in (k, -k)
+                          if S(v) in diff and S(v) not in diff.boundary), None)
+        if value is None:
+            return None
+        out = []
+        for text, (lhs, op, rhs) in ((prev_line, prev_rel), (line, cur_rel)):
+            lv, rv = lhs.subs(X, value), rhs.subs(X, value)
+            holds = bool(Eq(lv, rv)) if op == "=" else bool(REL[op](lv, rv))
+            out.append({"text": text, "left": str(lv), "op": op, "right": str(rv), "holds": holds})
+        return {"value": str(value), "lines": out}
+
     # ------------------------------------------------------------------ contrôle affiché sous un exemple résolu
     def solution_check(self, activity: Activity) -> dict[str, Any] | None:
         """Équation : on remplace x par la solution dans chaque membre. Inéquation : on teste une valeur
@@ -378,6 +451,13 @@ class AlgebraLinearEngine(DomainEngine):
                     "right_value": str(rv), "op": op, "solution": show(target)}
         except (UnreadableLine, KeyError, TypeError, ValueError):
             return None
+
+
+def _has_distributable(expr) -> bool:
+    """Un produit contient-il une somme où figure x (une parenthèse à développer) ?"""
+    if isinstance(expr, Mul) and any(isinstance(a, Add) and a.has(X) for a in expr.args):
+        return True
+    return any(_has_distributable(a) for a in expr.args)
 
 
 def _substitute(expr_text: str, value) -> str:

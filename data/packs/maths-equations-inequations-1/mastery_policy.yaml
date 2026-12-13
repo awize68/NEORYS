@@ -2,7 +2,7 @@
 # Le profil de maîtrise est TOUJOURS recalculable à partir des preuves (Evidence) :
 # on ne stocke pas une « note » modifiée à la main.
 
-version: 1
+version: 2   # v2 : réussites obtenues avec des indices (section hints)
 
 # Poids d'une preuve selon sa nature. Une preuve est positive (+) ou négative (-).
 evidence_weights:
@@ -13,6 +13,17 @@ evidence_weights:
   misconception_detected: 3         # erreur type reconnue par un détecteur (preuve négative)
   unclassified_error: 1             # erreur non reconnue (preuve négative faible, hypothèse IA possible)
   final_answer_only_wrong: 1        # mauvaise réponse finale sans étapes
+
+# Réussite obtenue avec des indices du tuteur (hints.yaml). Chaque indice demandé est une trace
+# (HintRequest) rattachée à l'essai ; c'est l'indice le PLUS PRÉCIS reçu pendant l'essai qui compte.
+#   niveau 1 relance, 2 où et pourquoi, 3 la règle, 4 un exemple semblable résolu.
+hints:
+  # Facteur appliqué au poids des preuves POSITIVES de l'essai (les preuves négatives ne changent pas).
+  positive_factor: { 0: 1, 1: 0.75, 2: 0.5, 3: 0.5, 4: 0.25 }
+  # À partir de ce niveau, une réussite n'est plus une preuve forte : elle ne compte pas comme réussite
+  # discriminante ou de vérification pour la maîtrise, n'écarte pas une hypothèse de difficulté et ne
+  # valide pas une remédiation. Une simple relance (niveau 1) laisse la réussite forte.
+  not_strong_from_level: 2
 
 # Une preuve négative issue d'une erreur type est portée par les compétences de l'erreur type
 # (misconceptions.yaml), pas par toutes les compétences de l'activité : le reste est « non concluant ».

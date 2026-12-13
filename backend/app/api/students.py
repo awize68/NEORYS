@@ -23,6 +23,7 @@ from app.api.common import (
 )
 from app.auth.deps import can_access_student, current_user
 from app.config import get_settings
+from app.core.hints import LEVEL_LABEL
 from app.db import get_db
 from app.llm.provider import LlmService, get_provider
 from app.services.pipeline import recompute_student
@@ -48,8 +49,17 @@ def _resolve(db: Session, user: m.User, student_id: str, course_code: str | None
     return student, course
 
 
+def _hint_out(h: m.HintRequest, codes, sess_code: dict) -> dict[str, Any]:
+    return {"id": str(h.id), "attempt": str(h.attempt_id), "activity": codes["activity"].get(h.activity_id),
+            "session": sess_code.get(h.session_id), "at": h.occurred_at, "level": h.level,
+            "level_label": LEVEL_LABEL.get(h.level, str(h.level)), "situation": h.situation,
+            "misconception": codes["misconception"].get(h.misconception_id),
+            "competency": codes["competency"].get(h.competency_id), "line": h.line, "text": h.text,
+            "rephrased": h.rephrased_text is not None, "steps": h.steps or []}
+
+
 def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list[m.Evidence], codes, pack,
-               session_code: str | None) -> dict[str, Any]:
+               session_code: str | None, hints: list[dict] | None = None) -> dict[str, Any]:
     act_code = codes["activity"][ev.activity_id]
     act = pack.activity_or_item(act_code)
     mc = codes["misconception"].get(a.misconception_id) if a and a.misconception_id else None
@@ -68,7 +78,9 @@ def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list
             "misconception_label": pack.misconceptions[mc].label if mc else None, "detector": a.detector_type,
             "engine": f"{a.engine}@{a.engine_version}", **(a.details or {})},
         "evidence": [{"competency": codes["competency"][e.competency_id], "polarity": e.polarity, "weight": e.weight,
-                      "kind": e.kind} for e in evidence],
+                      "kind": e.kind, "hint_level": e.hint_level} for e in evidence],
+        "hints": hints or [],
+        "hint_level": max((h["level"] for h in hints or []), default=0),
     }
 
 
@@ -145,6 +157,14 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
     for e in db.scalars(select(m.Evidence).where(m.Evidence.event_id.in_(ev_ids)).order_by(m.Evidence.sequence)):
         evid.setdefault(e.event_id, []).append(e)
     ev_code = {e.id: e.code or str(e.id) for e in events}
+    hint_rows = list(db.scalars(select(m.HintRequest).where(m.HintRequest.student_id == student.id,
+                                                            m.HintRequest.course_id == crs.id)
+                                .order_by(m.HintRequest.occurred_at)))
+    hint_rows = [h for h in hint_rows if h.session_id is None or h.session_id in upto]
+    hints_by_attempt: dict[str, list[dict]] = {}
+    for h in hint_rows:
+        hints_by_attempt.setdefault(str(h.attempt_id), []).append(_hint_out(h, codes, sess_code))
+    submitted = {str((e.client_meta or {}).get("attempt_id")) for e in events}
 
     diags = []
     for d in db.scalars(select(m.Diagnostic).where(m.Diagnostic.student_id == student.id,
@@ -192,9 +212,35 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
         "history": history,
         "diagnostics": diags,
         "recommendations": recos,
-        "events": [_event_out(e, analyses.get(e.id), evid.get(e.id, []), codes, pack, sess_code.get(e.session_id))
+        "events": [_event_out(e, analyses.get(e.id), evid.get(e.id, []), codes, pack, sess_code.get(e.session_id),
+                              hints_by_attempt.get(str((e.client_meta or {}).get("attempt_id"))))
                    for e in events],
+        "hints": {
+            "total": len(hint_rows),
+            "by_level": {lvl: sum(1 for h in hint_rows if h.level == lvl) for lvl in (1, 2, 3, 4)},
+            "by_focus": _hints_by_focus(hint_rows, codes, pack),
+            "unsubmitted": [h for a, hs in hints_by_attempt.items() if a not in submitted for h in hs],
+            "policy": {"positive_factor": pack.policy.hints.positive_factor,
+                       "not_strong_from_level": pack.policy.hints.not_strong_from_level},
+        },
     }
+
+
+def _hints_by_focus(rows: list[m.HintRequest], codes, pack) -> list[dict[str, Any]]:
+    """Indices demandés, regroupés par erreur type ou par compétence : où l'élève a besoin d'aide."""
+    groups: dict[str, dict[str, Any]] = {}
+    for h in rows:
+        mc, cc = codes["misconception"].get(h.misconception_id), codes["competency"].get(h.competency_id)
+        key = mc or cc or h.focus
+        label = (pack.misconceptions[mc].label if mc in pack.misconceptions else
+                 pack.competencies[cc].label if cc in pack.competencies else key)
+        g = groups.setdefault(key, {"code": key, "kind": "misconception" if mc else "competency", "label": label,
+                                    "count": 0, "max_level": 0, "attempts": set()})
+        g["count"] += 1
+        g["max_level"] = max(g["max_level"], h.level)
+        g["attempts"].add(str(h.attempt_id))
+    out = [{**g, "attempts": len(g["attempts"])} for g in groups.values()]
+    return sorted(out, key=lambda g: (-g["count"], g["code"]))
 
 
 @router.get("/{student_id}/competencies/{competency}/evidence")
@@ -232,6 +278,7 @@ def competency_evidence(student_id: str, competency: str, course: str | None = Q
         "evidence": [{"event": ev.code, "session": sess_code.get(ev.session_id),
                       "activity": codes["activity"][ev.activity_id], "kind": e.kind, "polarity": e.polarity,
                       "weight": e.weight, "misconception": codes["misconception"].get(e.misconception_id),
+                      "hint_level": e.hint_level,
                       "in_window": i >= len(rows) - window, "at": ev.occurred_at}
                      for i, (e, ev) in enumerate(rows)],
     }
@@ -246,6 +293,7 @@ class AttemptIn(BaseModel):
     boolean: bool | None = None
     fields: dict[str, str] | None = None
     session: str | None = Field(None, description="Séance (par défaut la dernière)")
+    attempt_id: uuid.UUID | None = Field(None, description="Essai auquel se rattachent les indices demandés")
 
 
 @router.post("/{student_id}/attempts", status_code=201)
@@ -275,7 +323,8 @@ def submit_attempt(student_id: str, body: AttemptIn, course: str | None = Query(
         final_answer=body.final_answer, number_line_bound=None if not nl else str(nl.get("bound")),
         number_line_closed=nl.get("closed"), number_line_side=nl.get("side"), context_answer=body.context_answer,
         boolean_answer=body.boolean, form_answer=body.fields,
-        client_meta={"source": "api", "submitted_by": str(user.id)})
+        client_meta={"source": "api", "submitted_by": str(user.id)}
+        | ({"attempt_id": str(body.attempt_id)} if body.attempt_id else {}))
     db.add(ev)
     db.flush()
     recompute_student(db, student.id, crs.id, pack)

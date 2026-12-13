@@ -31,6 +31,7 @@ files:
   assessments: assessments.yaml
   mastery_policy: mastery_policy.yaml
   summary: summary.yaml          # fiche « résumé de cours » côté élève : l'essentiel et les méthodes
+  hints: hints.yaml              # échelles d'indices progressifs du tuteur (sans jamais donner la solution)
 
 provenance:
   type: teacher_authored       # pack de référence saisi à la main pour le PoC

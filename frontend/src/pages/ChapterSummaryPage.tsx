@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, NumberLineView, Pill } from "../components/ui";
 import { api, type ChapterSummary, type MethodOut, type WorkedExampleOut } from "../lib/api";
 import { pretty } from "../lib/labels";
@@ -16,6 +17,11 @@ export default function ChapterSummaryPage() {
     queryKey: ["summary", packCode, course],
     queryFn: () => api<ChapterSummary>(`/api/students/me/chapters/${packCode}/summary?${qs}`),
   });
+  // Lien direct vers une fiche méthode (#MT1), par exemple depuis un indice du tuteur.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (q.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+  }, [q.data, hash]);
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   const d = q.data!;
@@ -106,6 +112,7 @@ export default function ChapterSummaryPage() {
 function MethodCard({ mt }: { mt: MethodOut }) {
   return (
     <Card
+      id={mt.code}
       className="break-inside-avoid"
       title={
         <span className="flex items-center gap-2">
@@ -148,7 +155,7 @@ function MethodCard({ mt }: { mt: MethodOut }) {
   );
 }
 
-function Example({ ex }: { ex: WorkedExampleOut }) {
+export function Example({ ex }: { ex: WorkedExampleOut }) {
   const c = ex.check;
   return (
     <div className="rounded-lg border border-slate-200 p-3">

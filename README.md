@@ -17,6 +17,7 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Scénario de démonstration pas à pas | [docs/04-scenario-demonstration.md](docs/04-scenario-demonstration.md) |
 | Module 2 : import, extraction IA, validation enseignante, évaluation | [docs/06-analyse-des-ressources.md](docs/06-analyse-des-ressources.md) |
 | Espace élève : progression par chapitre, résumé de cours vérifié par SymPy | [docs/07-espace-eleve.md](docs/07-espace-eleve.md) |
+| Tuteur : vérification ligne par ligne et indices progressifs, sans donner la solution | [docs/08-tuteur-indices.md](docs/08-tuteur-indices.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |

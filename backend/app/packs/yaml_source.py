@@ -15,6 +15,7 @@ from app.packs.schema import (
     Competency,
     Concept,
     ConceptRelation,
+    HintLadder,
     Intervention,
     MasteryPolicy,
     Method,
@@ -58,6 +59,7 @@ def read_pack_dir(pack_dir: Path | str) -> Pack:
         summary_raw = (_load(pack_dir / files["summary"]) if "summary" in files else None) or {}
         sections = [{**x, "kind": "essential"} for x in _with_defaults(summary_raw, "essentials")]
         sections += [{**x, "kind": "method"} for x in _with_defaults(summary_raw, "methods")]
+        hints_raw = (_load(pack_dir / files["hints"]) if "hints" in files else None) or {}
         course_path = pack_dir / files.get("course", "course.md")
         pack = Pack(
             manifest=manifest,
@@ -76,6 +78,7 @@ def read_pack_dir(pack_dir: Path | str) -> Pack:
             assessments=assessments,
             policy=MasteryPolicy.model_validate(raw["mastery_policy"]),
             methods={x["id"]: Method.model_validate(x) for x in sections},
+            hints={x["id"]: HintLadder.model_validate(x) for x in _with_defaults(hints_raw, "ladders")},
             course_markdown=course_path.read_text(encoding="utf-8") if course_path.exists() else None,
         )
     except (ValidationError, KeyError, FileNotFoundError) as exc:
@@ -99,7 +102,8 @@ def validate_pack(pack: Pack) -> PackReport:
     comps, miscs, intvs = pack.competencies, pack.misconceptions, pack.interventions
     acts, items = pack.activities, pack.items
 
-    all_ids = [*pack.concepts, *pack.prerequisites, *comps, *miscs, *intvs, *acts, *items, *pack.methods]
+    all_ids = [*pack.concepts, *pack.prerequisites, *comps, *miscs, *intvs, *acts, *items, *pack.methods,
+               *pack.hints]
     dup = sorted({i for i in all_ids if all_ids.count(i) > 1})
     if dup:
         fail(f"identifiants dupliqués : {dup}")
@@ -154,6 +158,29 @@ def validate_pack(pack: Pack) -> PackReport:
                 fail(f"{mt.example_code(k)} : la conclusion doit annoncer la réponse vérifiée ({ctx})")
             if len(ex.comments) > len(ex.worked_solution):
                 fail(f"{mt.example_code(k)} : plus de commentaires que de lignes de corrigé")
+    targets: dict[str, str] = {}
+    for h in pack.hints.values():
+        if (h.misconception is None) == (h.competency is None):
+            fail(f"{h.id} : une échelle d'indices vise soit une erreur type, soit une compétence")
+        if h.misconception and h.misconception not in miscs:
+            fail(f"{h.id} : erreur type {h.misconception} inconnue")
+        if h.competency and h.competency not in comps:
+            fail(f"{h.id} : compétence {h.competency} inconnue")
+        target = h.misconception or h.competency or ""
+        if target in targets:
+            fail(f"{h.id} : {target} a déjà une échelle d'indices ({targets[target]})")
+        targets[target] = h.id
+        if h.method and h.method not in pack.methods:
+            fail(f"{h.id} : fiche méthode {h.method} inconnue")
+        ex = h.example
+        if ex is not None:
+            if not ex.worked_solution:
+                fail(f"{h.example_code()} : un exemple résolu doit avoir un corrigé ligne à ligne")
+            ctx = ex.expected.get("context_answer")
+            if ctx is not None and str(ctx) not in (ex.conclusion or ""):
+                fail(f"{h.example_code()} : la conclusion doit annoncer la réponse vérifiée ({ctx})")
+            if len(ex.comments) > len(ex.worked_solution):
+                fail(f"{h.example_code()} : plus de commentaires que de lignes de corrigé")
     _check_acyclic(pack, fail)
 
     engine = get_engine(pack.manifest.domain_engine.id)
@@ -162,6 +189,16 @@ def validate_pack(pack: Pack) -> PackReport:
     for mt in pack.methods.values():
         for k, ex in enumerate(mt.examples):
             r.errors.extend(engine.check_activity(ex.as_activity(mt.example_code(k), mt.competencies)))
+    for h in pack.hints.values():
+        if h.example is None:
+            continue
+        ex_act = h.example.as_activity(h.example_code(), [h.competency] if h.competency else
+                                       list(miscs[h.misconception].competencies) if h.misconception in miscs else [])
+        r.errors.extend(engine.check_activity(ex_act))
+        # L'exemple semblable ne doit jamais être l'énoncé d'un exercice du pack : il en donnerait la réponse.
+        for a in list(acts.values()) + list(items.values()):
+            if engine.same_problem(ex_act, a):
+                fail(f"{h.example_code()} : l'exemple reprend l'énoncé de {a.id}")
     for m in miscs.values():
         r.errors.extend(engine.check_misconception(m))
     return r

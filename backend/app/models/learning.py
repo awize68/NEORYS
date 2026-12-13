@@ -55,6 +55,39 @@ class LearningEvent(Base, Timestamped):
     client_meta: Mapped[dict[str, Any] | None]
 
 
+class HintRequest(Base, Timestamped):
+    """Indice demandé au tuteur : trace IMMUABLE, comme LearningEvent.
+
+    Les indices d'un même essai partagent `attempt_id`, repris dans `LearningEvent.client_meta` quand
+    l'élève enregistre sa réponse : la réussite est alors pondérée par l'indice le plus précis reçu.
+    """
+
+    __tablename__ = "hint_request"
+    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="level_range"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    student_id: Mapped[uuid.UUID] = fk("app_user.id")
+    course_id: Mapped[uuid.UUID] = fk("course.id")
+    session_id: Mapped[uuid.UUID | None] = fk("learning_session.id", nullable=True)
+    activity_id: Mapped[uuid.UUID] = fk("activity.id")
+    attempt_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    steps: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    """Lignes de l'élève au moment de la demande."""
+    situation: Mapped[str] = mapped_column(String(16))
+    """error | stuck | number_line | context"""
+    level: Mapped[int] = mapped_column(Integer)
+    focus: Mapped[str] = mapped_column(String(64))
+    ladder_id: Mapped[uuid.UUID | None] = fk("hint_ladder.id", nullable=True, ondelete="SET NULL")
+    misconception_id: Mapped[uuid.UUID | None] = fk("misconception.id", nullable=True, ondelete="SET NULL")
+    competency_id: Mapped[uuid.UUID | None] = fk("competency.id", nullable=True, ondelete="SET NULL")
+    line: Mapped[int | None] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict[str, Any] | None]
+    rephrased_text: Mapped[str | None] = mapped_column(Text)
+    """Reformulation par le LLM, à la demande de l'élève (le texte du pack reste la référence)."""
+    llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
+
+
 class ResponseAnalysis(Base):
     """Analyse (dérivée) d'une trace par un moteur de domaine. La plus récente fait foi."""
 
@@ -97,6 +130,8 @@ class Evidence(Base, Timestamped):
     provenance_type: Mapped[str] = mapped_column(String(32), default="rule")
     sequence: Mapped[int] = mapped_column(Integer, default=0)
     """Ordre chronologique de la preuve pour l'élève (la fenêtre de récence en dépend)."""
+    hint_level: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """Indice le plus précis reçu pendant l'essai (0 = sans aide) ; le poids en tient déjà compte."""
 
 
 class StudentProfile(Base):

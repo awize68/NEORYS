@@ -104,7 +104,10 @@ def test_submit_attempt_updates_profile(client):
 
 
 def test_preview_analysis(client):
-    h = login(client, "tom")
+    # l'analyse complète (solution attendue, erreur type) est réservée à l'enseignant
+    assert client.post("/api/analysis/preview", headers=login(client, "tom"),
+                       json={"activity": "E10", "steps": ["-2x < 6"]}).status_code == 403
+    h = login(client, "martin")
     r = client.post("/api/analysis/preview", headers=h,
                     json={"activity": "E10", "steps": ["-2x < 6", "x < -3"]}).json()
     assert r["analysis"]["misconception"] == "M02"

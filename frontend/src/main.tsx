@@ -9,6 +9,7 @@ import { AuthProvider, homePath, useAuth } from "./lib/auth";
 import Admin from "./pages/Admin";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
+import Exercise from "./pages/Exercise";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import ReferentialPage from "./pages/Referential";
@@ -24,6 +25,12 @@ function Protected() {
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/connexion" replace />;
   return <Layout />;
+}
+
+/** « M'exercer » (élève, avec le tuteur) ou « Analyser une réponse » (enseignant, analyse complète). */
+function Practice() {
+  const { user } = useAuth();
+  return user?.role === "student" ? <Exercise /> : <Sandbox />;
 }
 
 function Home() {
@@ -48,7 +55,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
               <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
               <Route path="/referentiel" element={<ReferentialPage />} />
-              <Route path="/essai" element={<Sandbox />} />
+              <Route path="/essai" element={<Practice />} />
               <Route path="/admin" element={<Admin />} />
             </Route>
             <Route path="*" element={<Home />} />

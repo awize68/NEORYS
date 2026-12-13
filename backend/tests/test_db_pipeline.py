@@ -71,7 +71,7 @@ def test_every_event_has_analysis_and_evidence_references_policy(db, demo):
     n_events = db.scalar(select(func.count()).select_from(m.LearningEvent))
     n_analysed = db.scalar(select(func.count(func.distinct(m.ResponseAnalysis.event_id))))
     assert n_events == n_analysed == len(demo.raw_events())
-    assert db.scalar(select(func.count()).select_from(m.Evidence).where(m.Evidence.policy_version != 1)) == 0
+    assert db.scalar(select(func.count()).select_from(m.Evidence).where(m.Evidence.policy_version != 2)) == 0
 
 
 def test_pack_reload_versions_and_to_review(db, tmp_path):

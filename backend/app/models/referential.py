@@ -362,6 +362,27 @@ class MethodCompetency(Base):
     order: Mapped[int] = mapped_column(Integer, default=0)
 
 
+# --------------------------------------------------------------------------- indices du tuteur
+class HintLadder(Base, PackContent):
+    """Échelle d'indices progressifs pour une erreur type OU une compétence (hints.yaml du pack).
+
+    Niveaux 1 (relance) et 3 (règle) : textes rédigés et validables ; niveau 2 : calculé par le moteur ;
+    niveau 4 : exemple semblable résolu, revérifié par le moteur avant chaque affichage.
+    """
+
+    __tablename__ = "hint_ladder"
+    __table_args__ = PackContent.content_constraints("hint_ladder")
+    misconception_id: Mapped[uuid.UUID | None] = fk("misconception.id", nullable=True)
+    competency_id: Mapped[uuid.UUID | None] = fk("competency.id", nullable=True)
+    nudge: Mapped[str] = mapped_column(Text)
+    nudge_error: Mapped[str | None] = mapped_column(Text)
+    rule: Mapped[str] = mapped_column(Text)
+    method_code: Mapped[str | None] = mapped_column(String(64))
+    """Fiche méthode du résumé de cours à relire (code de `method`)."""
+    example: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    """Exemple semblable, au format WorkedExample du schéma de pack."""
+
+
 # --------------------------------------------------------------------------- évaluations
 class Assessment(Base, PackContent):
     """9. Évaluation."""

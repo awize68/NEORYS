@@ -1,0 +1,254 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { HintCard } from "../components/HintCard";
+import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
+import { api, type HintOut, type LineCheck, type NumberLine, type SandboxActivity } from "../lib/api";
+import { ROLE } from "../lib/labels";
+
+const newAttempt = () => crypto.randomUUID();
+const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
+  ok: { icon: "✓", cls: "text-emerald-600", title: "Cette ligne a les mêmes solutions que la précédente" },
+  wrong: { icon: "✗", cls: "text-rose-600", title: "Cette ligne n'a plus les mêmes solutions que la précédente" },
+  unreadable: { icon: "?", cls: "text-amber-600", title: "Ligne illisible" },
+  unchecked: { icon: "·", cls: "text-slate-300", title: "Corrige d'abord la ligne marquée ✗" },
+};
+
+type Rephrased = { text: string; ai: boolean; reason?: string };
+
+/** « M'exercer » côté élève : SymPy vérifie chaque ligne dès qu'elle est écrite ; en cas d'erreur, ou sur
+ * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution. */
+export default function Exercise() {
+  const qc = useQueryClient();
+  const acts = useQuery({ queryKey: ["sandbox-activities"], queryFn: () => api<SandboxActivity[]>("/api/analysis/activities") });
+  const [code, setCode] = useState("E01");
+  const [lines, setLines] = useState<string[]>([""]);
+  const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
+  const [context, setContext] = useState("");
+  const [attempt, setAttempt] = useState(newAttempt);
+  const [hints, setHints] = useState<HintOut[]>([]);
+  const [rephrased, setRephrased] = useState<Record<string, Rephrased>>({});
+  const [check, setCheck] = useState<LineCheck | null>(null);
+  const [saved, setSaved] = useState<{ correct: boolean } | null>(null);
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const act = acts.data?.find((a) => a.code === code);
+
+  const reset = () => {
+    setLines([""]);
+    setNl({ bound: "", closed: false, side: "right" });
+    setContext("");
+    setAttempt(newAttempt());
+    setHints([]);
+    setRephrased({});
+    setCheck(null);
+  };
+  useEffect(() => {
+    reset();
+    setSaved(null);
+  }, [code]);
+
+  const work = () => ({
+    activity: code,
+    steps: lines.map((s) => s.trim()).filter(Boolean),
+    number_line: nl.bound ? nl : null,
+    context_answer: context ? Number(context) : null,
+  });
+
+  // Vérification ligne par ligne, dès que l'élève écrit (petit délai pour ne pas vérifier chaque touche).
+  const checkKey = JSON.stringify(work());
+  useEffect(() => {
+    const w = work();
+    if (w.steps.length === 0) {
+      setCheck(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      api<LineCheck>("/api/tutor/check", { method: "POST", body: JSON.stringify(w) })
+        .then(setCheck)
+        .catch(() => setCheck(null));
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkKey]);
+
+  const hint = useMutation({
+    mutationFn: () => api<HintOut>("/api/tutor/hints", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt }) }),
+    onSuccess: (h) => setHints((hs) => [...hs, h]),
+  });
+  const rephrase = useMutation({
+    mutationFn: (id: string) => api<Rephrased & { rephrased: boolean }>(`/api/tutor/hints/${id}/rephrase`, { method: "POST" }),
+    onSuccess: (r, id) => setRephrased((x) => ({ ...x, [id]: { text: r.text, ai: r.rephrased, reason: r.reason } })),
+  });
+  const submit = useMutation({
+    mutationFn: () =>
+      api<{ created_event: string; events: { id: string; analysis: { correct: boolean } | null }[] }>("/api/students/me/attempts", {
+        method: "POST",
+        body: JSON.stringify({ ...work(), attempt_id: attempt }),
+      }),
+    onSuccess: (r) => {
+      const ev = r.events.find((e) => e.id === r.created_event);
+      setSaved({ correct: !!ev?.analysis?.correct });
+      reset();
+      void qc.invalidateQueries({ queryKey: ["student"] });
+      void qc.invalidateQueries({ queryKey: ["progress"] });
+    },
+  });
+
+  if (acts.isLoading) return <Loading />;
+  if (acts.error) return <ErrorBox error={acts.error} />;
+
+  const status = (i: number) => (check && lines[i]?.trim() ? check.lines[lines.slice(0, i).filter((s) => s.trim()).length]?.status : undefined);
+  const setLine = (i: number, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? v : l)));
+  const onKey = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!lines[i].trim()) return;
+      setLines((ls) => [...ls.slice(0, i + 1), "", ...ls.slice(i + 1)]);
+      setTimeout(() => inputs.current[i + 1]?.focus(), 0);
+    } else if (e.key === "Backspace" && !lines[i] && lines.length > 1) {
+      e.preventDefault();
+      setLines((ls) => ls.filter((_, j) => j !== i));
+      setTimeout(() => inputs.current[Math.max(0, i - 1)]?.focus(), 0);
+    }
+  };
+  const lastHint = hints[hints.length - 1];
+  const attemptInfo = lastHint?.attempt;
+  const askLabel = hints.length === 0 ? "Un indice ?" : lastHint?.exhausted ? "Revoir le dernier indice" : "Un indice plus précis";
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">M'exercer</h1>
+        <p className="text-sm text-slate-500">
+          Écris ta résolution ligne par ligne. L'ordinateur vérifie chaque ligne dès que tu l'écris. Si tu bloques ou si tu te trompes, demande un indice : il te met sur la voie sans te donner la réponse.
+        </p>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <Card title="Mon exercice">
+          <div className="space-y-4 text-sm">
+            <label className="block">
+              <span className="text-slate-600">Exercice</span>
+              <select className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={code} onChange={(e) => setCode(e.target.value)}>
+                {acts.data!.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.title || a.code} ({ROLE[a.role] ?? a.role})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {act && <p className="rounded-md bg-slate-50 p-3 text-base text-slate-800">{act.statement}</p>}
+
+            <div>
+              <span className="text-slate-600">Mes calculs (Entrée pour passer à la ligne suivante)</span>
+              <ol className="mt-1 space-y-1">
+                {lines.map((l, i) => {
+                  const st = status(i);
+                  const s = st ? STATUS[st] : null;
+                  return (
+                    <li key={i} className="flex items-center gap-2">
+                      <span className="w-5 text-right text-xs text-slate-400">{i + 1}</span>
+                      <input
+                        ref={(el) => {
+                          inputs.current[i] = el;
+                        }}
+                        value={l}
+                        onChange={(e) => setLine(i, e.target.value)}
+                        onKeyDown={(e) => onKey(i, e)}
+                        placeholder={i === 0 ? "Recopie l'énoncé, par exemple 3x + 5 = 20" : ""}
+                        className={`flex-1 rounded-md border px-3 py-1.5 font-mono ${st === "wrong" ? "border-rose-300 bg-rose-50" : "border-slate-300"}`}
+                      />
+                      <span className={`w-5 text-center text-base font-semibold ${s?.cls ?? ""}`} title={s?.title}>
+                        {s?.icon ?? ""}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              <span className="text-xs text-slate-400">On peut écrire 3x, ⩽, ⩾, &lt;=, &gt;=, −, ×, ÷ et la virgule décimale.</span>
+            </div>
+
+            {act?.has_number_line && (
+              <fieldset className="rounded-md border border-slate-200 p-3">
+                <legend className="px-1 text-slate-600">Représentation sur la droite graduée</legend>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label>
+                    Borne <input className="ml-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
+                  </label>
+                  <label className="flex items-center gap-1">
+                    <input type="checkbox" checked={nl.closed} onChange={(e) => setNl({ ...nl, closed: e.target.checked })} /> borne incluse
+                  </label>
+                  <select className="rounded border border-slate-300 px-2 py-1" value={nl.side} onChange={(e) => setNl({ ...nl, side: e.target.value as NumberLine["side"] })}>
+                    <option value="right">solutions à droite</option>
+                    <option value="left">solutions à gauche</option>
+                  </select>
+                  {nl.bound && <NumberLineView nl={nl} />}
+                </div>
+              </fieldset>
+            )}
+            {act?.has_context && (
+              <label className="block">
+                <span className="text-slate-600">Ma réponse à la question (nombre entier)</span>
+                <input className="mt-1 w-32 rounded-md border border-slate-300 px-3 py-2" value={context} onChange={(e) => setContext(e.target.value)} />
+              </label>
+            )}
+
+            {check && (
+              <p className={`rounded-md px-3 py-2 ${check.solved ? "bg-emerald-50 text-emerald-800" : check.situation === "stuck" ? "bg-slate-50 text-slate-700" : "bg-amber-50 text-amber-900"}`}>
+                {check.message}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => hint.mutate()}
+                disabled={hint.isPending || check?.solved}
+                className={`rounded-md px-4 py-2 font-medium ${check && !check.solved && check.situation !== "stuck" ? "bg-amber-500 text-white hover:bg-amber-600" : "border border-amber-500 text-amber-700 hover:bg-amber-50"} disabled:opacity-40`}
+              >
+                {askLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => submit.mutate()}
+                disabled={submit.isPending || work().steps.length === 0}
+                className="rounded-md bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-40"
+              >
+                Enregistrer ma réponse
+              </button>
+            </div>
+            {saved && (
+              <p className={saved.correct ? "text-emerald-700" : "text-slate-700"}>
+                {saved.correct ? "Bravo, réponse juste ! Ton parcours a été mis à jour." : "Réponse enregistrée. Elle n'est pas encore juste : ton parcours et ton professeur en tiennent compte, et tu peux réessayer."}
+              </p>
+            )}
+            {(hint.error || submit.error) && <ErrorBox error={hint.error ?? submit.error} />}
+          </div>
+        </Card>
+
+        <Card title="Les indices du tuteur">
+          {hints.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Pas d'indice pour l'instant. Les indices vont du plus léger (une question pour te relancer) au plus précis (un exercice semblable entièrement résolu). Demande-les un par un.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {[...hints].reverse().map((h, i) => (
+                <div key={hints.length - i} className={i > 0 ? "opacity-70" : ""}>
+                  <HintCard
+                    h={h}
+                    rephrased={h.id ? rephrased[h.id] : null}
+                    rephrasing={rephrase.isPending && rephrase.variables === h.id}
+                    onRephrase={h.id ? () => rephrase.mutate(h.id!) : undefined}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {attemptInfo && attemptInfo.count > 0 && (
+            <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              {attemptInfo.count} indice{attemptInfo.count > 1 ? "s" : ""} pour cet exercice. Ton professeur voit les indices que tu demandes, et une réussite obtenue avec des indices précis compte un peu moins dans ton parcours : c'est normal, l'objectif est d'y arriver seul la prochaine fois.
+            </p>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
