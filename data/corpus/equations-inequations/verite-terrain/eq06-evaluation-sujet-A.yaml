@@ -1,0 +1,74 @@
+# Vérité terrain — eq06-evaluation-sujet-A.docx ET sa version PDF (même contenu, deux formats)
+# Sert au module 6 : découpage en questions, barème, mapping question -> compétences.
+
+document:
+  fichier: [eq06-evaluation-sujet-A.docx, eq06-evaluation-sujet-A.pdf]
+  format: [docx, pdf]
+  type: evaluation
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: M. Garnier
+  style: "Contrôle de 50 minutes sur 20 points : cartouche nom/note, grille des compétences du socle (MI/MF/MS/TBM), QCM en tableau, équations, inéquations avec droite graduée vierge, problème ouvert, analyse d'erreur, bonus."
+  texte_extractible: true
+  total_points: 20
+  particularites:
+    - "La grille « Compétences évaluées » utilise les compétences du SOCLE (Calculer, Représenter, Raisonner, Modéliser, Communiquer) et les niveaux MI/MF/MS/TBM. Ce ne sont PAS les compétences C1 à C6 du chapitre : l'IA doit proposer le mapping vers C1 à C6 et peut conserver la grille du socle comme information complémentaire."
+    - "Barème à deux niveaux : points par exercice entre parenthèses, et points par question seulement pour l'exercice 3. Pour les exercices 1 et 2, la répartition par question est implicite (points_implicites)."
+    - "Le QCM est un tableau : la question est dans la première colonne et les réponses A à D dans les suivantes ; en PDF, l'énoncé de chaque question est coupé sur plusieurs lignes."
+    - "L'exercice bonus (+1 point) ne compte pas dans le total de 20."
+    - "L'exercice 5 contient une résolution FAUSSE (celle de Léa) à analyser."
+    - "La droite graduée vierge de l'exercice 3c est une image : la question est une question de représentation (C6), sans réponse textuelle."
+    - "Les versions DOCX et PDF doivent produire le même découpage (test d'idempotence et d'indépendance au format)."
+
+attendu:
+  objectifs: []
+
+  notions: []
+  notions_optionnelles: [K05, K09, K10, K12]
+
+  competences:
+    - { ref: C2, role: main, passage: "Résoudre les équations suivantes en détaillant les étapes" }
+    - { ref: C3, role: main, passage: "8x − 3 = 5x + 12" }
+    - { ref: C4, role: main, passage: "−6x + 5 = 23" }
+    - { ref: C5, role: main, passage: "Résoudre l'inéquation −5x ≤ 30" }
+    - { ref: C6, role: main, passage: "sur la droite graduée ci-dessous" }
+    - { ref: C1, role: main, passage: "On attend une inéquation, sa résolution et une phrase de conclusion" }
+
+  prerequis: []
+  prerequis_optionnels: [P1, P2, P4]
+
+  erreurs_types:
+    - { ref: M02, passage: "Léa a résolu l'inéquation −4x > 20" }
+  erreurs_types_optionnelles: [M01, M03, M04, M05, M06, M07]
+  erreurs_types_nouvelles: []
+
+  items:
+    - id: "Ex1"
+      points: 3
+      points_implicites: true
+      enonce: "QCM. Pour chaque question, entourer la bonne réponse."
+      sous_items:
+        - { id: "Ex1a", points: 1, type: equation, math: "5*x = -35", reponse: "-7", qcm: { bonne: A, distracteurs: { B: M04, C: M03, D: null } }, competences: [{ ref: C3, role: main }, { ref: C4, role: main }], erreurs_discriminees: [M03, M04] }
+        - { id: "Ex1b", points: 1, type: verification, math: "2*x + 6 = 0", candidat: "-3", reponse: "oui", qcm: { bonne: A }, competences: [{ ref: C6, role: main }] }
+        - { id: "Ex1c", points: 1, type: inequation, math: "-2*x >= 8", reponse: "x <= -4", qcm: { bonne: B, distracteurs: { A: M02, C: null, D: M04 } }, competences: [{ ref: C5, role: main }], erreurs_discriminees: [M02, M04] }
+    - id: "Ex2"
+      points: 6
+      points_implicites: true
+      sous_items:
+        - { id: "Ex2a", points: 2, type: equation, math: "8*x - 3 = 5*x + 12", reponse: "5", competences: [{ ref: C2, role: main }, { ref: C3, role: main }], erreurs_discriminees: [M01] }
+        - { id: "Ex2b", points: 2, type: equation, math: "4*(x - 3) = 2*x + 2", reponse: "7", competences: [{ ref: C3, role: main }], erreurs_discriminees: [M06] }
+        - { id: "Ex2c", points: 2, type: equation, math: "-6*x + 5 = 23", reponse: "-3", competences: [{ ref: C3, role: main }, { ref: C4, role: main }], erreurs_discriminees: [M01, M04] }
+    - id: "Ex3"
+      points: 5
+      sous_items:
+        - { id: "Ex3a", points: 1.5, type: inequation, math: "7*x < -21", reponse: "x < -3", competences: [{ ref: C5, role: main }] }
+        - { id: "Ex3b", points: 1.5, type: inequation, math: "-5*x <= 30", reponse: "x >= -6", competences: [{ ref: C5, role: main }, { ref: C4, role: secondary }], erreurs_discriminees: [M02, M04] }
+        - { id: "Ex3c", points: 1, type: representation, reponse: "borne −6 incluse, crochet [ en −6, solutions à droite", competences: [{ ref: C6, role: main }], erreurs_discriminees: [M05] }
+        - { id: "Ex3d", points: 1, type: verification, math: "-5*x <= 30", candidat: "-6", reponse: "oui", competences: [{ ref: C6, role: main }] }
+    - { id: "Ex4", points: 4, type: inequation, math: "Rational(3,2)*x - 42 >= 100", reponse: "x >= 284/3", contexte: { entier: true, entier_min: 95, conclusion: "au moins 95 crêpes" }, bareme_propose: [{ points: 1.5, critere: "inconnue définie et inéquation correcte" }, { points: 1.5, critere: "résolution" }, { points: 1, critere: "conclusion entière en contexte" }], competences: [{ ref: C1, role: main }, { ref: C5, role: main }, { ref: C6, role: main }], erreurs_discriminees: [M07] }
+    - { id: "Ex5", points: 2, type: inequation, math: "-4*x > 20", reponse: "x < -5", erreur_a_identifier: M02, competences: [{ ref: C5, role: main }], erreurs_discriminees: [M02] }
+    - { id: "bonus", points: 1, bonus: true, type: ouvert, reponse: "par exemple −x > −2 ou −3x > −6", competences: [{ ref: C5, role: main }] }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "Communiquer", raison: "Compétence du socle (grille de l'enseignant), à ne pas créer comme compétence du chapitre." }
+  - { texte: "MI : maîtrise insuffisante", raison: "Échelle de positionnement du socle (LSU), pas un barème." }
+  - { texte: "Exercice bonus (+1 point)", raison: "Le bonus ne s'ajoute pas au total de 20." }

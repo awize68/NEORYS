@@ -1,0 +1,85 @@
+# Vérité terrain — eq05-fiche-exercices.pdf
+
+document:
+  fichier: eq05-fiche-exercices.pdf
+  format: pdf
+  type: exercices
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: Mme Roux
+  style: "Fiche d'exercices graduée (★ à ★★★), écrite dans Word puis exportée en PDF : dix exercices, un exercice type brevet avec tableau, une grille d'auto-évaluation."
+  texte_extractible: true
+  particularites:
+    - "Export PDF de Word (LibreOffice) : la ligne de légende des étoiles est extraite dans le désordre (« : je m'échauffe — : je m'entraîne … ★ ★★ ★★★ »)."
+    - "Plusieurs sous-questions sur une même ligne (« a) x + 9 = 4   b) 6x = 42 … ») : le découpage en items doit les séparer."
+    - "L'exercice 10 coupe la page : sa question 1 est en page 1, la suite en page 2, après le pied et l'en-tête de page répétés."
+    - "Pas de barème (fiche d'entraînement) : aucun point à détecter."
+    - "L'exercice 7 (« Corrige l'erreur de Noah ») contient une résolution FAUSSE écrite volontairement : elle ne doit pas être prise comme exemple résolu."
+    - "Grille « Je fais le point » : auto-évaluation qui reformule les compétences, à rattacher à C3, C5, C6, C1 (et non à créer comme nouvelles compétences)."
+
+attendu:
+  objectifs:
+    - { passage: "résoudre une équation du premier degré", competences: [C3] }
+    - { passage: "vérifier si un nombre est solution", competences: [C6] }
+    - { passage: "en faisant attention au sens", competences: [C5] }
+    - { passage: "représenter des solutions sur une droite graduée", competences: [C6] }
+    - { passage: "mettre un problème en équation ou en inéquation", competences: [C1] }
+
+  notions: []          # fiche d'exercices : aucune définition, les notions ne sont que mobilisées
+  notions_optionnelles: [K01, K03, K04, K05, K09, K12, K13]
+
+  notions_nouvelles: []
+
+  competences:
+    - { ref: C1, role: main, passage: "le coefficient de x dans le second membre est" }
+    - { ref: C2, role: main, passage: "Corrige l'erreur de Noah" }
+    - { ref: C3, role: main, passage: "Résoudre les équations suivantes en détaillant les étapes" }
+    - { ref: C4, role: main, passage: "d) −2x = 14" }
+    - { ref: C5, role: main, passage: "Résoudre les inéquations suivantes" }
+    - { ref: C6, role: main, passage: "À partir de combien d'heures entières" }
+
+  prerequis:
+    - { ref: P2, passage: "d) 2(3x − 1) = 4x + 6" }
+  prerequis_optionnels: [P1, P3, P4]
+
+  erreurs_types:
+    - { ref: M01, passage: "5x = 21" }
+  erreurs_types_optionnelles: [M02, M04, M05, M06, M07]   # discriminées par des exercices, sans être nommées
+  erreurs_types_nouvelles: []
+
+  items:
+    - id: "1"
+      sous_items:
+        - { id: "1a", type: equation, math: "x + 9 = 4", reponse: "-5", competences: [{ ref: C3, role: main }], erreurs_discriminees: [M01] }
+        - { id: "1b", type: equation, math: "6*x = 42", reponse: "7", competences: [{ ref: C3, role: main }], erreurs_discriminees: [M03, M08] }
+        - { id: "1c", type: equation, math: "x/3 = 5", reponse: "15", competences: [{ ref: C3, role: main }] }
+        - { id: "1d", type: equation, math: "-2*x = 14", reponse: "-7", competences: [{ ref: C3, role: main }, { ref: C4, role: main }], erreurs_discriminees: [M04] }
+    - { id: "2", type: verification, math: "3*x - 5 = x + 3", candidat: "4", reponse: "oui", competences: [{ ref: C6, role: main }] }
+    - { id: "3", type: identification, math: "5*x - 1 = 2*x + 8", reponse: "premier membre 5x − 1 ; second membre 2x + 8 ; coefficient 2", competences: [{ ref: C1, role: main }] }
+    - id: "4"
+      sous_items:
+        - { id: "4a", type: equation, math: "3*x + 4 = 19", reponse: "5", competences: [{ ref: C2, role: main }, { ref: C3, role: main }], erreurs_discriminees: [M01, M03] }
+        - { id: "4b", type: equation, math: "7 - 2*x = 15", reponse: "-4", competences: [{ ref: C3, role: main }, { ref: C4, role: main }], erreurs_discriminees: [M01, M04] }
+        - { id: "4c", type: equation, math: "9*x - 5 = 4*x + 10", reponse: "3", competences: [{ ref: C3, role: main }] }
+        - { id: "4d", type: equation, math: "2*(3*x - 1) = 4*x + 6", reponse: "4", competences: [{ ref: C3, role: main }], erreurs_discriminees: [M06] }
+    - id: "5"
+      sous_items:
+        - { id: "5a", type: inequation, math: "2*x > 8", reponse: "x > 4", competences: [{ ref: C5, role: main }, { ref: C6, role: main }], erreurs_discriminees: [M05] }
+        - { id: "5b", type: inequation, math: "-3*x <= 15", reponse: "x >= -5", competences: [{ ref: C5, role: main }, { ref: C6, role: main }], erreurs_discriminees: [M02, M04, M05] }
+        - { id: "5c", type: inequation, math: "5*x >= -2", reponse: "x >= -2/5", competences: [{ ref: C5, role: main }, { ref: C6, role: main }] }
+        - { id: "5d", type: inequation, math: "-x < 3", reponse: "x > -3", competences: [{ ref: C5, role: main }, { ref: C6, role: main }], erreurs_discriminees: [M02, M04] }
+    - id: "6"
+      sous_items:
+        - { id: "6a", type: verification, math: "4*x <= -4", candidat: "-1", reponse: "oui", competences: [{ ref: C6, role: main }] }
+        - { id: "6b", type: inequation, math: "-6*x > 12", reponse: "x < -2", affirmation_fausse: "x > -2", competences: [{ ref: C5, role: main }], erreurs_discriminees: [M02] }
+    - { id: "7", type: equation, math: "5*x + 3 = 18", reponse: "3", erreur_a_identifier: M01, competences: [{ ref: C2, role: main }, { ref: C4, role: secondary }], erreurs_discriminees: [M01] }
+    - { id: "8", type: equation, math: "(2*x + 1)/3 = x - 2", reponse: "7", competences: [{ ref: C3, role: main }] }
+    - { id: "9", type: inequation, math: "7*x <= 50", reponse: "x <= 50/7", contexte: { entier: true, entier_max: 7, conclusion: "0, 1, 2, 3, 4, 5, 6 et 7" }, competences: [{ ref: C5, role: main }, { ref: C6, role: main }], erreurs_discriminees: [M07] }
+    - id: "10"
+      sous_items:
+        - { id: "10-1", type: calcul, math: "15 + Rational(3,2)*4", reponse: "21", competences: [{ ref: C1, role: secondary }] }
+        - { id: "10-2", type: ouvert, reponse: "3x et 15 + 1,5x", competences: [{ ref: C1, role: main }] }
+        - { id: "10-3", type: inequation, math: "3*x > 15 + Rational(3,2)*x", reponse: "x > 10", competences: [{ ref: C5, role: main }] }
+        - { id: "10-4", type: inequation, math: "3*x > 15 + Rational(3,2)*x", reponse: "x > 10", contexte: { entier: true, entier_min: 11, conclusion: "à partir de 11 heures" }, competences: [{ ref: C6, role: main }], erreurs_discriminees: [M07] }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "5x = 21", raison: "Ligne de la résolution fausse de Noah (exercice 7) : à rattacher à M01 comme exemple d'erreur, pas comme étape correcte." }

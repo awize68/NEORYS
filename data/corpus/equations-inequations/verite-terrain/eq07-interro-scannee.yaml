@@ -1,0 +1,27 @@
+# Vérité terrain — eq07-interro-scannee.pdf
+# Cas limite : une feuille imprimée puis scannée, sans couche texte.
+
+document:
+  fichier: eq07-interro-scannee.pdf
+  format: pdf
+  type: evaluation
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: M. Garnier
+  style: "Interrogation flash de 15 minutes sur 10 points, imprimée puis scannée (image légèrement penchée, poussières)."
+  texte_extractible: false
+  total_points: 10
+  particularites:
+    - "PDF image uniquement : l'extraction par code (F2.2) ne renvoie aucun texte. Comportement attendu du PoC : état « échec » avec un message clair (« document scanné : texte non lisible, OCR non disponible »), et NON une analyse IA vide présentée comme réussie."
+    - "Si un OCR est ajouté plus tard, la vérité terrain ci-dessous permet de mesurer sa qualité."
+
+attendu:
+  competences:
+    - { ref: C5, role: main }
+    - { ref: C6, role: main }
+    - { ref: C4, role: secondary }
+  erreurs_types_optionnelles: [M02, M04, M05]
+  items:
+    - { id: "1", points: 2, type: inequation, math: "3*x >= 12", reponse: "x >= 4", competences: [{ ref: C5, role: main }] }
+    - { id: "2", points: 3, type: inequation, math: "-7*x > 14", reponse: "x < -2", competences: [{ ref: C5, role: main }, { ref: C4, role: secondary }], erreurs_discriminees: [M02, M04] }
+    - { id: "3", points: 2, type: representation, reponse: "borne 1 incluse, crochet ] en 1, solutions à gauche", competences: [{ ref: C6, role: main }], erreurs_discriminees: [M05] }
+    - { id: "4", points: 3, type: inequation, math: "-x < 5", reponse: "x > -5", affirmation_fausse: "x < -5", competences: [{ ref: C5, role: main }], erreurs_discriminees: [M02] }

@@ -1,0 +1,10 @@
+# Génération et vérification du corpus de test (data/corpus).
+# LibreOffice (soffice) est aussi nécessaire pour les PDF exportés de Word (eq05, eq06).
+python-docx>=1.1
+python-pptx>=1.0
+reportlab>=4.0
+matplotlib>=3.8
+pillow>=10.0
+pypdf>=4.0
+sympy>=1.12
+pyyaml>=6.0

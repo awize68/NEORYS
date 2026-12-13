@@ -1,0 +1,62 @@
+# Vérité terrain — eq03-diaporama-inequations.pptx
+
+document:
+  fichier: eq03-diaporama-inequations.pptx
+  format: pptx
+  type: diaporama
+  referentiel: data/packs/maths-equations-inequations-1
+  enseignant_fictif: Mme Benali
+  style: "Diaporama de séance (10 diapositives) : questions flash, activité d'introduction en contexte, définition, tableau de valeurs, découverte de la règle du changement de sens, exemple corrigé, exercices, travail à la maison. Les intentions de l'enseignante sont dans les notes du présentateur."
+  texte_extractible: true
+  particularites:
+    - "Une partie importante de l'information pédagogique (erreurs fréquentes, réponses attendues, durées) est dans les NOTES du présentateur, pas sur les diapositives."
+    - "Textes dans des formes (rectangles arrondis) et dans un tableau PowerPoint, pas seulement dans les espaces réservés."
+    - "Emojis dans les titres (⚡ 🎡 📌 ✏️ 📚)."
+    - "La diapositive 6 contient « −2 ? −3 » : une question ouverte à l'oral, pas une inégalité fausse."
+    - "Référence à un manuel (« page 87 du manuel ») : ressource externe, rien à extraire."
+
+attendu:
+  objectifs: []   # aucun objectif écrit explicitement : ne pas en inventer
+
+  notions:
+    - { ref: K09, passage: "Une inéquation est une inégalité dans laquelle il y a un nombre inconnu x" }
+    - { ref: K10, passage: "Multiplier ou diviser par un même nombre NÉGATIF : on CHANGE le sens" }
+    - { ref: K11, passage: "Une inéquation a une infinité de solutions" }
+  notions_optionnelles: [K05, K12, K13]   # « solution » (définie pour l'inégalité, analogue de K05), droite graduée en image (diapo 8), vérification d'une valeur dans les notes
+
+  notions_nouvelles: []
+
+  competences:
+    - { ref: C1, role: main, passage: "Écris une inégalité que x doit vérifier" }
+    - { ref: C5, role: main, passage: "Résoudre −3x ≥ 12" }
+    - { ref: C6, role: main, passage: "Combien de tours Lina peut-elle faire au maximum" }
+    - { ref: C4, role: secondary, passage: "ou se tromper de signe (x ≤ 4)" }
+
+  prerequis:
+    - { ref: P1, passage: "(−3) × (−5) = ?" }
+    - { ref: P4, passage: "Range dans l'ordre croissant" }
+
+  erreurs_types:
+    - { ref: M02, passage: "diviser par −3 sans changer le sens" }
+    - { ref: M04, passage: "se tromper de signe (x ≤ 4)" }
+    - { ref: M07, passage: "on ne fait pas un demi-tour de manège" }
+  erreurs_types_nouvelles: []
+
+  methodes: []
+
+  exemples_resolus:
+    - { math: "4*x <= 30", type: verification, candidat: "8", reponse: "non" }
+    - { math: "4*x <= 30", type: verification, candidat: "15/2", reponse: "oui" }
+    - { math: "-3*x >= 12", type: inequation, reponse: "x <= -4" }
+    - { math: "4*x <= 30", type: inequation, reponse: "x <= 15/2", contexte: { entier: true, entier_max: 7, conclusion: "7 tours au maximum" } }
+
+  items:
+    - { id: "flash-1", type: calcul, math: "(-3)*(-5)", reponse: "15", competences: [] , prerequis: [P1] }
+    - { id: "flash-2", type: calcul, math: "-12/4", reponse: "-3", competences: [], prerequis: [P1] }
+    - { id: "1", type: inequation, math: "7*x < 21", reponse: "x < 3", competences: [{ ref: C5, role: main }, { ref: C6, role: secondary }] }
+    - { id: "2", type: inequation, math: "-2*x >= 9", reponse: "x <= -9/2", competences: [{ ref: C5, role: main }, { ref: C6, role: secondary }], erreurs_discriminees: [M02] }
+    - { id: "3", type: inequation, math: "-x > -4", reponse: "x < 4", competences: [{ ref: C5, role: main }, { ref: C4, role: secondary }], erreurs_discriminees: [M02, M04] }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "Exercices 12 et 13 page 87 du manuel", raison: "Renvoi à une ressource externe non fournie." }
+  - { texte: "−2 ? −3", raison: "Question posée à l'oral, pas une relation à analyser." }
