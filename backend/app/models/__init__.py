@@ -1,0 +1,53 @@
+"""Modèle de données de NEORYS (docs/02-modele-de-donnees.md). Importer ce module enregistre toutes les tables."""
+from app.models.base import Base
+from app.models.learning import (
+    AuditLog,
+    CompetencyMastery,
+    CompetencyMasteryHistory,
+    Diagnostic,
+    DiagnosticEvidence,
+    DiagnosticTransition,
+    Evidence,
+    LearningEvent,
+    LlmCall,
+    Recommendation,
+    ResponseAnalysis,
+    StudentProfile,
+    Validation,
+)
+from app.models.organization import Course, CoursePack, Group, GroupMember, Institution, LearningSession, User
+from app.models.referential import (
+    Activity,
+    ActivityCompetency,
+    ActivityDiscriminates,
+    ActivityDomainPayload,
+    Assessment,
+    AssessmentItem,
+    ChapterPack,
+    Competency,
+    CompetencyConcept,
+    CompetencyCriterion,
+    CompetencyPrerequisite,
+    CompetencyRequirement,
+    Concept,
+    ConceptRelation,
+    ContentRevision,
+    ExpectedField,
+    Intervention,
+    InterventionActivity,
+    InterventionTarget,
+    MasteryPolicy,
+    Misconception,
+    MisconceptionCompetency,
+    MisconceptionDetector,
+    MisconceptionIntervention,
+    MisconceptionPrerequisite,
+    Prerequisite,
+    PrerequisiteIndicator,
+    Resource,
+    ResourceChunk,
+    RubricCriterion,
+    WorkedSolutionStep,
+)
+
+__all__ = [n for n in dir() if not n.startswith("_")]

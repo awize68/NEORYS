@@ -1,0 +1,271 @@
+"""Module 4 — Profils des élèves (et saisie d'une nouvelle réponse : module 5, tuteur)."""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import models as m
+from app.api.common import (
+    code_maps,
+    course_pack_row,
+    diagnostic_status_at,
+    get_course,
+    load_pack_cached,
+    pick_session,
+    profile_of,
+    sessions_of,
+)
+from app.auth.deps import can_access_student, current_user
+from app.config import get_settings
+from app.db import get_db
+from app.llm.provider import LlmService, get_provider
+from app.services.pipeline import recompute_student
+
+router = APIRouter(prefix="/api/students", tags=["élèves"])
+
+
+def _resolve(db: Session, user: m.User, student_id: str, course_code: str | None) -> tuple[m.User, m.Course]:
+    sid = user.id if student_id == "me" else uuid.UUID(student_id)
+    student = db.get(m.User, sid)
+    if student is None or student.role != "student":
+        raise HTTPException(404, "Élève inconnu")
+    if course_code:
+        course = get_course(db, course_code)
+    else:
+        course = db.scalar(select(m.Course).join(m.GroupMember, m.GroupMember.group_id == m.Course.group_id)
+                           .where(m.GroupMember.user_id == student.id).order_by(m.Course.code))
+        if course is None:
+            raise HTTPException(404, "Aucun cours pour cet élève")
+    if not can_access_student(db, user, student, course):
+        raise HTTPException(403, "Accès refusé à ce profil")
+    return student, course
+
+
+def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list[m.Evidence], codes, pack,
+               session_code: str | None) -> dict[str, Any]:
+    act_code = codes["activity"][ev.activity_id]
+    act = pack.activity_or_item(act_code)
+    mc = codes["misconception"].get(a.misconception_id) if a and a.misconception_id else None
+    return {
+        "id": str(ev.id), "code": ev.code, "session": session_code, "occurred_at": ev.occurred_at,
+        "activity": {"code": act_code, "title": act.title, "statement": act.statement, "role": act.role,
+                     "type": act.type},
+        "input_mode": ev.input_mode, "steps": ev.steps, "final_answer": ev.final_answer,
+        "number_line": None if ev.number_line_bound is None else {
+            "bound": ev.number_line_bound, "closed": ev.number_line_closed, "side": ev.number_line_side},
+        "context_answer": ev.context_answer, "boolean_answer": ev.boolean_answer, "form_answer": ev.form_answer,
+        "via_recommendation": str(ev.recommendation_id) if ev.recommendation_id else None,
+        "analysis": None if a is None else {
+            "correct": a.correct, "core_correct": a.core_correct, "with_steps": a.with_steps,
+            "rupture_line": a.rupture_line, "line_results": a.line_results, "misconception": mc,
+            "misconception_label": pack.misconceptions[mc].label if mc else None, "detector": a.detector_type,
+            "engine": f"{a.engine}@{a.engine_version}", **(a.details or {})},
+        "evidence": [{"competency": codes["competency"][e.competency_id], "polarity": e.polarity, "weight": e.weight,
+                      "kind": e.kind} for e in evidence],
+    }
+
+
+@router.get("/{student_id}")
+def student_profile(student_id: str, course: str | None = Query(None), session: str | None = Query(None),
+                    db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    student, crs = _resolve(db, user, student_id, course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+    codes = code_maps(db, pack_row)
+    sessions = sessions_of(db, crs)
+    current, upto = pick_session(sessions, session)
+    sess_code = {s.id: s.code for s in sessions}
+    prof = profile_of(db, student, crs)
+
+    history: dict[str, list[dict]] = {c: [] for c in pack.competencies}
+    mastery: dict[str, dict] = {c: {"state": "not_observed", "positive_weight": 0, "evidence_count": 0,
+                                    "explanation": "Aucune preuve pour cette compétence."} for c in pack.competencies}
+    if prof:
+        for h in db.scalars(select(m.CompetencyMasteryHistory).where(m.CompetencyMasteryHistory.profile_id == prof.id)):
+            c = codes["competency"][h.competency_id]
+            row = {"session": sess_code.get(h.session_id), "state": h.state, "positive_weight": h.positive_weight,
+                   "evidence_count": h.evidence_count, "explanation": h.explanation}
+            history[c].append(row)
+            if current and h.session_id == current.id:
+                mastery[c] = row
+        order = {s.code: i for i, s in enumerate(sessions)}
+        for c in history:
+            history[c].sort(key=lambda r: order.get(r["session"], 99))
+
+    events = list(db.scalars(select(m.LearningEvent).where(m.LearningEvent.student_id == student.id,
+                                                           m.LearningEvent.course_id == crs.id,
+                                                           m.LearningEvent.session_id.in_(upto))
+                             .order_by(m.LearningEvent.occurred_at)))
+    ev_ids = [e.id for e in events]
+    analyses = {a.event_id: a for a in db.scalars(select(m.ResponseAnalysis).where(
+        m.ResponseAnalysis.event_id.in_(ev_ids)).order_by(m.ResponseAnalysis.analyzed_at))}
+    evid: dict[uuid.UUID, list[m.Evidence]] = {}
+    for e in db.scalars(select(m.Evidence).where(m.Evidence.event_id.in_(ev_ids)).order_by(m.Evidence.sequence)):
+        evid.setdefault(e.event_id, []).append(e)
+    ev_code = {e.id: e.code or str(e.id) for e in events}
+
+    diags = []
+    for d in db.scalars(select(m.Diagnostic).where(m.Diagnostic.student_id == student.id,
+                                                   m.Diagnostic.course_id == crs.id).order_by(m.Diagnostic.opened_at)):
+        status = diagnostic_status_at(db, d, upto)
+        if status is None:
+            continue
+        mc = codes["misconception"].get(d.misconception_id)
+        mis = pack.misconceptions.get(mc) if mc else None
+        trs = [t for t in db.scalars(select(m.DiagnosticTransition).where(
+            m.DiagnosticTransition.diagnostic_id == d.id).order_by(m.DiagnosticTransition.at)) if t.session_id in upto]
+        links = list(db.scalars(select(m.DiagnosticEvidence).where(m.DiagnosticEvidence.diagnostic_id == d.id)))
+        diags.append({
+            "id": str(d.id), "misconception": mc, "label": mis.label if mis else d.free_label,
+            "description": mis.description if mis else None, "likely_cause": mis.likely_cause if mis else None,
+            "competencies": mis.competencies if mis else [], "status": status, "confidence": d.confidence,
+            "provenance": d.provenance_type, "opened_in": sess_code.get(d.opened_in_session),
+            "transitions": [{"from": t.from_status, "to": t.to_status, "session": sess_code.get(t.session_id),
+                             "event": ev_code.get(t.event_id), "rule": t.rule_id, "at": t.at} for t in trs],
+            "supports": [ev_code[x.event_id] for x in links if x.stance == "supports" and x.event_id in ev_code],
+            "contradicts": [ev_code[x.event_id] for x in links if x.stance == "contradicts" and x.event_id in ev_code],
+        })
+
+    recos = []
+    for r in db.scalars(select(m.Recommendation).where(m.Recommendation.student_id == student.id,
+                                                       m.Recommendation.session_id.in_(upto))
+                        .order_by(m.Recommendation.created_at)):
+        ic, ac = codes["intervention"].get(r.intervention_id), codes["activity"].get(r.activity_id)
+        d = db.get(m.Diagnostic, r.diagnostic_id)
+        recos.append({"id": str(r.id), "action": r.action, "misconception": codes["misconception"].get(
+            d.misconception_id) if d else None, "intervention": ic,
+            "intervention_label": pack.interventions[ic].label if ic else None,
+            "activity": ac, "activity_statement": pack.activity_or_item(ac).statement if ac else None,
+            "rationale": r.rationale, "rule": r.policy_rule, "status": r.status, "outcome": r.outcome,
+            "session": sess_code.get(r.session_id)})
+
+    return {
+        "student": {"id": str(student.id), "code": student.code, "name": student.display_name,
+                    "pseudonym": student.pseudonym},
+        "course": {"code": crs.code, "label": crs.label},
+        "sessions": [{"code": s.code, "label": s.label, "date": s.date} for s in sessions],
+        "session": current.code if current else None,
+        "competencies": [{"code": c.id, "label": c.label} for c in pack.competencies.values()],
+        "mastery": mastery,
+        "history": history,
+        "diagnostics": diags,
+        "recommendations": recos,
+        "events": [_event_out(e, analyses.get(e.id), evid.get(e.id, []), codes, pack, sess_code.get(e.session_id))
+                   for e in events],
+    }
+
+
+@router.get("/{student_id}/competencies/{competency}/evidence")
+def competency_evidence(student_id: str, competency: str, course: str | None = Query(None),
+                        session: str | None = Query(None), db: Session = Depends(get_db),
+                        user: m.User = Depends(current_user)):
+    """« Pourquoi cet état ? » : les preuves, dans l'ordre, et la règle appliquée."""
+    student, crs = _resolve(db, user, student_id, course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+    if competency not in pack.competencies:
+        raise HTTPException(404, "Compétence inconnue")
+    codes = code_maps(db, pack_row)
+    comp_id = next(k for k, v in codes["competency"].items() if v == competency)
+    sessions = sessions_of(db, crs)
+    current, upto = pick_session(sessions, session)
+    sess_code = {s.id: s.code for s in sessions}
+    rows = db.execute(select(m.Evidence, m.LearningEvent)
+                      .join(m.LearningEvent, m.LearningEvent.id == m.Evidence.event_id)
+                      .where(m.Evidence.student_id == student.id, m.Evidence.competency_id == comp_id,
+                             m.LearningEvent.session_id.in_(upto)).order_by(m.Evidence.sequence)).all()
+    prof = profile_of(db, student, crs)
+    hist = None
+    if prof and current:
+        hist = db.scalar(select(m.CompetencyMasteryHistory).where(
+            m.CompetencyMasteryHistory.profile_id == prof.id, m.CompetencyMasteryHistory.competency_id == comp_id,
+            m.CompetencyMasteryHistory.session_id == current.id))
+    window = pack.policy.window
+    return {
+        "competency": {"code": competency, "label": pack.competencies[competency].label},
+        "state": hist.state if hist else "not_observed",
+        "explanation": hist.explanation if hist else "Aucune preuve pour cette compétence.",
+        "policy": {"version": pack.policy.version, "window": window, "weights": pack.policy.evidence_weights,
+                   "rules": pack.policy.states},
+        "evidence": [{"event": ev.code, "session": sess_code.get(ev.session_id),
+                      "activity": codes["activity"][ev.activity_id], "kind": e.kind, "polarity": e.polarity,
+                      "weight": e.weight, "misconception": codes["misconception"].get(e.misconception_id),
+                      "in_window": i >= len(rows) - window, "at": ev.occurred_at}
+                     for i, (e, ev) in enumerate(rows)],
+    }
+
+
+class AttemptIn(BaseModel):
+    activity: str = Field(description="Code de l'activité (E10, V01...)")
+    steps: list[str] | None = None
+    final_answer: str | None = None
+    number_line: dict[str, Any] | None = None
+    context_answer: int | None = None
+    boolean: bool | None = None
+    fields: dict[str, str] | None = None
+    session: str | None = Field(None, description="Séance (par défaut la dernière)")
+
+
+@router.post("/{student_id}/attempts", status_code=201)
+def submit_attempt(student_id: str, body: AttemptIn, course: str | None = Query(None), db: Session = Depends(get_db),
+                   user: m.User = Depends(current_user)):
+    """Enregistre une nouvelle trace (immuable), puis recalcule preuves, diagnostics, maîtrise et tuteur."""
+    student, crs = _resolve(db, user, student_id, course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+    try:
+        act = pack.activity_or_item(body.activity)
+    except KeyError as exc:
+        raise HTTPException(404, f"Activité inconnue : {body.activity}") from exc
+    act_row = db.scalar(select(m.Activity).where(m.Activity.pack_id == pack_row.id, m.Activity.code == act.id))
+    sessions = sessions_of(db, crs)
+    sess, _ = pick_session(sessions, body.session)
+    if sess is None:
+        raise HTTPException(409, "Aucune séance ouverte pour ce cours")
+    nl = body.number_line or {}
+    mode = "form" if body.fields else "steps" if body.steps else "final"
+    last = db.scalar(select(m.LearningEvent.occurred_at).where(m.LearningEvent.student_id == student.id)
+                     .order_by(m.LearningEvent.occurred_at.desc()).limit(1))
+    now = datetime.now(UTC)
+    ev = m.LearningEvent(
+        student_id=student.id, course_id=crs.id, session_id=sess.id, activity_id=act_row.id,
+        occurred_at=max(now, last + timedelta(minutes=1)) if last else now, input_mode=mode, steps=body.steps,
+        final_answer=body.final_answer, number_line_bound=None if not nl else str(nl.get("bound")),
+        number_line_closed=nl.get("closed"), number_line_side=nl.get("side"), context_answer=body.context_answer,
+        boolean_answer=body.boolean, form_answer=body.fields,
+        client_meta={"source": "api", "submitted_by": str(user.id)})
+    db.add(ev)
+    db.flush()
+    recompute_student(db, student.id, crs.id, pack)
+    db.add(m.AuditLog(actor=f"user:{user.username}", action="learning_event.create", object_type="learning_event",
+                      object_id=ev.id, details={"activity": act.id}))
+    db.commit()
+    return student_profile(str(student.id), crs.code, None, db, user) | {"created_event": str(ev.id)}
+
+
+@router.get("/{student_id}/recommendations/{reco_id}/explanation")
+def recommendation_explanation(student_id: str, reco_id: str, course: str | None = Query(None),
+                               db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Explication pour l'élève d'une intervention recommandée, via l'interface LLM (hors ligne par défaut)."""
+    student, crs = _resolve(db, user, student_id, course)
+    r = db.get(m.Recommendation, uuid.UUID(reco_id))
+    if r is None or r.student_id != student.id or r.intervention_id is None:
+        raise HTTPException(404, "Recommandation d'intervention inconnue")
+    itv = db.get(m.Intervention, r.intervention_id)
+    d = db.get(m.Diagnostic, r.diagnostic_id)
+    mis = db.get(m.Misconception, d.misconception_id) if d and d.misconception_id else None
+    svc = LlmService(get_provider(get_settings().llm_provider), db)
+    out, call = svc.run("explain_intervention_for_student", {
+        "intervention_code": itv.code, "reference_explanation": itv.explanation,
+        "misconception_label": mis.label if mis else ""})
+    db.commit()
+    return {"intervention": itv.code, "label": itv.label, "text": out.text,
+            "provenance": {"type": "ai", "provider": call.provider, "model": call.model,
+                           "prompt": f"{call.prompt_id}@v{call.prompt_version}", "llm_call": str(call.id),
+                           "replayed": call.provider == "offline"}}

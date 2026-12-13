@@ -1,0 +1,347 @@
+"""Moteur de domaine `algebra.linear_1var` : équations et inéquations du premier degré.
+
+Principe du diagnostic (décision D7) :
+  1. chaque ligne de l'élève est convertie en relation SymPy et résolue sur R ;
+  2. on repère la première ligne dont l'ensemble des solutions diffère de la précédente
+     (rupture d'équivalence) ;
+  3. on applique à la ligne précédente les transformations FAUTIVES cataloguées par les
+     détecteurs des erreurs types ; si l'une reproduit l'ensemble de solutions de la ligne
+     de l'élève, l'erreur type est reconnue.
+
+Aucun appel au LLM ici : tout est calculé et reproductible.
+Porté depuis le prototype tools/validate_pack.py.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from sympy import Add, Eq, FiniteSet, Interval, Mul, S, Symbol, expand, oo, solveset, sympify
+from sympy.core.relational import Ge, Gt, Le, Lt
+from sympy.parsing.sympy_parser import (
+    convert_xor,
+    implicit_multiplication_application,
+    parse_expr,
+    standard_transformations,
+)
+
+from app.domain_engines.base import Analysis, DomainEngine, Response
+from app.packs.schema import Activity, Misconception
+
+X = Symbol("x", real=True)
+LOCALS = {"x": X, "oo": oo}
+OPS = ["<=", ">=", "<", ">", "="]
+REL = {"<": Lt, ">": Gt, "<=": Le, ">=": Ge}
+SOLVABLE_TYPES = ("equation", "inequation", "problem", "number_line")
+TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
+
+# Saisie libre d'un élève : on accepte ≤, ≥, ⩽, ⩾, ×, ÷, − et la virgule décimale.
+_NORMALIZE = {
+    "≤": "<=", "⩽": "<=", "≥": ">=", "⩾": ">=", "×": "*", "÷": "/", "−": "-", "–": "-", ",": ".",
+    "==": "=",
+}
+
+
+class UnreadableLine(ValueError):
+    pass
+
+
+def normalize(s: str) -> str:
+    s = str(s).strip()
+    for a, b in _NORMALIZE.items():
+        s = s.replace(a, b)
+    return s
+
+
+def parse(s: str, evaluate: bool = True):
+    try:
+        return parse_expr(normalize(s), local_dict=LOCALS, transformations=TRANSFORMS, evaluate=evaluate)
+    except Exception as exc:  # noqa: BLE001 - toute erreur de lecture devient UnreadableLine
+        raise UnreadableLine(s) from exc
+
+
+def parse_rel(s: str, evaluate: bool = True):
+    s = normalize(s)
+    for op in OPS:
+        if op in s:
+            left, right = s.split(op, 1)
+            return parse(left, evaluate), op, parse(right, evaluate)
+    return None
+
+
+def solset(rel):
+    lhs, op, rhs = rel
+    if op == "=":
+        return solveset(Eq(lhs, rhs), X, S.Reals)
+    return solveset(REL[op](lhs, rhs), X, S.Reals)
+
+
+def answer_set(ans: Any):
+    """Réponse (relation « x > -3 » ou valeur « 5 ») -> ensemble de solutions."""
+    rel = parse_rel(str(ans))
+    if rel is None:
+        return FiniteSet(parse(str(ans)))
+    return solset(rel)
+
+
+def number_line_set(nl: dict[str, Any]):
+    """Représentation sur la droite graduée -> ensemble.
+    nl = {bound: borne, closed: borne incluse ?, side: right|left (côté des solutions)}."""
+    b = parse(str(nl["bound"]))
+    if nl["side"] == "right":
+        return Interval(b, oo, left_open=not nl["closed"])
+    return Interval(-oo, b, right_open=not nl["closed"])
+
+
+def show(sset) -> str:
+    """Affichage lisible d'un ensemble de solutions (niveau 3e : pas de notation d'intervalle)."""
+    if isinstance(sset, FiniteSet):
+        return "x = " + ", ".join(str(v) for v in sset) if len(sset) else "aucune solution"
+    if isinstance(sset, Interval):
+        if sset.sup == oo and sset.inf == -oo:
+            return "tout nombre"
+        if sset.sup == oo:
+            return f"x {'>' if sset.left_open else '≥'} {sset.inf}"
+        if sset.inf == -oo:
+            return f"x {'<' if sset.right_open else '≤'} {sset.sup}"
+    if sset == S.EmptySet:
+        return "aucune solution"
+    if sset == S.Reals:
+        return "tout nombre"
+    return str(sset)
+
+
+def linear_form(rel):
+    """a*x + k (op) 0  ->  (a, op, c) avec a*x (op) c."""
+    lhs, op, rhs = rel
+    d = expand(lhs - rhs)
+    return d.coeff(X, 1), op, -d.subs(X, 0)
+
+
+def partial_distribution(expr):
+    """k*(u + v) -> k*u + v  (développement partiel), sur un arbre non évalué."""
+    if isinstance(expr, Mul):
+        adds = [a for a in expr.args if isinstance(a, Add)]
+        if adds:
+            add = adds[0]
+            k = Mul(*[a for a in expr.args if a is not add])
+            first, *rest = add.args
+            return k * first + Add(*rest)
+    if expr.args:
+        return expr.func(*[partial_distribution(a) for a in expr.args])
+    return expr
+
+
+def mutations(name: str, prev_text: str) -> list[tuple]:
+    """Transformations FAUTIVES connues appliquées à une ligne (relation)."""
+    rel = parse_rel(prev_text)
+    if rel is None:
+        return []
+    lhs, op, rhs = rel
+    a, _, c = linear_form(rel)
+    out: list[tuple] = []
+    if name == "move_term_keep_sign":
+        lt, rt = list(expand(lhs).as_ordered_terms()), list(expand(rhs).as_ordered_terms())
+        if len(lt) > 1:
+            out += [(lhs - t, op, rhs + t) for t in lt]
+        if len(rt) > 1:
+            out += [(lhs + t, op, rhs - t) for t in rt]
+    elif name == "divide_negative_keep_direction" and op != "=" and a < 0:
+        out.append((X, op, c / a))
+    elif name == "subtract_coefficient" and op == "=" and a not in (0, 1):
+        out.append((X, op, c - a))
+    elif name == "divide_drop_sign" and op == "=" and a < 0:
+        out.append((X, op, -c / a))
+    elif name == "invert_quotient" and op == "=" and c != 0 and a not in (0, 1):
+        out.append((X, op, a / c))
+    elif name == "partial_distribution":
+        l2, o2, r2 = parse_rel(prev_text, evaluate=False)
+        m = (partial_distribution(l2), o2, partial_distribution(r2))
+        out.append(tuple(sympify(v) if i != 1 else v for i, v in enumerate(m)))
+    return out
+
+
+def integer_answer(sset, rule: str) -> int:
+    if rule == "max_integer":
+        sup = sset.sup
+        v = math.floor(sup)
+        return v - 1 if (v == sup and sup not in sset) else v
+    if rule == "min_integer":
+        inf = sset.inf
+        v = math.ceil(inf)
+        return v + 1 if (v == inf and inf not in sset) else v
+    raise ValueError(rule)
+
+
+def _same(a: Any, b: Any) -> bool:
+    """Compare deux saisies de formulaire, en mathématiques si possible."""
+    sa, sb = str(a).replace(" ", ""), str(b).replace(" ", "")
+    if sa == sb:
+        return True
+    try:
+        return expand(parse(sa) - parse(sb)) == 0
+    except UnreadableLine:
+        return False
+
+
+class AlgebraLinearEngine(DomainEngine):
+    id = "algebra.linear_1var"
+    version = "0.1.0"
+
+    # ------------------------------------------------------------------ détecteurs
+    @staticmethod
+    def _detectors(misconceptions: dict[str, Misconception], dtype: str):
+        for m in misconceptions.values():
+            for d in m.detectors:
+                if d.type == dtype:
+                    yield m, d
+
+    def _detect_step(self, miscs, prev_text: str, cur_set):
+        for m, d in self._detectors(miscs, "step_mutation"):
+            for cand in mutations(d.mutation, prev_text):
+                if solset(cand) == cur_set:
+                    return m.id, "step_mutation"
+        return None, None
+
+    def _detect_signature(self, miscs, statement: str, ans_set):
+        for m, d in self._detectors(miscs, "answer_signature"):
+            for cand in mutations(d.mutation, statement):
+                if solset(cand) == ans_set:
+                    return m.id, "answer_signature"
+        return None, None
+
+    def _detector_for_rule(self, miscs, dtype: str, rule: str) -> str | None:
+        for m, d in self._detectors(miscs, dtype):
+            if d.rule == rule:
+                return m.id
+        return None
+
+    # ------------------------------------------------------------------ analyse
+    def analyze(self, activity: Activity, response: Response, misconceptions) -> Analysis:
+        t = activity.type
+        res = Analysis(with_steps=bool(response.steps))
+        exp = activity.expected
+        if t in SOLVABLE_TYPES:
+            target = solset(parse_rel(activity.math["relation"]))
+            res.expected_solution = show(target)
+            if response.steps:
+                lines = response.steps
+                sets = []
+                for i, line in enumerate(lines):
+                    try:
+                        rel = parse_rel(line)
+                        if rel is None:
+                            raise UnreadableLine(line)
+                        sets.append(solset(rel))
+                    except UnreadableLine:
+                        res.unreadable_line = i
+                        res.message = f"Ligne {i + 1} illisible : « {line} »"
+                        res.line_results = [True] * i + [False]
+                        res.line_solutions = [show(s) for s in sets] + ["?"]
+                        return res
+                res.line_solutions = [show(s) for s in sets]
+                # la 1re ligne est comparée à l'énoncé, les suivantes à la ligne précédente
+                res.line_results = [sets[0] == target] + [sets[i] == sets[i - 1] for i in range(1, len(sets))]
+                if sets[0] != target:
+                    res.rupture_line = 0
+                    res.misconception, res.detector = self._detect_step(
+                        misconceptions, activity.math["relation"], sets[0])
+                for i in range(1, len(lines)):
+                    if res.rupture_line is not None:
+                        break
+                    if sets[i] != sets[i - 1]:
+                        res.rupture_line = i
+                        res.misconception, res.detector = self._detect_step(misconceptions, lines[i - 1], sets[i])
+                final = sets[-1]
+            elif response.final_answer is not None:
+                try:
+                    final = answer_set(response.final_answer)
+                except UnreadableLine:
+                    res.message = f"Réponse illisible : « {response.final_answer} »"
+                    return res
+                if final != target:
+                    res.misconception, res.detector = self._detect_signature(
+                        misconceptions, activity.math["relation"], final)
+            else:
+                res.message = "Aucune réponse"
+                return res
+            res.student_solution = show(final)
+            res.core_correct = final == target
+            ok = res.core_correct
+            # Représentation : la droite graduée saisie est comparée à la réponse de l'élève lui-même.
+            if response.number_line:
+                drawn = number_line_set(response.number_line)
+                if drawn != final:
+                    ok = False
+                    same_bound_and_side = drawn.inf == final.inf and drawn.sup == final.sup
+                    if same_bound_and_side and res.misconception is None:
+                        mid = self._detector_for_rule(misconceptions, "notation", "number_line_bound_flip")
+                        if mid:
+                            res.misconception, res.detector = mid, "notation"
+            # Contexte : une réponse entière est attendue.
+            if "context_answer" in exp and res.core_correct:
+                if response.context_answer != exp["context_answer"]:
+                    ok = False
+                    if res.misconception is None:
+                        mid = self._detector_for_rule(misconceptions, "context", "integer_answer_expected")
+                        if mid:
+                            res.misconception, res.detector = mid, "context"
+            res.correct = ok
+        elif t in ("verification", "true_false"):
+            res.correct = res.core_correct = response.boolean == exp.get("boolean")
+        elif t == "identification":
+            expected_fields = exp.get("fields", {})
+            got = response.fields or {}
+            res.correct = res.core_correct = all(_same(got.get(k, ""), v) for k, v in expected_fields.items())
+        else:
+            res.message = f"Type d'activité non géré par {self.id} : {t}"
+        return res
+
+    # ------------------------------------------------------------------ contrôle du pack
+    def check_activity(self, it: Activity) -> list[str]:
+        errs: list[str] = []
+        try:
+            rel = parse_rel(it.math["relation"])
+            target = solset(rel)
+            exp = it.expected
+            if it.type in SOLVABLE_TYPES:
+                if answer_set(exp["solution"]) != target:
+                    errs.append(f"{it.id} : solution attendue {exp['solution']} ≠ {target}")
+                ws = it.worked_solution
+                if ws:
+                    if solset(parse_rel(ws[0])) != target:
+                        errs.append(f"{it.id} : 1re ligne du corrigé différente de l'énoncé")
+                    for i in range(1, len(ws)):
+                        if solset(parse_rel(ws[i])) != solset(parse_rel(ws[i - 1])):
+                            errs.append(f"{it.id} : corrigé non équivalent ligne {i} ({ws[i]})")
+                if "number_line" in exp and number_line_set(exp["number_line"]) != target:
+                    errs.append(f"{it.id} : droite graduée {exp['number_line']} ≠ {target}")
+                if "context_answer" in exp and integer_answer(target, exp["context_rule"]) != exp["context_answer"]:
+                    errs.append(f"{it.id} : réponse de contexte {exp['context_answer']} incorrecte")
+            elif it.type == "verification":
+                if (parse(it.math["candidate"]) in target) != exp["boolean"]:
+                    errs.append(f"{it.id} : la vérification devrait donner {not exp['boolean']}")
+            elif it.type == "true_false":
+                if (answer_set(it.math["claim"]) == target) != exp["boolean"]:
+                    errs.append(f"{it.id} : l'affirmation est {not exp['boolean']}")
+            elif it.type == "identification":
+                f = exp["fields"]
+                lhs, _, rhs = rel
+                if "left_member" in f and expand(parse(f["left_member"]) - lhs) != 0:
+                    errs.append(f"{it.id} : premier membre incorrect")
+                if "right_member" in f and expand(parse(f["right_member"]) - rhs) != 0:
+                    errs.append(f"{it.id} : second membre incorrect")
+                if "left_coefficient" in f and expand(lhs).coeff(X, 1) != parse(f["left_coefficient"]):
+                    errs.append(f"{it.id} : coefficient incorrect")
+        except (UnreadableLine, KeyError, TypeError) as exc:
+            errs.append(f"{it.id} : données mathématiques illisibles ({exc!r})")
+        return errs
+
+    def check_misconception(self, m: Misconception) -> list[str]:
+        errs = []
+        for d in m.detectors:
+            if d.type in ("step_mutation", "answer_signature"):
+                target = answer_set(m.example["to"])
+                if not any(solset(c) == target for c in mutations(d.mutation, m.example["from"])):
+                    errs.append(f"{m.id} : l'exemple n'est pas reconnu par {d.mutation}")
+        return errs

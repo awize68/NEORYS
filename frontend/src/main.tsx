@@ -1,0 +1,52 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import { Loading } from "./components/ui";
+import "./index.css";
+import { AuthProvider, homePath, useAuth } from "./lib/auth";
+import Admin from "./pages/Admin";
+import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
+import ReferentialPage from "./pages/Referential";
+import Sandbox from "./pages/Sandbox";
+import StudentPage from "./pages/StudentPage";
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+
+function Protected() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (!user) return <Navigate to="/connexion" replace />;
+  return <Layout />;
+}
+
+function Home() {
+  const { user } = useAuth();
+  return user ? <Navigate to={homePath(user)} replace /> : <Navigate to="/connexion" replace />;
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/connexion" element={<Login />} />
+            <Route element={<Protected />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/cours/:courseCode" element={<Dashboard />} />
+              <Route path="/cours/:courseCode/eleves/:studentId" element={<StudentPage />} />
+              <Route path="/moi" element={<StudentPage self />} />
+              <Route path="/referentiel" element={<ReferentialPage />} />
+              <Route path="/essai" element={<Sandbox />} />
+              <Route path="/admin" element={<Admin />} />
+            </Route>
+            <Route path="*" element={<Home />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);

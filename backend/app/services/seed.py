@@ -1,0 +1,137 @@
+"""Initialisation de la base de démonstration : pack + établissement + traces + recalcul.
+
+Une seule commande (scénario de démo, « Préparation ») : `python -m app.cli reset-demo`.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app import models as m
+from app.auth.security import hash_password
+from app.config import get_settings
+from app.packs.loader import LoadReport, load_pack, pack_from_db
+from app.services.demo_data import read_demo
+from app.services.pipeline import recompute_student
+
+
+def username_for(display_name: str) -> str:
+    """« Mme Martin (fictif) » -> martin ; « Inès (élève A) » -> ines ; « Admin démo » -> admin."""
+    name = re.sub(r"\(.*?\)", "", display_name)
+    name = re.sub(r"^(Mme|M\.|Mr|Mlle)\s+", "", name.strip())
+    first = name.split()[0] if name.split() else display_name
+    return unicodedata.normalize("NFKD", first).encode("ascii", "ignore").decode().lower()
+
+
+def truncate_all(db: Session) -> None:
+    tables = ", ".join(f'"{t.name}"' for t in m.Base.metadata.sorted_tables)
+    db.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
+def _dt(v) -> datetime:
+    d = v if isinstance(v, datetime) else datetime.fromisoformat(str(v))
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = None) -> LoadReport:
+    s = get_settings()
+    data_dir = Path(data_dir or s.data_dir)
+    password = password or s.demo_password
+    demo = read_demo(data_dir / "demo")
+    inst_data = demo.institution
+
+    report = None
+    for pack_code in {p for c in inst_data["courses"] for p in c.get("packs", [])} or {s.default_pack}:
+        report = load_pack(db, data_dir / "packs" / pack_code)
+
+    i = inst_data["institution"]
+    inst = m.Institution(code=i["id"], name=i["name"], type=i.get("type", "college"), country=i.get("country", "FR"))
+    db.add(inst)
+    db.flush()
+
+    pseudonyms = {st["id"]: st.get("pseudonym") for st in demo.events.get("students", [])}
+    users: dict[str, m.User] = {}
+    pwd_hash = hash_password(password)
+    for u in inst_data["users"]:
+        users[u["id"]] = m.User(code=u["id"], institution_id=inst.id, role=u["role"], display_name=u["display_name"],
+                                pseudonym=pseudonyms.get(u["id"]), username=username_for(u["display_name"]),
+                                password_hash=pwd_hash)
+        db.add(users[u["id"]])
+    db.flush()
+
+    groups = {}
+    for g in inst_data["groups"]:
+        grp = m.Group(code=g["id"], institution_id=inst.id, label=g["label"], teacher_id=users[g["teacher"]].id)
+        db.add(grp)
+        db.flush()
+        for sid in g["students"]:
+            db.add(m.GroupMember(group_id=grp.id, user_id=users[sid].id))
+        groups[g["id"]] = grp
+
+    courses = {}
+    for c in inst_data["courses"]:
+        crs = m.Course(code=c["id"], institution_id=inst.id, discipline=c["discipline"], label=c["label"],
+                       group_id=groups[c["group"]].id, teacher_id=users[c["teacher"]].id)
+        db.add(crs)
+        db.flush()
+        for pcode in c.get("packs", []):
+            p = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == pcode))
+            db.add(m.CoursePack(course_id=crs.id, pack_id=p.id, pack_version=p.version))
+        courses[c["id"]] = crs
+
+    for r in inst_data.get("resources", []):
+        db.add(m.Resource(code=r["id"], course_id=courses[r["course"]].id, title=r["title"], mime_type=r["mime"],
+                          file_uri=f"data://{r['file'].removeprefix('data/')}", uploaded_by=users[r["uploaded_by"]].id,
+                          processing_status=r.get("processing_status", "pending")))
+
+    # Les traces de démonstration appartiennent au premier cours (un seul dans le PoC).
+    course = next(iter(courses.values()))
+    sessions = {}
+    for sdef in demo.sessions:
+        ls = m.LearningSession(course_id=course.id, code=sdef["id"], label=sdef["label"],
+                               date=sdef["date"] if isinstance(sdef["date"], date)
+                               else date.fromisoformat(sdef["date"]))
+        db.add(ls)
+        sessions[sdef["id"]] = ls
+    db.flush()
+
+    pack_code = db.get(m.ChapterPack, db.scalar(select(m.CoursePack.pack_id).where(
+        m.CoursePack.course_id == course.id))).code
+    act_ids = {a.code: a.id for a in db.scalars(select(m.Activity))}
+    item_ids = {db.get(m.Activity, it.activity_id).code: it.id for it in db.scalars(select(m.AssessmentItem))}
+    for e in demo.raw_events():
+        code = e.get("activity") or e["assessment_item"]
+        nl = e.get("number_line") or {}
+        mode = e.get("input_mode") or ("form" if e.get("fields") else "steps" if e.get("steps") else "final")
+        db.add(m.LearningEvent(
+            code=e["id"], student_id=users[e["student"]].id, course_id=course.id, session_id=sessions[e["session"]].id,
+            activity_id=act_ids[code], assessment_item_id=item_ids.get(code) if e.get("assessment_item") else None,
+            occurred_at=_dt(e["at"]), input_mode=mode, steps=e.get("steps"), final_answer=e.get("final_answer"),
+            number_line_bound=None if not nl else str(nl["bound"]), number_line_closed=nl.get("closed"),
+            number_line_side=nl.get("side"), context_answer=e.get("context_answer"), boolean_answer=e.get("boolean"),
+            form_answer=e.get("fields"),
+            client_meta={"source": "data/demo/learning_events.yaml",
+                         **({"via_intervention": e["via_intervention"]} if e.get("via_intervention") else {})}))
+    db.flush()
+
+    pack = pack_from_db(db, pack_code)
+    for uid in demo.student_ids:
+        recompute_student(db, users[uid].id, course.id, pack)
+    db.add(m.AuditLog(actor="system:seed", action="demo.reset", details={"pack": pack_code}))
+    return report
+
+
+def reset_demo(db: Session, data_dir: Path | None = None) -> LoadReport:
+    truncate_all(db)
+    report = seed_demo(db, data_dir)
+    db.commit()
+    return report
+
+
+def is_empty(db: Session) -> bool:
+    return db.scalar(select(m.User.id).limit(1)) is None
