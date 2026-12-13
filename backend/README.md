@@ -55,7 +55,7 @@ Les tests utilisent la base `NEORYS_TEST_DATABASE_URL` (par défaut `neorys_test
 
 | Fichier | Ce qu'il garantit |
 |---|---|
-| `test_scenario_replay.py` | le cœur reproduit exactement `data/demo/expected_states.yaml` et les annotations des 45 traces |
+| `test_scenario_replay.py` | le cœur reproduit exactement `data/demo/expected_states.yaml` et les annotations des traces (y compris l’état juste après certaines traces) |
 | `test_engine.py` | diagnostic ligne à ligne (élève A, M02, droite graduée, contexte, saisie libre) |
 | `test_pack.py` | un pack incohérent ou mathématiquement faux est rejeté |
 | `test_db_pipeline.py` | migrations, aller-retour YAML -> base -> domaine, versions et « à réviser », état persisté |

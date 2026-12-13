@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.timeline import replay_student
+from app.core.timeline import StudentTimeline, replay_student
+from app.core.tutor import recommend
 
 
 def _students(demo):
@@ -60,3 +61,28 @@ def test_hypothesis_lifecycle(pack, demo):
     assert [t.to_status for t in m01.transitions] == ["open", "confirmed", "resolving", "resolved"]
     sami = replay_student(pack, demo.traces("U-S-C"), demo.session_ids)
     assert [t.to_status for t in sami.diags["M05"].transitions] == ["open", "rejected"]
+
+
+@pytest.mark.parametrize("student", ["U-S-A", "U-S-B", "U-S-C"])
+def test_state_right_after_annotated_traces(pack, demo, student):
+    """Annotations `diagnostics_after` / `next_after` : état juste après une trace, en cours de séance."""
+    expect = {e["id"]: e["expect"] for e in demo.raw_events(student)}
+    tl = StudentTimeline(pack)
+    for sid in demo.session_ids:
+        for tr in sorted((t for t in demo.traces(student) if t.session == sid), key=lambda t: str(t.occurred_at)):
+            tl.process(tr)
+            exp = expect[tr.id]
+            for mis, status in exp.get("diagnostics_after", {}).items():
+                assert tl.diags[mis].status == status, tr.id
+            if "next_after" in exp:
+                got = [d.activity or d.intervention for d in recommend(pack, tl.diags, tl.tried, tl.done_activities)]
+                assert got == exp["next_after"], tr.id
+        tl.close_session(sid)
+
+
+def test_practice_success_does_not_reject_hypothesis(pack, demo):
+    """Règle maintenue : E14 (entraînement) réussi laisse M07 ouverte ; E16 (vérification) l'écarte."""
+    tl = replay_student(pack, demo.traces("U-S-A"), demo.session_ids)
+    m07 = tl.diags["M07"]
+    assert [t.to_status for t in m07.transitions] == ["open", "rejected"]
+    assert m07.contradicting == ["LE-A-18"]

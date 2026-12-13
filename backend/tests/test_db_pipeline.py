@@ -52,7 +52,13 @@ def test_persisted_diagnostics_and_decisions(db):
     assert diag("U-S-A", "M01").status == "resolved"
     assert diag("U-S-B", "M02").status == "resolved"
     assert diag("U-S-C", "M05").status == "rejected"
-    assert diag("U-S-A", "M07").status == "open"
+    # M07 : E14 (entraînement) réussi ne suffit pas ; la vérification E16 l'écarte en séance 4.
+    assert diag("U-S-A", "M07").status == "rejected"
+    e14 = db.scalar(select(m.Recommendation).join(m.Activity, m.Activity.id == m.Recommendation.activity_id)
+                    .where(m.Activity.code == "E14"))
+    e16 = db.scalar(select(m.Recommendation).join(m.Activity, m.Activity.id == m.Recommendation.activity_id)
+                    .where(m.Activity.code == "E16"))
+    assert e14.status == "completed" and e16.status == "completed"
     # Inès : l'intervention I01 a été proposée, présentée, puis terminée avec succès.
     r = db.scalar(select(m.Recommendation).join(m.Intervention, m.Intervention.id == m.Recommendation.intervention_id)
                   .where(m.Intervention.code == "I01"))
@@ -61,10 +67,10 @@ def test_persisted_diagnostics_and_decisions(db):
     assert sorted(linked) == ["LE-A-07", "LE-A-08", "LE-A-09", "LE-A-10"]
 
 
-def test_every_event_has_analysis_and_evidence_references_policy(db):
+def test_every_event_has_analysis_and_evidence_references_policy(db, demo):
     n_events = db.scalar(select(func.count()).select_from(m.LearningEvent))
     n_analysed = db.scalar(select(func.count(func.distinct(m.ResponseAnalysis.event_id))))
-    assert n_events == n_analysed == 45
+    assert n_events == n_analysed == len(demo.raw_events())
     assert db.scalar(select(func.count()).select_from(m.Evidence).where(m.Evidence.policy_version != 1)) == 0
 
 

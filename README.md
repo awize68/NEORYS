@@ -37,7 +37,7 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
    | `ines`, `tom`, `sami` | élèves | leur parcours, et « M'exercer » pour envoyer une nouvelle réponse |
    | `admin` | administration | réinitialiser la démo, recharger le pack, journal |
 
-Au premier démarrage, le backend applique les migrations Alembic puis charge le pack et les 45 traces de démonstration. L'API est documentée sur **http://localhost:8000/docs**.
+Au premier démarrage, le backend applique les migrations Alembic puis charge le pack et les traces de démonstration. L'API est documentée sur **http://localhost:8000/docs**.
 
 Si le dépôt est malgré tout sous `/mnt/c/...` (dossier Windows), activer la scrutation des fichiers :
 ```bash
