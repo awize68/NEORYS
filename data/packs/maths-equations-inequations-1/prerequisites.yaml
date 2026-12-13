@@ -1,0 +1,37 @@
+# Prérequis du chapitre (objet Prerequisite).
+# Un prérequis est une compétence d'un chapitre antérieur. Dans la plateforme complète,
+# il pointera vers une compétence d'un autre pack (field: external_competency_ref).
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+prerequisites:
+  - id: P1
+    label: Calculer avec les nombres relatifs
+    description: "Additionner, soustraire, multiplier et diviser des nombres relatifs ; appliquer la règle des signes."
+    indicators:
+      - "(-3) × (-4) = 12"
+      - "6 ÷ (-2) = -3"
+      - "-7 + 4 = -3"
+    external_competency_ref: null   # futur pack « nombres relatifs »
+  - id: P2
+    label: Développer et réduire une expression littérale
+    description: "Appliquer la distributivité simple et regrouper les termes semblables."
+    indicators:
+      - "2(x + 3) = 2x + 6"
+      - "5x - 2x + 4 = 3x + 4"
+    external_competency_ref: null
+  - id: P3
+    label: Respecter les priorités opératoires
+    description: "Calculer la valeur d'une expression pour une valeur donnée de la lettre."
+    indicators:
+      - "Pour x = 2, 3x + 5 = 11"
+    external_competency_ref: null
+  - id: P4
+    label: Comparer et placer des nombres sur une droite graduée
+    description: "Ordonner des nombres relatifs et des fractions ; repérer un point sur une droite graduée."
+    indicators:
+      - "-5 < -3"
+      - "placer -3 et 7/3 sur une droite graduée"
+    external_competency_ref: null

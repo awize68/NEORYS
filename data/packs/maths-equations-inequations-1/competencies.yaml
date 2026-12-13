@@ -1,0 +1,72 @@
+# Compétences du chapitre (objet Competency).
+# Liste figée pour le PoC : C1 à C6 du cahier des charges v1 (section 2.1).
+# Les nombres relatifs « purs » sont traités comme prérequis (P1) ; C4 porte sur leur usage
+# DANS la résolution (signes lors des opérations inverses).
+
+defaults:
+  provenance: { type: teacher_authored, source_ref: "NEORYS_Cahier_des_charges_PoC_v1 §2.1" }
+  validation_status: proposed
+
+competencies:
+  - id: C1
+    label: Identifier les éléments d'une équation ou d'une inéquation
+    description: "Repérer l'inconnue, les membres, les termes, les coefficients et la relation (=, <, >, ≤, ≥). Traduire une situation en équation ou inéquation."
+    observable_criteria:
+      - "Nomme correctement l'inconnue, les membres et les coefficients."
+      - "Écrit une équation ou inéquation qui modélise un énoncé."
+    concepts: [K01, K02, K03, K04, K09]
+    prerequisites: []
+    requires: []
+
+  - id: C2
+    label: Effectuer des opérations équivalentes sur une équation
+    description: "Appliquer la même opération aux deux membres pour obtenir une équation équivalente, sans modifier l'ensemble des solutions."
+    observable_criteria:
+      - "Chaque ligne de calcul a les mêmes solutions que la précédente."
+      - "Annule un terme additif par l'opération inverse (soustraction / addition)."
+      - "Annule un coefficient multiplicatif par la division."
+    concepts: [K06, K07]
+    prerequisites: [P1]
+    requires: [C1]
+
+  - id: C3
+    label: Résoudre une équation du premier degré
+    description: "Isoler l'inconnue en enchaînant des transformations équivalentes, obtenir la solution et la vérifier."
+    observable_criteria:
+      - "Obtient la solution exacte (fraction irréductible si nécessaire)."
+      - "Gère une inconnue présente dans les deux membres ou des parenthèses."
+      - "Vérifie la solution par substitution."
+    concepts: [K05, K08, K13]
+    prerequisites: [P2, P3]
+    requires: [C2]
+
+  - id: C4
+    label: Manipuler les nombres relatifs et les opérations inverses
+    description: "Gérer correctement les signes lors du passage d'un terme ou de la division par un coefficient négatif."
+    observable_criteria:
+      - "Le signe du résultat de -3x = 6 est correct (x = -2)."
+      - "Utilise l'opération inverse adaptée (soustraire pour annuler +5, diviser pour annuler ×3)."
+    concepts: [K07]
+    prerequisites: [P1]
+    requires: [C2]
+
+  - id: C5
+    label: Résoudre une inéquation du premier degré
+    description: "Isoler l'inconnue en respectant les règles de conservation de l'inégalité, en particulier le changement de sens lors d'une multiplication ou division par un nombre négatif."
+    observable_criteria:
+      - "Change le sens de l'inégalité lors d'une division par un nombre négatif, et seulement dans ce cas."
+      - "Obtient l'ensemble des solutions correct."
+    concepts: [K09, K10]
+    prerequisites: [P1, P4]
+    requires: [C2, C4]
+
+  - id: C6
+    label: Interpréter et représenter une solution
+    description: "Exprimer un ensemble de solutions sous forme d'intervalle, le représenter sur une droite graduée, vérifier une valeur et interpréter la solution dans le contexte d'un problème."
+    observable_criteria:
+      - "Écrit l'intervalle avec les bons crochets (borne incluse ou exclue)."
+      - "Vérifie si une valeur donnée est solution."
+      - "Donne une réponse cohérente avec le contexte (nombre entier, unité)."
+    concepts: [K11, K12, K13]
+    prerequisites: [P4]
+    requires: [C3]

@@ -1,0 +1,186 @@
+# Traces d'apprentissage des 3 élèves fictifs (objet LearningEvent).
+#
+# Un LearningEvent est IMMUABLE : on n'efface jamais une trace, on en ajoute.
+# Les preuves (Evidence), diagnostics et états de maîtrise sont DÉRIVÉS de ces traces
+# par le moteur déterministe (voir tools/validate_pack.py, qui rejoue le scénario).
+#
+# Champs :
+#   steps           : lignes écrites par l'élève, en syntaxe SymPy (la 1re ligne recopie l'énoncé)
+#   final_answer    : réponse finale telle que saisie (si l'élève ne donne que la réponse : input_mode final)
+#   interval        : intervalle saisi, le cas échéant
+#   context_answer  : conclusion dans le contexte (problèmes)
+#   fields / boolean: pour les activités d'identification, de vérification ou vrai/faux
+#   expect          : ANNOTATION DE RÉFÉRENCE (vérité terrain pour les tests), jamais lue par le moteur :
+#                       correct, misconception détectée, numéro de la ligne où l'équivalence se casse.
+
+sessions:
+  - { id: S1, label: "Séance 1 — Activités diagnostiques", date: 2027-01-11 }
+  - { id: S2, label: "Séance 2 — Tutorat adaptatif",      date: 2027-01-13 }
+  - { id: S3, label: "Séance 3 — Contrôle n°1",            date: 2027-01-18 }
+
+students:
+  - id: U-S-A
+    pseudonym: Inès
+    profile_summary: "Applique « faire passer de l'autre côté » sans changer l'opération. Bonne maîtrise du sens de l'inégalité."
+  - id: U-S-B
+    pseudonym: Tom
+    profile_summary: "Résout correctement les équations (parfois sans montrer les étapes), mais n'inverse pas le sens de l'inégalité lors d'une division par un négatif."
+  - id: U-S-C
+    pseudonym: Sami
+    profile_summary: "Élève solide. Un crochet d'intervalle mal orienté, qui se révèle être une étourderie."
+
+events:
+  # ========================== SÉANCE 1 — DIAGNOSTIC ==========================
+  # ---- Élève A : Inès ----
+  - { id: LE-A-01, student: U-S-A, session: S1, activity: E01, at: "2027-01-11T09:05:00",
+      steps: ["3*x + 5 = 20", "3*x = 20 + 5", "3*x = 25", "x = 25/3"],
+      expect: { correct: false, misconception: M01, rupture_line: 1 } }
+  - { id: LE-A-02, student: U-S-A, session: S1, activity: E03, at: "2027-01-11T09:09:00",
+      steps: ["4*x = -12", "x = -12/4", "x = -3"],
+      expect: { correct: true } }
+  - { id: LE-A-03, student: U-S-A, session: S1, activity: E06, at: "2027-01-11T09:14:00",
+      steps: ["-3*x + 4 = 10", "-3*x = 10 + 4", "-3*x = 14", "x = -14/3"],
+      expect: { correct: false, misconception: M01, rupture_line: 1 } }
+  - { id: LE-A-04, student: U-S-A, session: S1, activity: E10, at: "2027-01-11T09:18:00",
+      steps: ["-2*x < 6", "x > -3"], interval: "]-3;+oo[",
+      expect: { correct: true } }
+  - { id: LE-A-05, student: U-S-A, session: S1, activity: E11, at: "2027-01-11T09:22:00",
+      steps: ["x + 4 >= 1", "x >= 1 + 4", "x >= 5"], interval: "[5;+oo[",
+      expect: { correct: false, misconception: M01, rupture_line: 1 } }
+  - { id: LE-A-06, student: U-S-A, session: S1, activity: E13, at: "2027-01-11T09:27:00",
+      input_mode: final, final_answer: "x > 3", interval: "]3;+oo[",
+      expect: { correct: true } }
+
+  # ---- Élève B : Tom ----
+  - { id: LE-B-01, student: U-S-B, session: S1, activity: E01, at: "2027-01-11T09:04:00",
+      input_mode: final, final_answer: "5",
+      expect: { correct: true } }
+  - { id: LE-B-02, student: U-S-B, session: S1, activity: E03, at: "2027-01-11T09:07:00",
+      steps: ["4*x = -12", "x = -3"],
+      expect: { correct: true } }
+  - { id: LE-B-03, student: U-S-B, session: S1, activity: E06, at: "2027-01-11T09:12:00",
+      steps: ["-3*x + 4 = 10", "-3*x = 6", "x = -2"],
+      expect: { correct: true } }
+  - { id: LE-B-04, student: U-S-B, session: S1, activity: E10, at: "2027-01-11T09:16:00",
+      steps: ["-2*x < 6", "x < 6/(-2)", "x < -3"], interval: "]-oo;-3[",
+      expect: { correct: false, misconception: M02, rupture_line: 1 } }
+  - { id: LE-B-05, student: U-S-B, session: S1, activity: E11, at: "2027-01-11T09:20:00",
+      steps: ["x + 4 >= 1", "x >= -3"], interval: "[-3;+oo[",
+      expect: { correct: true } }
+  - { id: LE-B-06, student: U-S-B, session: S1, activity: E13, at: "2027-01-11T09:25:00",
+      steps: ["3*x - 2 > 7", "3*x > 9", "x > 3"], interval: "]3;+oo[",
+      expect: { correct: true } }
+
+  # ---- Élève C : Sami ----
+  - { id: LE-C-01, student: U-S-C, session: S1, activity: E01, at: "2027-01-11T09:03:00",
+      steps: ["3*x + 5 = 20", "3*x = 15", "x = 5"],
+      expect: { correct: true } }
+  - { id: LE-C-02, student: U-S-C, session: S1, activity: E03, at: "2027-01-11T09:05:00",
+      steps: ["4*x = -12", "x = -3"],
+      expect: { correct: true } }
+  - { id: LE-C-03, student: U-S-C, session: S1, activity: E06, at: "2027-01-11T09:09:00",
+      steps: ["-3*x + 4 = 10", "-3*x = 6", "x = -2"],
+      expect: { correct: true } }
+  - { id: LE-C-04, student: U-S-C, session: S1, activity: E10, at: "2027-01-11T09:12:00",
+      steps: ["-2*x < 6", "x > -3"], interval: "]-3;+oo[",
+      expect: { correct: true } }
+  - { id: LE-C-05, student: U-S-C, session: S1, activity: E11, at: "2027-01-11T09:15:00",
+      steps: ["x + 4 >= 1", "x >= -3"], interval: "[-3;+oo[",
+      expect: { correct: true } }
+  - { id: LE-C-06, student: U-S-C, session: S1, activity: E13, at: "2027-01-11T09:19:00",
+      steps: ["3*x - 2 > 7", "3*x > 9", "x > 3"], interval: "[3;+oo[",
+      expect: { correct: false, misconception: M05 } }
+
+  # ========================== SÉANCE 2 — TUTORAT ==========================
+  # Élève A : M01 en confiance haute (3 occurrences) => intervention I01 directement.
+  - { id: LE-A-07, student: U-S-A, session: S2, activity: R01, at: "2027-01-13T10:02:00", via_intervention: I01,
+      steps: ["x + 3 = 10", "x + 3 - 3 = 10 - 3", "x = 7"],
+      expect: { correct: true } }
+  - { id: LE-A-08, student: U-S-A, session: S2, activity: R02, at: "2027-01-13T10:06:00", via_intervention: I01,
+      steps: ["2*x + 4 = 12", "2*x + 4 - 4 = 12 - 4", "2*x = 8", "x = 4"],
+      expect: { correct: true } }
+  - { id: LE-A-09, student: U-S-A, session: S2, activity: V01, at: "2027-01-13T10:10:00", via_intervention: I01,
+      steps: ["4*x + 7 = 19", "4*x = 19 - 7", "4*x = 12", "x = 3"],
+      expect: { correct: true } }
+  - { id: LE-A-10, student: U-S-A, session: S2, activity: V02, at: "2027-01-13T10:13:00", via_intervention: I01,
+      steps: ["x - 6 = -2", "x = -2 + 6", "x = 4"],
+      expect: { correct: true } }
+
+  # Élève B : M02 en confiance moyenne (1 occurrence) => d'abord une question discriminante (E12).
+  - { id: LE-B-07, student: U-S-B, session: S2, activity: E12, at: "2027-01-13T10:03:00",
+      steps: ["-x <= 5", "x <= -5"],
+      expect: { correct: false, misconception: M02, rupture_line: 1 } }
+  # M02 confirmé (confiance haute) => intervention I02.
+  - { id: LE-B-08, student: U-S-B, session: S2, activity: R03, at: "2027-01-13T10:08:00", via_intervention: I02,
+      steps: ["-2*x < 6", "x > -3"], interval: "]-3;+oo[",
+      expect: { correct: true } }
+  - { id: LE-B-09, student: U-S-B, session: S2, activity: V03, at: "2027-01-13T10:12:00", via_intervention: I02,
+      steps: ["-5*x >= 15", "x <= 15/(-5)", "x <= -3"], interval: "]-oo;-3]",
+      expect: { correct: true } }
+  - { id: LE-B-10, student: U-S-B, session: S2, activity: E15, at: "2027-01-13T10:15:00", via_intervention: I02,
+      input_mode: final, boolean: false,
+      expect: { correct: true } }
+
+  # Élève C : M05 en confiance moyenne (1 occurrence) => question discriminante V04.
+  - { id: LE-C-07, student: U-S-C, session: S2, activity: V04, at: "2027-01-13T10:04:00",
+      input_mode: final, final_answer: "x > -1", interval: "]-1;+oo[",
+      expect: { correct: true } }
+  # Réussie => hypothèse M05 écartée (rejected), pas de remédiation.
+
+  # ========================== SÉANCE 3 — CONTRÔLE N°1 ==========================
+  - { id: LE-A-11, student: U-S-A, session: S3, assessment_item: A1-Q1, at: "2027-01-18T08:10:00",
+      input_mode: form, fields: { unknown: "x", right_member: "2*x - 5", left_coefficient: "4" },
+      expect: { correct: true } }
+  - { id: LE-A-12, student: U-S-A, session: S3, assessment_item: A1-Q2, at: "2027-01-18T08:15:00",
+      steps: ["2*x - 7 = 9", "2*x = 9 + 7", "2*x = 16", "x = 8"],
+      expect: { correct: true } }
+  - { id: LE-A-13, student: U-S-A, session: S3, assessment_item: A1-Q3, at: "2027-01-18T08:21:00",
+      steps: ["6 - 4*x = -10", "-4*x = -10 - 6", "-4*x = -16", "x = 4"],
+      expect: { correct: true } }
+  - { id: LE-A-14, student: U-S-A, session: S3, assessment_item: A1-Q4, at: "2027-01-18T08:25:00",
+      input_mode: final, boolean: true,
+      expect: { correct: true } }
+  - { id: LE-A-15, student: U-S-A, session: S3, assessment_item: A1-Q5, at: "2027-01-18T08:32:00",
+      steps: ["-3*x + 1 < 7", "-3*x < 6", "x > -2"], interval: "]-2;+oo[",
+      expect: { correct: true } }
+  - { id: LE-A-16, student: U-S-A, session: S3, assessment_item: A1-Q6, at: "2027-01-18T08:42:00",
+      steps: ["20 + 2*x < 5*x", "20 < 3*x", "x > 20/3"], context_answer: null,
+      expect: { correct: false, misconception: M07 } }
+
+  - { id: LE-B-11, student: U-S-B, session: S3, assessment_item: A1-Q1, at: "2027-01-18T08:09:00",
+      input_mode: form, fields: { unknown: "x", right_member: "2*x - 5", left_coefficient: "4" },
+      expect: { correct: true } }
+  - { id: LE-B-12, student: U-S-B, session: S3, assessment_item: A1-Q2, at: "2027-01-18T08:13:00",
+      steps: ["2*x - 7 = 9", "2*x = 16", "x = 8"],
+      expect: { correct: true } }
+  - { id: LE-B-13, student: U-S-B, session: S3, assessment_item: A1-Q3, at: "2027-01-18T08:18:00",
+      steps: ["6 - 4*x = -10", "-4*x = -16", "x = 4"],
+      expect: { correct: true } }
+  - { id: LE-B-14, student: U-S-B, session: S3, assessment_item: A1-Q4, at: "2027-01-18T08:21:00",
+      input_mode: final, boolean: true,
+      expect: { correct: true } }
+  - { id: LE-B-15, student: U-S-B, session: S3, assessment_item: A1-Q5, at: "2027-01-18T08:28:00",
+      steps: ["-3*x + 1 < 7", "-3*x < 6", "x > -2"], interval: "]-2;+oo[",
+      expect: { correct: true } }
+  - { id: LE-B-16, student: U-S-B, session: S3, assessment_item: A1-Q6, at: "2027-01-18T08:38:00",
+      steps: ["20 + 2*x < 5*x", "20 < 3*x", "x > 20/3"], context_answer: 7,
+      expect: { correct: true } }
+
+  - { id: LE-C-11, student: U-S-C, session: S3, assessment_item: A1-Q1, at: "2027-01-18T08:07:00",
+      input_mode: form, fields: { unknown: "x", right_member: "2*x - 5", left_coefficient: "4" },
+      expect: { correct: true } }
+  - { id: LE-C-12, student: U-S-C, session: S3, assessment_item: A1-Q2, at: "2027-01-18T08:10:00",
+      steps: ["2*x - 7 = 9", "2*x = 16", "x = 8"],
+      expect: { correct: true } }
+  - { id: LE-C-13, student: U-S-C, session: S3, assessment_item: A1-Q3, at: "2027-01-18T08:14:00",
+      steps: ["6 - 4*x = -10", "-4*x = -16", "x = 4"],
+      expect: { correct: true } }
+  - { id: LE-C-14, student: U-S-C, session: S3, assessment_item: A1-Q4, at: "2027-01-18T08:16:00",
+      input_mode: final, boolean: true,
+      expect: { correct: true } }
+  - { id: LE-C-15, student: U-S-C, session: S3, assessment_item: A1-Q5, at: "2027-01-18T08:22:00",
+      steps: ["-3*x + 1 < 7", "-3*x < 6", "x > -2"], interval: "]-2;+oo[",
+      expect: { correct: true } }
+  - { id: LE-C-16, student: U-S-C, session: S3, assessment_item: A1-Q6, at: "2027-01-18T08:30:00",
+      steps: ["20 + 2*x < 5*x", "20 < 3*x", "x > 20/3"], context_answer: 7,
+      expect: { correct: true } }

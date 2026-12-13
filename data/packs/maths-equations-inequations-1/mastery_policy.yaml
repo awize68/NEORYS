@@ -1,0 +1,69 @@
+# Politique de maîtrise par accumulation de preuves (déterministe, versionnée).
+# Le profil de maîtrise est TOUJOURS recalculable à partir des preuves (Evidence) :
+# on ne stocke pas une « note » modifiée à la main.
+
+version: 1
+
+# Poids d'une preuve selon sa nature. Une preuve est positive (+) ou négative (-).
+evidence_weights:
+  final_answer_only_correct: 1      # bonne réponse finale sans étapes : pèse peu
+  steps_correct: 2                  # raisonnement observé, toutes les étapes équivalentes
+  discriminating_correct: 3         # réussite à une activité qui discrimine une erreur type
+  verification_correct: 3           # réussite à une activité de vérification après intervention
+  misconception_detected: 3         # erreur type reconnue par un détecteur (preuve négative)
+  unclassified_error: 1             # erreur non reconnue (preuve négative faible, hypothèse IA possible)
+  final_answer_only_wrong: 1        # mauvaise réponse finale sans étapes
+
+# Une preuve négative issue d'une erreur type est portée par les compétences de l'erreur type
+# (misconceptions.yaml), pas par toutes les compétences de l'activité : le reste est « non concluant ».
+
+# Seules les compétences de rôle « main » reçoivent le poids plein ; « secondary » reçoit la moitié.
+secondary_role_factor: 0.5
+
+# Fenêtre de récence : on ne regarde que les N dernières preuves de la compétence.
+window: 6
+
+# Les quatre états, évalués dans cet ordre (le premier qui s'applique gagne).
+states:
+  - id: not_observed
+    label: Non observée
+    rule: "aucune preuve pour cette compétence"
+  - id: fragile
+    label: Fragile
+    rule: "la preuve la plus récente est négative, OU la compétence est visée par un diagnostic ouvert ou confirmé"
+  - id: mastered
+    label: Maîtrisée
+    rule: "somme des poids positifs dans la fenêtre >= 6 ET au moins une preuve discriminante ou de vérification positive ET aucune preuve négative parmi les 3 dernières ET aucun diagnostic « en cours de résolution » sur la compétence (pas de maîtrise déclarée le jour même d'une remédiation)"
+  - id: in_progress
+    label: En cours d'acquisition
+    rule: "tous les autres cas"
+
+# Confiance d'une hypothèse de diagnostic (Diagnostic.confidence).
+diagnostic_confidence:
+  low: "erreur type reconnue uniquement par la réponse finale (answer_signature), une seule occurrence"
+  medium: "erreur type reconnue à une étape (step_mutation) ou par un contrôle de notation / de contexte, une seule occurrence"
+  high: "au moins 2 occurrences de la même erreur type (la 2e est en général obtenue par l'activité discriminante proposée par le tuteur)"
+
+# Cycle de vie d'un diagnostic.
+diagnostic_status:
+  open: "hypothèse formulée, non encore vérifiée"
+  confirmed: "confiance haute"
+  rejected: "activité discriminante réussie avant intervention : hypothèse écartée"
+  resolving: "vérification réussie après intervention ; à revoir plus tard (révision espacée)"
+  resolved: "réussite à une activité discriminante lors d'une séance ultérieure"
+  escalated: "deux interventions sans succès : signalé à l'enseignant"
+
+# Règles de décision du tuteur (sélection déterministe ; le LLM ne fait que rédiger).
+tutor_policy:
+  - when: "diagnostic.confidence in [low, medium] and no discriminating activity yet"
+    then: "proposer une activité qui discrimine l'erreur, non encore faite, par ordre de rôle : discriminating, practice, puis verification ; avant toute remédiation"
+  - when: "diagnostic.confidence == high"
+    then: "appliquer l'intervention de plus haute priorité non encore essayée pour cette erreur"
+  - when: "intervention terminée"
+    then: "proposer ses activités de vérification ; succès => diagnostic resolving ; échec => intervention suivante"
+  - when: "deux interventions en échec pour la même erreur"
+    then: "diagnostic escalated : recommandation adressée à l'enseignant (aucune nouvelle action automatique)"
+  - when: "plusieurs diagnostics ouverts"
+    then: "traiter d'abord celui dont la compétence est prérequise par les autres (ordre du graphe requires), puis la confiance la plus haute"
+  - when: "diagnostic resolving"
+    then: "replanifier une activité discriminante à la séance suivante (révision espacée)"

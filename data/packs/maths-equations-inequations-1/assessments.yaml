@@ -1,0 +1,92 @@
+# Évaluation créée « comme par un enseignant » (objet Assessment + AssessmentItem).
+# Le document source (data/demo/documents/controle-equations.docx) est importé dans le module 6 ;
+# le mapping question -> compétences ci-dessous est la RÉFÉRENCE attendue de l'extraction IA.
+# Dans la démo, l'IA propose ce mapping (statut proposed, provenance ai_extraction)
+# et l'enseignant le valide ou le corrige.
+
+defaults:
+  provenance: { type: teacher_authored, source_ref: "data/demo/documents/controle-equations.md" }
+  validation_status: proposed
+
+assessments:
+  - id: A1
+    title: "Contrôle n°1 — Équations et inéquations du premier degré"
+    duration_min: 45
+    total_points: 20
+    items:
+      - id: A1-Q1
+        points: 2
+        type: identification
+        statement: "Dans l'équation 4x + 1 = 2x - 5, donner l'inconnue, le second membre et le coefficient de x dans le premier membre."
+        math: { relation: "4*x + 1 = 2*x - 5" }
+        expected:
+          fields: { unknown: "x", right_member: "2*x - 5", left_coefficient: "4" }
+        competencies: [{ id: C1, role: main }]
+        rubric:
+          - { points: 1, criterion: "inconnue et second membre corrects" }
+          - { points: 1, criterion: "coefficient correct" }
+
+      - id: A1-Q2
+        points: 3
+        type: equation
+        statement: "Résoudre l'équation 2x - 7 = 9."
+        math: { relation: "2*x - 7 = 9" }
+        expected: { solution: "8" }
+        worked_solution: ["2*x - 7 = 9", "2*x = 16", "x = 8"]
+        competencies: [{ id: C2, role: main }, { id: C3, role: main }]
+        discriminates: [M01, M03, M08]
+        rubric:
+          - { points: 2, criterion: "transformations équivalentes correctes" }
+          - { points: 1, criterion: "solution exacte" }
+
+      - id: A1-Q3
+        points: 4
+        type: equation
+        statement: "Résoudre l'équation 6 - 4x = -10."
+        math: { relation: "6 - 4*x = -10" }
+        expected: { solution: "4" }
+        worked_solution: ["6 - 4*x = -10", "-4*x = -10 - 6", "-4*x = -16", "x = 4"]
+        competencies: [{ id: C3, role: main }, { id: C4, role: main }]
+        discriminates: [M01, M04]
+        rubric:
+          - { points: 2, criterion: "isolement du terme en x" }
+          - { points: 1, criterion: "division par le coefficient négatif avec le bon signe" }
+          - { points: 1, criterion: "solution exacte" }
+
+      - id: A1-Q4
+        points: 2
+        type: verification
+        statement: "Le nombre -1 est-il solution de l'équation 3x + 2 = -x - 2 ? Justifier."
+        math: { relation: "3*x + 2 = -x - 2", candidate: "-1" }
+        expected: { boolean: true, justification: "3×(-1) + 2 = -1 et -(-1) - 2 = -1." }
+        competencies: [{ id: C6, role: main }]
+        rubric:
+          - { points: 2, criterion: "calcul des deux membres et conclusion" }
+
+      - id: A1-Q5
+        points: 5
+        type: inequation
+        statement: "Résoudre l'inéquation -3x + 1 < 7. Donner l'ensemble des solutions sous forme d'intervalle et le représenter sur une droite graduée."
+        math: { relation: "-3*x + 1 < 7" }
+        expected: { solution: "x > -2", interval: "]-2;+oo[" }
+        worked_solution: ["-3*x + 1 < 7", "-3*x < 6", "x > -2"]
+        competencies: [{ id: C5, role: main }, { id: C6, role: main }]
+        discriminates: [M01, M02, M05]
+        rubric:
+          - { points: 3, criterion: "résolution avec changement de sens" }
+          - { points: 1, criterion: "intervalle correct" }
+          - { points: 1, criterion: "représentation correcte" }
+
+      - id: A1-Q6
+        points: 4
+        type: problem
+        statement: "Piscine : tarif A, 5 € l'entrée ; tarif B, abonnement de 20 € puis 2 € l'entrée. À partir de combien d'entrées le tarif B est-il strictement plus avantageux ?"
+        math: { relation: "20 + 2*x < 5*x" }
+        expected: { solution: "x > 20/3", context_answer: 7, context_rule: min_integer }
+        worked_solution: ["20 + 2*x < 5*x", "20 < 3*x", "x > 20/3"]
+        competencies: [{ id: C1, role: main }, { id: C5, role: secondary }, { id: C6, role: main }]
+        discriminates: [M07]
+        rubric:
+          - { points: 1, criterion: "mise en inéquation" }
+          - { points: 2, criterion: "résolution" }
+          - { points: 1, criterion: "conclusion entière dans le contexte (7 entrées)" }

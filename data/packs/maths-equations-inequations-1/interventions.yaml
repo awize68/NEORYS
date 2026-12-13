@@ -1,0 +1,113 @@
+# Catalogue des interventions autorisées (objet Intervention).
+# Le tuteur ne CHOISIT que dans ce catalogue : il ne génère pas librement une stratégie.
+# Le LLM peut reformuler l'explication (texte adapté à l'élève), jamais changer l'intervention.
+#
+#   kind              : explanation | visual_representation | guided_exercise | contrasting_examples | reminder
+#   targets           : erreurs types traitées
+#   activities        : activités de remédiation proposées pendant l'intervention
+#   verification      : activités de vérification proposées APRÈS l'intervention (preuves fortes)
+#   success_rule      : condition de réussite de la vérification
+#   priority          : ordre de choix quand plusieurs interventions visent la même erreur (1 = d'abord)
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+interventions:
+  - id: I01
+    label: La balance en équilibre
+    kind: visual_representation
+    targets: [M01]
+    priority: 1
+    duration_min: 8
+    explanation: |
+      Une équation est comme une balance en équilibre. Pour garder l'équilibre, on fait
+      exactement la même chose des deux côtés. Dans 3x + 5 = 20, pour faire disparaître « + 5 »
+      à gauche, on retire 5 des deux côtés : 3x + 5 - 5 = 20 - 5, donc 3x = 15.
+      « Faire passer de l'autre côté » veut dire « faire l'opération inverse des deux côtés ».
+    activities: [R01, R02]
+    verification: [V01, V02]
+    success_rule: all_correct_with_steps
+
+  - id: I02
+    label: Droite numérique et exemples contrastés
+    kind: contrasting_examples
+    targets: [M02]
+    priority: 1
+    duration_min: 8
+    explanation: |
+      Multiplier ou diviser par un nombre négatif « retourne » la droite numérique : 2 < 3 mais
+      -2 > -3. C'est pour cela que le sens de l'inégalité change quand on divise par un nombre
+      négatif. Testons : pour -2x < 6, x = 0 convient (0 < 6) alors que x = -4 ne convient pas
+      (8 < 6 est faux). Donc les solutions sont x > -3, et non x < -3.
+    activities: [R03]
+    verification: [V03, E15]
+    success_rule: all_correct
+
+  - id: I03
+    label: Opération inverse et vérification par substitution
+    kind: explanation
+    targets: [M01, M03, M08]
+    priority: 2
+    duration_min: 6
+    explanation: |
+      Pour annuler « + 5 », on soustrait 5. Pour annuler « × 3 », on divise par 3.
+      Après chaque résolution, on remplace x par la valeur trouvée pour vérifier que les deux
+      membres sont égaux.
+    activities: [E09]
+    verification: [V05, V01]
+    success_rule: all_correct
+
+  - id: I04
+    label: Rappel de la règle des signes
+    kind: reminder
+    targets: [M04]
+    priority: 1
+    duration_min: 5
+    explanation: |
+      Le quotient de deux nombres de signes contraires est négatif : 6 ÷ (-3) = -2.
+      Dans -3x = 6, on divise par -3 : x = 6 / (-3) = -2. Vérification : -3 × (-2) = 6.
+    activities: []
+    verification: [V06]
+    success_rule: all_correct
+
+  - id: I05
+    label: Fiche intervalle et droite graduée
+    kind: visual_representation
+    targets: [M05]
+    priority: 1
+    duration_min: 4
+    explanation: |
+      Le crochet est « tourné vers » les solutions quand la borne est incluse (≤, ≥) et
+      « tourné vers l'extérieur » quand elle est exclue (<, >). x > 3 : ]3 ; +∞[. x ≥ 3 : [3 ; +∞[.
+      Du côté de l'infini, le crochet est toujours ouvert.
+    activities: []
+    verification: [V04]
+    success_rule: all_correct
+
+  - id: I06
+    label: Flèches de distributivité
+    kind: guided_exercise
+    targets: [M06]
+    priority: 1
+    duration_min: 6
+    explanation: |
+      Le facteur devant la parenthèse multiplie CHAQUE terme de la parenthèse :
+      2(x + 3) = 2 × x + 2 × 3 = 2x + 6. Dessine une flèche vers chaque terme.
+    activities: [E05]
+    verification: [V07]
+    success_rule: all_correct_with_steps
+
+  - id: I07
+    label: Revenir à la question posée
+    kind: explanation
+    targets: [M07]
+    priority: 1
+    duration_min: 4
+    explanation: |
+      Résoudre l'inéquation ne suffit pas : il faut répondre à la question. Si on compte des
+      séances ou des kilomètres entiers, on cherche le plus grand nombre entier qui convient,
+      et on le vérifie dans l'énoncé.
+    activities: []
+    verification: [V08]
+    success_rule: all_correct

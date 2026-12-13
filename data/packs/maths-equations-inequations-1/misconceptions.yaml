@@ -1,0 +1,104 @@
+# Catalogue des erreurs types (objet Misconception).
+#
+# Chaque erreur type déclare un ou plusieurs « détecteurs » DÉTERMINISTES :
+#   - step_mutation   : on applique une transformation fautive connue à la ligne précédente
+#                       de l'élève ; si le résultat a le même ensemble de solutions que la ligne
+#                       suivante de l'élève, l'erreur type est reconnue à cette étape.
+#   - answer_signature: quand l'élève ne donne que la réponse finale, on compare sa réponse à
+#                       la réponse que produirait l'erreur type sur l'énoncé.
+#   - notation        : contrôle de forme (crochets d'intervalle, etc.).
+#   - context         : contrôle de cohérence avec l'énoncé (réponse entière attendue...).
+# Le LLM n'intervient pas dans la détection ; il sert à formuler l'explication pour l'élève
+# et à proposer une hypothèse quand AUCUN détecteur ne correspond (statut: proposed, provenance: ai).
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+misconceptions:
+  - id: M01
+    label: Transposition d'un terme sans changement de signe
+    description: "L'élève « fait passer » un terme de l'autre côté sans appliquer l'opération inverse : 3x + 5 = 20 devient 3x = 20 + 5."
+    example: { from: "3*x + 5 = 20", to: "3*x = 20 + 5" }
+    competencies: [C2, C4]
+    detectors:
+      - { type: step_mutation, mutation: move_term_keep_sign }
+      - { type: answer_signature, mutation: move_term_keep_sign }
+    likely_cause: "Règle mémorisée « on fait passer de l'autre côté » sans le sens de l'égalité conservée."
+    interventions: [I01, I03]
+
+  - id: M02
+    label: Division par un nombre négatif sans changer le sens de l'inégalité
+    description: "-2x < 6 devient x < -3 au lieu de x > -3."
+    example: { from: "-2*x < 6", to: "x < -3" }
+    competencies: [C5]
+    detectors:
+      - { type: step_mutation, mutation: divide_negative_keep_direction }
+      - { type: answer_signature, mutation: divide_negative_keep_direction }
+    likely_cause: "Application de la règle des équations aux inéquations ; règle du changement de sens non comprise ou oubliée."
+    interventions: [I02]
+
+  - id: M03
+    label: Soustraction du coefficient au lieu d'une division
+    description: "3x = 15 devient x = 15 - 3 = 12."
+    example: { from: "3*x = 15", to: "x = 15 - 3" }
+    competencies: [C2, C4]
+    detectors:
+      - { type: step_mutation, mutation: subtract_coefficient }
+      - { type: answer_signature, mutation: subtract_coefficient }
+    likely_cause: "Confusion entre terme additif et facteur multiplicatif."
+    interventions: [I03]
+
+  - id: M04
+    label: Erreur de signe lors de la division par un coefficient négatif
+    description: "-3x = 6 devient x = 2 au lieu de x = -2."
+    example: { from: "-3*x = 6", to: "x = 2" }
+    competencies: [C4]
+    detectors:
+      - { type: step_mutation, mutation: divide_drop_sign }
+      - { type: answer_signature, mutation: divide_drop_sign }
+    likely_cause: "Règle des signes (prérequis P1) non mobilisée."
+    interventions: [I04]
+    related_prerequisites: [P1]
+
+  - id: M05
+    label: Crochet d'intervalle mal orienté
+    description: "x > 3 est noté [3 ; +∞[ au lieu de ]3 ; +∞[ (ou l'inverse pour ≥)."
+    example: { from: "x > 3", to: "[3;+oo[" }
+    competencies: [C6]
+    detectors:
+      - { type: notation, rule: interval_bracket_flip }
+    likely_cause: "Confusion entre inégalité stricte et large dans la notation."
+    interventions: [I05]
+
+  - id: M06
+    label: Distributivité partielle
+    description: "2(x + 3) est développé en 2x + 3."
+    example: { from: "2*(x + 3) = 14", to: "2*x + 3 = 14" }
+    competencies: [C3]
+    detectors:
+      - { type: step_mutation, mutation: partial_distribution }
+    likely_cause: "Prérequis P2 (développer) fragile."
+    interventions: [I06]
+    related_prerequisites: [P2]
+
+  - id: M07
+    label: Solution non interprétée dans le contexte
+    description: "Dans un problème de dénombrement, l'élève donne x > 20/3 sans conclure « à partir de 7 »."
+    example: { from: "20 + 2*x < 5*x", to: "x > 20/3" }
+    competencies: [C6]
+    detectors:
+      - { type: context, rule: integer_answer_expected }
+    likely_cause: "Résolution vue comme une fin en soi, sans retour à la question posée."
+    interventions: [I07]
+
+  - id: M08
+    label: Inversion du quotient
+    description: "3x = 12 devient x = 3/12 au lieu de x = 12/3."
+    example: { from: "3*x = 12", to: "x = 3/12" }
+    competencies: [C2, C4]
+    detectors:
+      - { type: step_mutation, mutation: invert_quotient }
+      - { type: answer_signature, mutation: invert_quotient }
+    likely_cause: "Sens de la division non contrôlé ; absence de vérification."
+    interventions: [I03]
