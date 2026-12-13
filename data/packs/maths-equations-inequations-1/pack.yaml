@@ -1,0 +1,40 @@
+# Manifeste du pack de chapitre.
+# Un pack regroupe TOUT le contenu disciplinaire d'un chapitre.
+# Le cœur de NEORYS ne connaît aucun chapitre : il charge des packs.
+# Ajouter la géométrie = ajouter un nouveau pack (et, si besoin, un moteur de domaine).
+
+id: maths-equations-inequations-1
+version: 0.1.0
+title: Équations et inéquations du premier degré à une inconnue
+discipline: mathematiques
+level:
+  target: "3e"                 # collège, cycle 4 (décision D15, docs/00-decisions.md)
+  curriculum_ref: "Programme de mathématiques du cycle 4 : équations ax + b = cx + d (4e), inéquations du premier degré du type ax ⩾ b (3e)"
+locale: fr-FR
+
+# Moteur de domaine utilisé pour la vérification déterministe des réponses.
+# Le cœur appelle le moteur via une interface commune (check_step, check_answer, detect_misconceptions).
+domain_engine:
+  id: algebra.linear_1var
+  implementation: sympy
+  variable: x
+  domain: reals
+
+files:
+  course: course.md
+  concepts: concepts.yaml
+  prerequisites: prerequisites.yaml
+  competencies: competencies.yaml
+  misconceptions: misconceptions.yaml
+  interventions: interventions.yaml
+  activities: activities.yaml
+  assessments: assessments.yaml
+  mastery_policy: mastery_policy.yaml
+
+provenance:
+  type: teacher_authored       # pack de référence saisi à la main pour le PoC
+  author: "Équipe NEORYS (à faire valider par un enseignant de mathématiques)"
+  created_at: 2026-12-13
+
+# Statut global du pack. Chaque objet porte aussi son propre statut.
+validation_status: proposed    # proposed | validated | to_review | rejected

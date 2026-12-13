@@ -1,0 +1,332 @@
+# FICHIER GÉNÉRÉ par tools/validate_pack.py --write. Ne pas modifier à la main.
+# État attendu de chaque élève après chaque séance (maîtrise, diagnostics, décisions du tuteur).
+U-S-A:
+  S1:
+    mastery:
+      C1: not_observed
+      C2: fragile
+      C3: in_progress
+      C4: fragile
+      C5: mastered
+      C6: in_progress
+    evidence_count:
+      C2: 2
+      C3: 1
+      C4: 3
+      C5: 3
+      C6: 2
+    diagnostics:
+    - misconception: M01
+      status: confirmed
+      confidence: high
+      occurrences:
+      - LE-A-01
+      - LE-A-03
+      opened_in: S1
+      interventions: []
+    next_actions:
+    - misconception: M01
+      action: intervention
+      intervention: I01
+  S2:
+    mastery:
+      C1: not_observed
+      C2: in_progress
+      C3: in_progress
+      C4: in_progress
+      C5: mastered
+      C6: in_progress
+    evidence_count:
+      C2: 6
+      C3: 2
+      C4: 5
+      C5: 3
+      C6: 2
+    diagnostics:
+    - misconception: M01
+      status: resolving
+      confidence: high
+      occurrences:
+      - LE-A-01
+      - LE-A-03
+      opened_in: S1
+      interventions:
+      - I01
+      resolving_since: S2
+    next_actions: []
+  S3:
+    mastery:
+      C1: in_progress
+      C2: mastered
+      C3: mastered
+      C4: mastered
+      C5: mastered
+      C6: fragile
+    evidence_count:
+      C1: 2
+      C2: 7
+      C3: 4
+      C4: 6
+      C5: 5
+      C6: 5
+    diagnostics:
+    - misconception: M01
+      status: resolved
+      confidence: high
+      occurrences:
+      - LE-A-01
+      - LE-A-03
+      opened_in: S1
+      interventions:
+      - I01
+      resolving_since: S2
+    - misconception: M07
+      status: open
+      confidence: medium
+      occurrences:
+      - LE-A-16
+      opened_in: S3
+      interventions: []
+    next_actions:
+    - misconception: M07
+      action: discriminating_activity
+      activity: E14
+  S4:
+    mastery:
+      C1: mastered
+      C2: mastered
+      C3: mastered
+      C4: mastered
+      C5: mastered
+      C6: in_progress
+    evidence_count:
+      C1: 3
+      C2: 7
+      C3: 4
+      C4: 6
+      C5: 7
+      C6: 7
+    diagnostics:
+    - misconception: M01
+      status: resolved
+      confidence: high
+      occurrences:
+      - LE-A-01
+      - LE-A-03
+      opened_in: S1
+      interventions:
+      - I01
+      resolving_since: S2
+    - misconception: M07
+      status: rejected
+      confidence: medium
+      occurrences:
+      - LE-A-16
+      opened_in: S3
+      interventions: []
+    next_actions: []
+U-S-B:
+  S1:
+    mastery:
+      C1: not_observed
+      C2: in_progress
+      C3: mastered
+      C4: in_progress
+      C5: fragile
+      C6: in_progress
+    evidence_count:
+      C2: 1
+      C3: 3
+      C4: 2
+      C5: 3
+      C6: 2
+    diagnostics:
+    - misconception: M02
+      status: open
+      confidence: medium
+      occurrences:
+      - LE-B-04
+      opened_in: S1
+      interventions: []
+    next_actions:
+    - misconception: M02
+      action: discriminating_activity
+      activity: E12
+  S2:
+    mastery:
+      C1: not_observed
+      C2: in_progress
+      C3: mastered
+      C4: in_progress
+      C5: in_progress
+      C6: in_progress
+    evidence_count:
+      C2: 1
+      C3: 3
+      C4: 2
+      C5: 7
+      C6: 2
+    diagnostics:
+    - misconception: M02
+      status: resolving
+      confidence: high
+      occurrences:
+      - LE-B-04
+      - LE-B-07
+      opened_in: S1
+      interventions:
+      - I02
+      resolving_since: S2
+    next_actions: []
+  S3:
+    mastery:
+      C1: in_progress
+      C2: in_progress
+      C3: mastered
+      C4: mastered
+      C5: mastered
+      C6: mastered
+    evidence_count:
+      C1: 2
+      C2: 2
+      C3: 5
+      C4: 3
+      C5: 9
+      C6: 5
+    diagnostics:
+    - misconception: M02
+      status: resolved
+      confidence: high
+      occurrences:
+      - LE-B-04
+      - LE-B-07
+      opened_in: S1
+      interventions:
+      - I02
+      resolving_since: S2
+    next_actions: []
+  S4:
+    mastery:
+      C1: in_progress
+      C2: in_progress
+      C3: mastered
+      C4: mastered
+      C5: mastered
+      C6: mastered
+    evidence_count:
+      C1: 2
+      C2: 2
+      C3: 5
+      C4: 3
+      C5: 9
+      C6: 5
+    diagnostics:
+    - misconception: M02
+      status: resolved
+      confidence: high
+      occurrences:
+      - LE-B-04
+      - LE-B-07
+      opened_in: S1
+      interventions:
+      - I02
+      resolving_since: S2
+    next_actions: []
+U-S-C:
+  S1:
+    mastery:
+      C1: not_observed
+      C2: in_progress
+      C3: mastered
+      C4: in_progress
+      C5: mastered
+      C6: fragile
+    evidence_count:
+      C2: 1
+      C3: 3
+      C4: 2
+      C5: 3
+      C6: 2
+    diagnostics:
+    - misconception: M05
+      status: open
+      confidence: medium
+      occurrences:
+      - LE-C-06
+      opened_in: S1
+      interventions: []
+    next_actions:
+    - misconception: M05
+      action: discriminating_activity
+      activity: V04
+  S2:
+    mastery:
+      C1: not_observed
+      C2: in_progress
+      C3: mastered
+      C4: in_progress
+      C5: mastered
+      C6: in_progress
+    evidence_count:
+      C2: 1
+      C3: 3
+      C4: 2
+      C5: 3
+      C6: 3
+    diagnostics:
+    - misconception: M05
+      status: rejected
+      confidence: medium
+      occurrences:
+      - LE-C-06
+      opened_in: S1
+      interventions: []
+    next_actions: []
+  S3:
+    mastery:
+      C1: in_progress
+      C2: in_progress
+      C3: mastered
+      C4: mastered
+      C5: mastered
+      C6: mastered
+    evidence_count:
+      C1: 2
+      C2: 2
+      C3: 5
+      C4: 3
+      C5: 5
+      C6: 6
+    diagnostics:
+    - misconception: M05
+      status: rejected
+      confidence: medium
+      occurrences:
+      - LE-C-06
+      opened_in: S1
+      interventions: []
+    next_actions: []
+  S4:
+    mastery:
+      C1: in_progress
+      C2: in_progress
+      C3: mastered
+      C4: mastered
+      C5: mastered
+      C6: mastered
+    evidence_count:
+      C1: 2
+      C2: 2
+      C3: 5
+      C4: 3
+      C5: 5
+      C6: 6
+    diagnostics:
+    - misconception: M05
+      status: rejected
+      confidence: medium
+      occurrences:
+      - LE-C-06
+      opened_in: S1
+      interventions: []
+    next_actions: []

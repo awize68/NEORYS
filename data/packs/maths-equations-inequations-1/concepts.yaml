@@ -1,0 +1,75 @@
+# Notions du chapitre (objet Concept).
+# source_ref pointe vers une ancre du cours (course.md) : c'est la provenance documentaire.
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+concepts:
+  - id: K01
+    label: Équation
+    definition: "Égalité dans laquelle figure un nombre inconnu, désigné par une lettre."
+    source_ref: course.md#1-vocabulaire
+  - id: K02
+    label: Inconnue
+    definition: "Lettre (souvent x) qui désigne le nombre que l'on cherche."
+    source_ref: course.md#1-vocabulaire
+  - id: K03
+    label: Membres d'une équation
+    definition: "Expressions situées à gauche (premier membre) et à droite (second membre) du signe = ou du signe d'inégalité."
+    source_ref: course.md#1-vocabulaire
+  - id: K04
+    label: Terme et coefficient
+    definition: "Dans 3x + 5, les termes sont 3x et 5 ; 3 est le coefficient de x."
+    source_ref: course.md#1-vocabulaire
+  - id: K05
+    label: Solution d'une équation
+    definition: "Valeur de l'inconnue qui rend l'égalité vraie."
+    source_ref: course.md#1-vocabulaire
+  - id: K06
+    label: Équations équivalentes
+    definition: "Deux équations sont équivalentes si elles ont exactement les mêmes solutions."
+    source_ref: course.md#2-transformations
+  - id: K07
+    label: Règles de conservation de l'égalité
+    definition: "On obtient une équation équivalente en ajoutant (ou soustrayant) un même nombre aux deux membres, ou en les multipliant (ou divisant) par un même nombre non nul."
+    source_ref: course.md#2-transformations
+  - id: K08
+    label: Équation du premier degré
+    definition: "Équation qui peut s'écrire sous la forme ax + b = 0 avec a non nul."
+    source_ref: course.md#3-resoudre-une-equation
+  - id: K09
+    label: Inéquation
+    definition: "Inégalité (<, >, ≤, ≥) dans laquelle figure un nombre inconnu."
+    source_ref: course.md#5-inequations
+  - id: K10
+    label: Règles de conservation de l'inégalité
+    definition: "Ajouter ou soustraire un même nombre conserve le sens ; multiplier ou diviser par un nombre strictement positif conserve le sens ; multiplier ou diviser par un nombre strictement négatif change le sens."
+    source_ref: course.md#5-inequations
+  - id: K11
+    label: Ensemble des solutions d'une inéquation
+    definition: "Les solutions d'une inéquation forment en général une infinité de nombres, décrits par une inégalité comme x > 3."
+    source_ref: course.md#6-representer
+  - id: K12
+    label: Représentation sur une droite graduée
+    definition: "On hachure (ou colore) la partie de la droite correspondant aux solutions ; crochet tourné vers les solutions si la borne est incluse, vers l'extérieur sinon."
+    source_ref: course.md#6-representer
+  - id: K13
+    label: Vérification par substitution
+    definition: "Remplacer l'inconnue par la valeur trouvée et calculer séparément chaque membre."
+    source_ref: course.md#4-verifier
+
+# Relations explicites entre notions (graphe du référentiel).
+relations:
+  - { from: K02, to: K01, type: part_of }
+  - { from: K03, to: K01, type: part_of }
+  - { from: K04, to: K03, type: part_of }
+  - { from: K05, to: K01, type: defined_for }
+  - { from: K06, to: K05, type: depends_on }
+  - { from: K07, to: K06, type: produces }
+  - { from: K08, to: K01, type: specializes }
+  - { from: K09, to: K01, type: analogous_to }
+  - { from: K10, to: K07, type: extends }
+  - { from: K11, to: K09, type: defined_for }
+  - { from: K12, to: K11, type: represents }
+  - { from: K13, to: K05, type: checks }

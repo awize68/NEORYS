@@ -1,0 +1,45 @@
+# Données de démonstration : établissement, utilisateurs, classe, cours.
+# 100 % fictives. Aucune donnée personnelle réelle.
+
+institution:
+  id: INST-DEMO
+  name: "Collège de démonstration NEORYS"
+  type: college
+  country: FR
+
+users:
+  - { id: U-ADMIN, role: admin,   display_name: "Admin démo",        institution: INST-DEMO }
+  - { id: U-PROF,  role: teacher, display_name: "Mme Martin (fictif)", institution: INST-DEMO }
+  - { id: U-S-A,   role: student, display_name: "Inès (élève A)",     institution: INST-DEMO }
+  - { id: U-S-B,   role: student, display_name: "Tom (élève B)",      institution: INST-DEMO }
+  - { id: U-S-C,   role: student, display_name: "Sami (élève C)",     institution: INST-DEMO }
+
+groups:
+  - id: G-3A
+    label: "3e A (démo)"
+    teacher: U-PROF
+    students: [U-S-A, U-S-B, U-S-C]
+
+courses:
+  - id: CRS-MATH-3A
+    label: "Mathématiques — 3e A"
+    discipline: mathematiques
+    group: G-3A
+    teacher: U-PROF
+    packs: [maths-equations-inequations-1]
+
+resources:
+  - id: RES-COURS
+    course: CRS-MATH-3A
+    title: "Cours — Équations et inéquations du premier degré"
+    file: data/demo/documents/cours-equations.docx
+    mime: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    uploaded_by: U-PROF
+    processing_status: pending        # pending | extracting | extracted | validated | failed
+  - id: RES-CONTROLE
+    course: CRS-MATH-3A
+    title: "Contrôle n°1 — Équations et inéquations"
+    file: data/demo/documents/controle-equations.docx
+    mime: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    uploaded_by: U-PROF
+    processing_status: pending
