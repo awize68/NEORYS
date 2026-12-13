@@ -67,6 +67,7 @@ export default function ResourcesPage() {
             title="Fournisseur du modèle de langage utilisé pour l'extraction"
           >
             IA : {d.llm.provider === "offline" ? "hors ligne (enregistrements)" : d.llm.model ?? d.llm.provider}
+            {d.llm.local && " (local)"}
           </Pill>
           <input
             ref={fileRef}
@@ -154,7 +155,13 @@ export default function ResourcesPage() {
                           {r.status === "failed" ? "Relancer l'analyse IA" : "Lancer l'analyse IA"}
                         </button>
                       )}
-                      {r.status === "extracting" && <span className="text-xs text-sky-700">analyse en cours…</span>}
+                      {r.status === "extracting" && (
+                        <span className="text-xs text-sky-700">
+                          analyse en cours…
+                          {r.last_run && r.last_run.status === "running" && r.last_run.steps_total > 1 &&
+                            ` ${r.last_run.steps_done}/${r.last_run.steps_total} appels`}
+                        </span>
+                      )}
                       {(r.status === "extracted" || r.status === "validated") && (
                         <Link
                           to={`/cours/${courseCode}/ressources/${r.id}`}

@@ -45,6 +45,8 @@ class LlmRawResult:
 
 class LlmProvider(ABC):
     name: str
+    small_model: bool = False
+    """Vrai pour un modèle local : l'extraction lui est servie en tâches plus petites."""
 
     @abstractmethod
     def complete_json(self, prompt: Prompt, variables: dict[str, Any], schema: dict[str, Any]) -> LlmRawResult:
@@ -61,6 +63,11 @@ class LlmUnavailable(Exception):
 
 class LlmOutputInvalid(Exception):
     """La réponse ne respecte pas le schéma attendu : elle est rejetée en bloc (RG-T08)."""
+
+
+class LlmOutputRejected(LlmUnavailable):
+    """Levée par un fournisseur dont la sortie reste invalide après réparation ; `LlmService` la
+    traduit en `LlmOutputInvalid` (le modèle a répondu, mais rien d'utilisable)."""
 
 
 # --------------------------------------------------------------------------- enregistrements
@@ -108,7 +115,7 @@ class RecordingProvider(LlmProvider):
 
     def __init__(self, inner: LlmProvider, recordings_dir: Path):
         self.inner, self.recordings_dir = inner, Path(recordings_dir)
-        self.name = inner.name
+        self.name, self.small_model = inner.name, inner.small_model
 
     def complete_json(self, prompt: Prompt, variables: dict[str, Any], schema: dict[str, Any]) -> LlmRawResult:
         raw = self.inner.complete_json(prompt, variables, schema)
@@ -140,6 +147,8 @@ class LlmService:
             parsed = prompt.output_model.model_validate(raw.output)
         except ValidationError as exc:
             error = f"sortie non conforme au schéma : {exc.error_count()} erreur(s)"
+        except LlmOutputRejected as exc:
+            error = str(exc)
         except LlmUnavailable as exc:
             error, unavailable = str(exc), True
         self.last_model = raw.model if raw else None
@@ -157,18 +166,31 @@ class LlmService:
         return parsed, call
 
 
-def get_provider(name: str | None = None, *, record: bool = False) -> LlmProvider:
-    """Fournisseur configuré : `offline` (défaut, sans réseau) ou `anthropic` (API Claude)."""
+def get_provider(name: str | None = None, *, record: bool = False, model: str | None = None) -> LlmProvider:
+    """Fournisseur configuré : `offline`/`replay` (défaut, sans réseau), `ollama` (modèle local),
+    `openai_compat` (API compatible OpenAI) ou `anthropic` (API Claude)."""
     from app.config import get_settings
 
     s = get_settings()
-    name = name or s.llm_provider
-    if name == "offline":
+    name = (name or s.llm_provider).strip().lower()
+    if name in ("offline", "replay"):
         return OfflineProvider(s.llm_recordings_dir)
     if name == "anthropic":
         from app.llm.anthropic_provider import ClaudeProvider
 
-        provider: LlmProvider = ClaudeProvider(model=s.anthropic_model, effort=s.anthropic_effort)
+        provider: LlmProvider = ClaudeProvider(model=model or s.anthropic_model, effort=s.anthropic_effort)
         return RecordingProvider(provider, s.llm_recordings_dir) if record else provider
-    # Un modèle local s'ajoute ici, en implémentant LlmProvider.
+    if name == "ollama":
+        from app.llm.ollama_provider import OllamaProvider
+
+        provider = OllamaProvider(base_url=s.ollama_base_url, model=model or s.ollama_model, num_ctx=s.ollama_num_ctx,
+                                  repairs=s.llm_repairs, timeout_s=s.llm_timeout_seconds, think=s.ollama_think)
+        return RecordingProvider(provider, s.llm_recordings_dir) if record else provider
+    if name == "openai_compat":
+        from app.llm.openai_compat_provider import OpenAICompatProvider
+
+        provider = OpenAICompatProvider(base_url=s.openai_compat_base_url, api_key=s.openai_compat_api_key,
+                                        model=model or s.openai_compat_model, repairs=s.llm_repairs,
+                                        timeout_s=s.llm_timeout_seconds)
+        return RecordingProvider(provider, s.llm_recordings_dir) if record else provider
     raise LookupError(f"Fournisseur LLM inconnu ou non configuré : {name}")

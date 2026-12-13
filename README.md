@@ -63,7 +63,74 @@ docker compose down -v                                       # tout arrêter et 
 5. **Analyser une réponse** : saisir librement des étapes (`3x + 5 = 20`, `3x = 20 + 5`…) et voir le diagnostic en direct.
 6. **Ressources** › « Cours — Équations et inéquations » › **Lancer l'analyse IA** : 51 propositions, chacune reliée à son passage (surligné à gauche). Valider l'objectif « résoudre une équation… » (rattaché à C3), modifier puis valider « Image de la balance » (nouvelle notion K14), rejeter un exercice. Le **Référentiel** montre ensuite K14, « validé », provenance IA et passage source.
 
-Sans clé, l'analyse rejoue un enregistrement (`NEORYS_LLM_PROVIDER=offline`). Pour appeler Claude : `ANTHROPIC_API_KEY=... NEORYS_LLM_PROVIDER=anthropic docker compose up`.
+Sans fichier `.env`, l'analyse rejoue un enregistrement (`LLM_PROVIDER=replay`) : la démo marche sans modèle ni réseau. Pour faire travailler un vrai modèle, voir ci-dessous.
+
+## Choisir le modèle de langage
+
+La configuration se fait dans un fichier `.env` à la racine du dépôt (jamais committé) : `cp .env.example .env`, puis `docker compose up`. Quatre voies, interchangeables :
+
+| `LLM_PROVIDER` | Pour qui | Coût |
+|---|---|---|
+| `replay` | démo, tests, CI : rejoue `data/llm_recordings/` | gratuit, sans réseau |
+| `ollama` | **Qwen en local** sur le PC, aucune donnée ne sort | gratuit, lent sur CPU |
+| `openai_compat` | une API compatible OpenAI (offre gratuite, LM Studio, serveur d'école…) | selon le service |
+| `anthropic` | API Claude (`ANTHROPIC_API_KEY`) | payant |
+
+### Voie 1 : Qwen en local avec Ollama (recommandé pour commencer)
+
+Sur un portable sans carte graphique dédiée (une puce Intel UHD n'est pas utilisée par Ollama), le modèle tourne **sur le processeur**. Il faut donc un petit modèle et de la patience.
+
+1. **Installer Ollama sous Windows, nativement** (pas dans Docker : on économise la mémoire de WSL2). Télécharger l'installateur sur [ollama.com/download](https://ollama.com/download) ; Ollama démarre tout seul dans la barre des tâches et écoute sur le port 11434.
+2. Dans **PowerShell**, télécharger le modèle et vérifier :
+   ```powershell
+   ollama pull qwen3:4b
+   ollama run qwen3:4b "Dis bonjour en une phrase." --think=false
+   curl.exe http://localhost:11434/api/tags
+   ```
+3. Dans `.env` : `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen3:4b`, `OLLAMA_BASE_URL=http://host.docker.internal:11434` (le conteneur joint ainsi l'Ollama de Windows), puis `docker compose up`.
+4. Vérifier que le backend voit Ollama :
+   ```bash
+   docker compose exec backend python -c "import httpx; print(httpx.get('http://host.docker.internal:11434/api/tags').text)"
+   ```
+   Si la connexion est refusée : dans Windows, définir la variable d'environnement utilisateur `OLLAMA_HOST=0.0.0.0`, quitter Ollama (icône de la barre des tâches) et le relancer.
+
+**Quel modèle selon la machine.** Les tailles sont celles des versions quantifiées par défaut d'Ollama ; à vérifier avec `ollama list` après téléchargement.
+
+| Machine | Modèle conseillé | Mémoire utilisée | Usage |
+|---|---|---|---|
+| CPU seul, 8 à 16 Go de RAM (cas d'un portable Intel UHD) | `qwen3:4b` | environ 3 à 4 Go avec un contexte de 8192 | défaut |
+| CPU seul, 16 Go et plus, ou pour une évaluation ponctuelle | `qwen3:8b` | environ 6 à 7 Go | plus juste, deux fois plus lent |
+| Carte graphique 8 à 12 Go | `qwen3:8b` ou `qwen3:14b` | dans la mémoire vidéo | rapide |
+| Carte graphique 24 Go et plus | `qwen3:32b` | dans la mémoire vidéo | proche d'un grand modèle |
+
+Avec 14 Go de RAM partagés entre Windows, Docker (WSL2) et PostgreSQL, rester sur `qwen3:4b` au quotidien et fermer les applications lourdes pendant une analyse. On peut plafonner la mémoire de WSL2 dans `%UserProfile%\.wslconfig` (`[wsl2]` puis `memory=6GB`) pour en laisser à Ollama.
+
+**Ce qui change avec un petit modèle.** Le mode « thinking » de Qwen3 est désactivé (`OLLAMA_THINK=false`) et le contexte fixé à 8192 jetons. L'extraction est **découpée** : le document est coupé en morceaux d'environ 5 000 caractères et chaque morceau est interrogé trois fois (objectifs, compétences et prérequis ; définitions, notions et erreurs types ; méthodes, exemples et exercices), avec un schéma JSON restreint passé à Ollama. Une réponse qui ne respecte pas le schéma est renvoyée au modèle avec la liste des erreurs, deux fois au plus ; si elle reste invalide, ce morceau est sauté et signalé. Le cours de démonstration demande 6 appels, le corpus complet 36. Sur CPU, compter **une à trois minutes par appel** (ordre de grandeur, à mesurer sur votre machine) : l'analyse tourne en tâche de fond et l'écran affiche « appel 3 sur 6 ». `LLM_TIMEOUT_SECONDS` (600 par défaut) borne la durée d'un appel.
+
+### Voie 2 : une API compatible OpenAI
+
+Si le local est trop lent, n'importe quel service qui expose `/chat/completions` convient. Plusieurs proposent un accès gratuit limité (conditions et quotas à vérifier sur leur site) : Groq (`https://api.groq.com/openai/v1`), OpenRouter (`https://openrouter.ai/api/v1`, modèles marqués « free »), Mistral (`https://api.mistral.ai/v1`), Google AI Studio (`https://generativelanguage.googleapis.com/v1beta/openai`). LM Studio ou l'API `/v1` d'Ollama marchent aussi.
+
+```ini
+LLM_PROVIDER=openai_compat
+OPENAI_COMPAT_BASE_URL=https://api.groq.com/openai/v1
+OPENAI_COMPAT_API_KEY=votre-cle
+OPENAI_COMPAT_MODEL=nom-du-modele-chez-ce-service
+EXTRACTION_STRATEGY=focused   # conseillé si le modèle est petit (moins de 30 milliards de paramètres)
+```
+
+La sortie structurée passe par `response_format` (schéma JSON) ; si le service ne le connaît pas, NEORYS se replie sur le mode JSON simple avec le schéma dans la consigne. Attention : avec un service en ligne, le contenu des documents analysés lui est envoyé.
+
+### Mesurer la qualité de l'extraction
+
+```bash
+docker compose exec backend python -m app.cli eval-extraction --provider ollama              # cours de démo, ~6 appels
+docker compose exec backend python -m app.cli eval-extraction --provider ollama --model qwen3:8b
+docker compose exec backend python -m app.cli eval-corpus --provider ollama --json /tmp/corpus.json   # 10 documents, ~36 appels
+docker compose exec backend python -m app.cli eval-corpus --provider openai_compat
+```
+
+L'avancement s'affiche appel par appel. `--record` enregistre les réponses dans `data/llm_recordings/` : elles seront ensuite rejouées par `LLM_PROVIDER=replay`, ce qui permet de refaire une démo sans attendre le modèle.
 
 ## Principes
 

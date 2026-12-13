@@ -55,6 +55,8 @@ def _resource_out(db: Session, res: m.Resource) -> dict:
 def _run_out(run: m.ExtractionRun) -> dict:
     return {"id": str(run.id), "status": run.status, "provider": run.provider, "model": run.model,
             "prompt": f"{run.prompt_id}@v{run.prompt_version}", "items": run.item_count, "error": run.error,
+            "strategy": "focused" if run.prompt_id == ex.FOCUSED_ID else "single",
+            "steps_done": run.steps_done, "steps_total": run.steps_total,
             "started_at": run.created_at, "finished_at": run.finished_at,
             "llm_call": str(run.llm_call_id) if run.llm_call_id else None}
 
@@ -75,14 +77,21 @@ def _item_out(it: m.ExtractedItem, catalog: dict) -> dict:
 
 
 # --------------------------------------------------------------------------- liste et import
+def _llm_info() -> dict:
+    s = get_settings()
+    p = s.llm_provider.strip().lower()
+    model = {"anthropic": s.anthropic_model, "ollama": s.ollama_model, "openai_compat": s.openai_compat_model}.get(p)
+    return {"provider": "offline" if p == "replay" else p, "model": model or None,
+            "local": p == "ollama"}
+
+
 @router.get("/api/courses/{course_code}/resources")
 def list_resources(course_code: str, db: Session = Depends(get_db), user: m.User = Depends(teacher)):
     course = _course(db, user, course_code)
     rows = db.scalars(select(m.Resource).where(m.Resource.course_id == course.id)
                       .order_by(m.Resource.uploaded_at.desc()))
     return {"course": {"code": course.code, "label": course.label},
-            "llm": {"provider": get_settings().llm_provider,
-                    "model": get_settings().anthropic_model if get_settings().llm_provider == "anthropic" else None},
+            "llm": _llm_info(),
             "resources": [_resource_out(db, r) for r in rows]}
 
 
@@ -146,7 +155,8 @@ def _run_extraction_job(resource_id: uuid.UUID, user_id: uuid.UUID | None, force
         res = db.get(m.Resource, resource_id)
         user = db.get(m.User, user_id) if user_id else None
         try:
-            ex.extract_resource(db, res, LlmService(get_provider(), db), user, force=force)
+            # validation après chaque appel au modèle : l'interface suit l'avancement (extraction locale lente)
+            ex.extract_resource(db, res, LlmService(get_provider(), db), user, force=force, on_progress=db.commit)
             db.commit()
         except Exception as exc:  # noqa: BLE001  ne jamais laisser une ressource bloquée en « extraction »
             db.rollback()

@@ -50,18 +50,26 @@ Un nouvel objet est créé au statut `validé`, provenance `ai`, `provenance_ref
 
 ## 3. Fournisseur LLM
 
-| Mode | Usage |
+| `LLM_PROVIDER` | Usage |
 |---|---|
-| `NEORYS_LLM_PROVIDER=offline` (défaut) | Rejoue l'enregistrement correspondant au document (`data/llm_recordings/<prompt>-v<version>-<empreinte>.json`). Démonstration sans clé, CI, tests. Un document sans enregistrement échoue avec un message qui l'explique. |
-| `NEORYS_LLM_PROVIDER=anthropic` | API Claude : `claude-opus-5-5`, réflexion adaptative, effort `high`, sortie structurée, repli serveur si refus. Clé dans `ANTHROPIC_API_KEY`. |
+| `replay` / `offline` (défaut) | Rejoue l'enregistrement correspondant au document (`data/llm_recordings/<prompt>-v<version>-<empreinte>.json`). Démonstration sans clé, CI, tests. Un document sans enregistrement échoue avec un message qui l'explique. |
+| `ollama` | Modèle local servi par Ollama, `qwen3:4b` par défaut (inférence sur CPU), `qwen3:8b` pour une évaluation ponctuelle. Réflexion désactivée, contexte 8192. |
+| `openai_compat` | Toute API compatible OpenAI (URL, clé, modèle configurables) : offre gratuite si le local est trop lent. |
+| `anthropic` | API Claude : `claude-opus-5-5`, réflexion adaptative, effort `high`, sortie structurée, repli serveur si refus. Clé dans `ANTHROPIC_API_KEY`. |
 
-L'extraction s'exécute en tâche de fond ; l'écran se met à jour pendant l'état « extraction ». Remplacer Claude par un modèle local revient à écrire une classe `LlmProvider` de plus.
+**Deux stratégies d'extraction.** Un grand modèle reçoit le document entier en un appel (`extract_course_structure` v2). Un petit modèle local s'y perd : il reçoit l'extraction **découpée** (`EXTRACTION_STRATEGY=auto` choisit seule). Le document est coupé en morceaux d'environ 5 000 caractères, de préférence avant un titre ; chaque morceau est interrogé trois fois, une par groupe de types (référentiel : objectifs, compétences, prérequis ; notions : définitions, notions, erreurs types ; activités : méthodes, exemples, exercices), avec un schéma restreint à ces types et le seul extrait du référentiel utile au groupe. Les résultats sont fusionnés puis dédoublonnés (même type, même intitulé). La suite est identique : citation vérifiée par le code, rapprochement contrôlé, validation enseignante.
+
+**Sorties invalides.** Ollama reçoit le schéma JSON dans `format` (génération contrainte) ; l'API compatible OpenAI le reçoit dans `response_format`, avec repli sur le mode JSON simple. Une réponse qui reste invalide est renvoyée au modèle avec la liste des erreurs de validation, deux fois au plus. Si elle l'est encore, l'appel est journalisé en échec ; en mode découpé, seul ce morceau est sauté, et l'extraction se termine avec un avertissement visible (« 1 appel sur 6 sans sortie valide »). Rien d'invalide n'entre dans la zone de proposition.
+
+**Durée.** Sur CPU, un appel prend de l'ordre d'une à trois minutes ; le cours de démonstration en demande 6. L'extraction s'exécute en tâche de fond, l'état est enregistré après chaque appel (`extraction_run.steps_done / steps_total`) et l'écran affiche une barre de progression.
 
 ## 4. Évaluation (RG-M2-04)
 
 ```bash
 python -m app.cli eval-extraction                                          # enregistrement rejoué
-ANTHROPIC_API_KEY=... python -m app.cli eval-extraction --provider anthropic --record   # vrai modèle
+python -m app.cli eval-extraction --provider ollama                # Qwen local
+python -m app.cli eval-corpus --provider ollama                    # corpus complet, ~36 appels
+ANTHROPIC_API_KEY=... python -m app.cli eval-extraction --provider anthropic --record   # API Claude
 python -m app.cli eval-extraction cours.pdf --truth verite.yaml --json rapport.json     # autre document
 ```
 
@@ -78,13 +86,16 @@ Résultat sur `data/demo/documents/cours-equations.docx`, avec l'enregistrement 
 
 51 éléments, 51 citations retrouvées.
 
-> **Limite à connaître.** Cet enregistrement de référence a été **rédigé à la main** pendant le développement : il valide la chaîne (citations, rapprochements, fusion, métriques), pas la qualité du modèle. Le score de Claude s'obtient avec `--provider anthropic --record`, qui remplace l'enregistrement par la vraie réponse. À noter aussi : C4 (« nombres relatifs et opérations inverses ») n'est pas un objectif annoncé par le cours ; un extracteur ne la retrouve qu'à partir des points de vigilance sur le signe. C'est le premier point à observer sur la sortie réelle.
+> **Limite à connaître.** Cet enregistrement de référence a été **rédigé à la main** pendant le développement : il valide la chaîne (citations, rapprochements, fusion, métriques), pas la qualité du modèle. Le score d'un vrai modèle s'obtient avec `--provider ollama` (ou `openai_compat`, `anthropic`) ; `--record` enregistre ses réponses pour les rejouer. À noter aussi : C4 (« nombres relatifs et opérations inverses ») n'est pas un objectif annoncé par le cours ; un extracteur ne la retrouve qu'à partir des points de vigilance sur le signe. C'est le premier point à observer sur la sortie réelle.
 
-La précision mesurée ici ne pénalise pas un mauvais rattachement vers un autre objet du pack (par exemple un objectif rattaché à C3 au lieu de C5) : il faudrait une vérité terrain élément par élément. Le format `--truth` est prévu pour recevoir celle du corpus de cours en préparation (`data/corpus/`).
+La précision mesurée ici ne pénalise pas un mauvais rattachement vers un autre objet du pack (par exemple un objectif rattaché à C3 au lieu de C5) : il faudrait une vérité terrain élément par élément. C'est ce que fait l'évaluation sur le corpus.
+
+### Évaluation sur le corpus (`data/corpus/`)
+
+`python -m app.cli eval-corpus` mesure deux étages sur les 11 fichiers du corpus (équations et fonctions linéaires, DOCX, PDF, PPTX). **Lecture, sans IA : conforme sur 11 documents sur 11** ; tous les passages attendus par la vérité terrain sont retrouvés dans les blocs (équations Word rendues « x = 12/4 », tableaux PDF, notes du présentateur des diaporamas), et l'interrogation scannée échoue proprement. **Extraction** : rappel et précision par type d'objet, codes facultatifs, provenance, nouveaux objets attendus et pièges (grille « socle », fiche méthode prise pour une notion…). Elle n'est mesurée qu'avec un vrai modèle (`--provider ollama`), aucune sortie de modèle n'étant enregistrée dans le dépôt.
 
 ## 5. Ce qui reste hors de ce module
 
 - Transformer un exercice validé en activité vérifiée par le moteur SymPy (F05).
-- Import PPTX (option F2.1).
 - Plongements (`ResourceChunk.embedding`) et recherche sémantique : la colonne existe, rien ne la remplit encore.
 - Extraction des évaluations (module 6) : le contrôle de démonstration n'a pas d'enregistrement, son analyse hors ligne échoue avec un message explicite.

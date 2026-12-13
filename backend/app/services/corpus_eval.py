@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -23,11 +24,10 @@ from typing import Any
 import yaml
 
 from app import models as m
-from app.llm.prompts import DocumentExtraction
 from app.llm.provider import LlmOutputInvalid, LlmProvider, LlmService, LlmUnavailable
 from app.packs.yaml_source import read_and_validate
 from app.services.documents import DocumentUnreadable, locate_quote, parse_document
-from app.services.extraction import KIND_TARGET, PROMPT_ID, build_items, extraction_variables, similarity
+from app.services.extraction import KIND_TARGET, build_items, plan_extraction, run_plan, similarity
 from app.services.extraction_eval import catalog_from_pack
 
 TABLES = ("competency", "concept", "prerequisite", "misconception")
@@ -98,6 +98,7 @@ class DocResult:
     extraction: str = "non lancée"
     """ok | non mesurée : <raison> | échec : <raison> | sans objet"""
     model: str | None = None
+    skipped_calls: int = 0
     elements: int = 0
     tables: dict[str, TableResult] = field(default_factory=dict)
     new_expected: list[dict[str, Any]] = field(default_factory=list)
@@ -150,7 +151,7 @@ def _contains(hay: str | None, needle: str) -> bool:
 
 
 def evaluate_document(truth_path: Path, doc_path: Path, provider: LlmProvider | None,
-                      repo_root: Path) -> DocResult:
+                      repo_root: Path, on_step: Callable[[int, int], None] | None = None) -> DocResult:
     truth = yaml.safe_load(truth_path.read_text(encoding="utf-8"))
     meta, expected = truth["document"], truth.get("attendu") or {}
     res = DocResult(document=doc_path.name, readable_expected=meta.get("texte_extractible", True), readable=False)
@@ -176,8 +177,9 @@ def evaluate_document(truth_path: Path, doc_path: Path, provider: LlmProvider | 
     by_id = {c.id: c for c in chunks}
     svc = LlmService(provider)
     try:
-        out, _ = svc.run(PROMPT_ID, extraction_variables(doc_path.stem, level, chunks, catalog,
-                                                         hashlib.sha256(data).hexdigest()))
+        plan = plan_extraction(provider, doc_path.stem, level, chunks, catalog, hashlib.sha256(data).hexdigest())
+        result = run_plan(svc, plan, on_step)
+        out = result.extraction
     except LlmUnavailable as exc:
         res.extraction = "non mesurée : " + (
             "aucun enregistrement à rejouer" if "enregistrement" in str(exc) else str(exc))
@@ -185,8 +187,8 @@ def evaluate_document(truth_path: Path, doc_path: Path, provider: LlmProvider | 
     except LlmOutputInvalid as exc:
         res.extraction = f"échec : {exc}"
         return res
-    assert isinstance(out, DocumentExtraction)
-    res.extraction, res.model = "ok", svc.last_model
+    res.extraction, res.model = "ok", result.model
+    res.skipped_calls = len(result.skipped)
     items = build_items(out, chunks, catalog)
     res.elements = len(items)
 
@@ -258,8 +260,13 @@ def corpus_documents(corpus_dir: Path) -> list[tuple[Path, Path]]:
     return out
 
 
-def evaluate_corpus(corpus_dir: Path, provider: LlmProvider | None, repo_root: Path) -> list[DocResult]:
-    return [evaluate_document(t, d, provider, repo_root) for t, d in corpus_documents(corpus_dir)]
+def evaluate_corpus(corpus_dir: Path, provider: LlmProvider | None, repo_root: Path,
+                    progress: Callable[[str, int, int], None] | None = None) -> list[DocResult]:
+    out = []
+    for t, d in corpus_documents(corpus_dir):
+        step = (lambda k, n, name=d.name: progress(name, k, n)) if progress else None
+        out.append(evaluate_document(t, d, provider, repo_root, step))
+    return out
 
 
 # --------------------------------------------------------------------------- rendu
@@ -287,7 +294,8 @@ def render(results: list[DocResult]) -> str:
         if r.extraction not in ("ok", "sans objet"):
             lines.append(f"{r.document:<40}{r.extraction}")
     if not measured:
-        lines.append("Aucune extraction mesurée : lancer avec --provider anthropic (clé ANTHROPIC_API_KEY).")
+        lines.append("Aucune extraction mesurée : lancer avec --provider ollama (modèle local), openai_compat "
+                     "ou anthropic.")
         return "\n".join(lines)
     lines.append(f"{'Document':<40}" + "".join(f"{TABLE_FR[t][:12]:>16}" for t in TABLES)
                  + f"{'Provenance':>12}{'Pièges':>8}{'Nouveaux':>10}")

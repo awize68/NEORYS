@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -23,11 +24,10 @@ from typing import Any
 import yaml
 
 from app import models as m
-from app.llm.prompts import DocumentExtraction
 from app.llm.provider import LlmProvider, LlmService
 from app.packs.schema import Pack
 from app.services.documents import parse_document
-from app.services.extraction import KIND_TARGET, PROMPT_ID, build_items, extraction_variables, resolve_match
+from app.services.extraction import KIND_TARGET, build_items, plan_extraction, resolve_match, run_plan
 
 TABLES = ("competency", "concept", "prerequisite", "misconception")
 
@@ -110,7 +110,8 @@ def load_truth(path: Path | None, pack: Pack) -> dict[str, list[str]]:
 
 
 def evaluate_extraction(document: Path, pack: Pack, provider: LlmProvider,
-                        truth: dict[str, list[str]] | None = None) -> EvalReport:
+                        truth: dict[str, list[str]] | None = None,
+                        on_step: Callable[[int, int], None] | None = None) -> EvalReport:
     data = Path(document).read_bytes()
     parsed = parse_document(data, Path(document).suffix)
     chunks = [m.ResourceChunk(id=uuid.uuid4(), order=k, kind=c.kind, anchor=c.anchor, text=c.text)
@@ -118,9 +119,9 @@ def evaluate_extraction(document: Path, pack: Pack, provider: LlmProvider,
     catalog = catalog_from_pack(pack)
     level = (pack.manifest.level or {}).get("target", "")
     svc = LlmService(provider)
-    out, _ = svc.run(PROMPT_ID, extraction_variables(
-        Path(document).stem, level, chunks, catalog, hashlib.sha256(data).hexdigest()))
-    assert isinstance(out, DocumentExtraction)
+    plan = plan_extraction(provider, Path(document).stem, level, chunks, catalog, hashlib.sha256(data).hexdigest())
+    result = run_plan(svc, plan, on_step)
+    out = result.extraction
     items = build_items(out, chunks, catalog)
     truth = truth or load_truth(None, pack)
 
@@ -146,5 +147,5 @@ def evaluate_extraction(document: Path, pack: Pack, provider: LlmProvider,
     by_kind: dict[str, int] = {}
     for it in items:
         by_kind[it.kind] = by_kind.get(it.kind, 0) + 1
-    return EvalReport(document=Path(document).name, provider=provider.name, model=svc.last_model or "?",
+    return EvalReport(document=Path(document).name, provider=provider.name, model=result.model or "?",
                       elements=len(items), sourced=sum(1 for i in items if i.sourced), by_kind=by_kind, tables=tables)

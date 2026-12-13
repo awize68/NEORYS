@@ -17,7 +17,8 @@ import json
 import re
 import unicodedata
 import uuid
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,13 +28,22 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.config import get_settings
-from app.llm.prompts import PROMPTS, DocumentExtraction
-from app.llm.provider import LlmOutputInvalid, LlmService, LlmUnavailable
+from app.llm.prompts import (
+    FOCUS_EXAMPLE,
+    FOCUS_GROUPS,
+    FOCUS_HELP,
+    PROMPTS,
+    DocumentExtraction,
+    ExtractedElement,
+)
+from app.llm.provider import LlmOutputInvalid, LlmProvider, LlmService, LlmUnavailable
 from app.models.referential import EXTRACTION_KINDS
 from app.packs.loader import EXTRACTION_ORIGIN
 from app.services.documents import SUPPORTED, DocumentUnreadable, locate_quote, parse_document
 
 PROMPT_ID = "extract_course_structure"
+FOCUSED_ID = "extract_focused"
+"""Identifiant de la stratégie découpée dans `extraction_run` (les appels portent `extract_focused_<groupe>`)."""
 
 # Type d'élément extrait -> table du référentiel où il peut être fusionné.
 # Méthodes, exemples et exercices restent rattachés à la ressource (pas encore d'objet dédié ;
@@ -130,7 +140,7 @@ KIND_FR = {"heading": "titre", "paragraph": "paragraphe", "list": "liste", "tabl
            "exercise": "exercice"}
 
 
-def render_chunks(chunks: list[m.ResourceChunk]) -> str:
+def render_chunks(chunks: Sequence[Any]) -> str:
     return "\n".join(f"[{c.anchor}] ({KIND_FR.get(c.kind, c.kind)}) {c.text}" for c in chunks)
 
 
@@ -157,11 +167,125 @@ def render_catalog(catalog: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def extraction_variables(title: str, level: str, chunks: list[m.ResourceChunk], catalog: dict[str, dict[str, Any]],
+def extraction_variables(title: str, level: str, chunks: Sequence[Any], catalog: dict[str, dict[str, Any]],
                          checksum: str | None) -> dict[str, Any]:
     """Variables du prompt ; `_replay_key` (empreinte du fichier) sert à rejouer un enregistrement hors ligne."""
     return {"title": title, "level": f"niveau {level}" if level else "niveau non précisé",
             "chunks": render_chunks(chunks), "catalog": render_catalog(catalog), "_replay_key": checksum}
+
+
+# --------------------------------------------------------------------------- stratégies d'extraction
+# `single` : un seul appel sur tout le document (Claude). `focused` : pour un petit modèle local,
+# le document est découpé en morceaux et chaque morceau est interrogé trois fois, une par groupe de
+# types d'éléments (référentiel, notions, activités), avec un schéma restreint. Plus d'appels, mais
+# chacun est court et simple : un modèle de 4 à 8 milliards de paramètres s'en sort bien mieux.
+GROUP_TABLES = {"referentiel": ("competency", "prerequisite"), "notions": ("concept", "misconception"),
+                "activites": ()}
+
+
+@dataclass
+class ExtractionStep:
+    prompt_id: str
+    variables: dict[str, Any]
+    label: str
+
+
+@dataclass
+class ExtractionPlan:
+    strategy: str
+    prompt_id: str
+    prompt_version: int
+    steps: list[ExtractionStep] = field(default_factory=list)
+
+
+def choose_strategy(provider: LlmProvider) -> str:
+    wanted = get_settings().extraction_strategy.strip().lower()
+    if wanted in ("single", "focused"):
+        return wanted
+    return "focused" if getattr(provider, "small_model", False) else "single"
+
+
+def chunk_windows(chunks: Sequence[Any], max_chars: int) -> list[list[Any]]:
+    """Morceaux de blocs consécutifs d'au plus `max_chars` caractères, coupés de préférence avant un titre."""
+    windows: list[list[Any]] = [[]]
+    size = 0
+    for c in chunks:
+        n = len(c.text) + 20
+        cur = windows[-1]
+        if cur and (size + n > max_chars or (c.kind == "heading" and size > 0.6 * max_chars)):
+            windows.append([])
+            size = 0
+        windows[-1].append(c)
+        size += n
+    return [w for w in windows if w]
+
+
+def plan_extraction(provider: LlmProvider, title: str, level: str, chunks: Sequence[Any],
+                    catalog: dict[str, dict[str, Any]], checksum: str | None) -> ExtractionPlan:
+    strategy = choose_strategy(provider)
+    if strategy == "single":
+        return ExtractionPlan("single", PROMPT_ID, PROMPTS[PROMPT_ID].version, [ExtractionStep(
+            PROMPT_ID, extraction_variables(title, level, chunks, catalog, checksum), "document entier")])
+    version = max(PROMPTS[f"{FOCUSED_ID}_{g}"].version for g in FOCUS_GROUPS)
+    windows = chunk_windows(chunks, get_settings().extraction_window_chars)
+    steps = []
+    for i, window in enumerate(windows, start=1):
+        for group, kinds in FOCUS_GROUPS.items():
+            sub = {code: c for code, c in catalog.items() if c["table"] in GROUP_TABLES[group]}
+            steps.append(ExtractionStep(f"{FOCUSED_ID}_{group}", {
+                "title": title, "level": f"niveau {level}" if level else "niveau non précisé",
+                "chunks": render_chunks(window), "kinds_help": "\n".join(f"- {FOCUS_HELP[k]}" for k in kinds),
+                "catalog": render_catalog(sub) if sub else "(aucun code : laisse match_code à null)",
+                "example": FOCUS_EXAMPLE[group],
+                "_replay_key": f"{checksum}-{group}-w{i}" if checksum else None,
+            }, f"morceau {i}/{len(windows)}, {group}"))
+    return ExtractionPlan("focused", FOCUSED_ID, version, steps)
+
+
+@dataclass
+class PlanResult:
+    extraction: DocumentExtraction
+    last_call: m.LlmCall | None
+    model: str | None
+    skipped: list[str]
+
+
+def run_plan(llm: LlmService, plan: ExtractionPlan,
+             on_step: Callable[[int, int], None] | None = None) -> PlanResult:
+    """Exécute les appels du plan. En mode découpé, un appel dont la sortie reste invalide après
+    réparation est sauté (signalé) ; une indisponibilité du modèle interrompt tout."""
+    elements: list[ExtractedElement] = []
+    seen: set[tuple[str, str]] = set()
+    skipped: list[str] = []
+    last_call, model = None, None
+    total = len(plan.steps)
+    for k, step in enumerate(plan.steps):
+        if on_step:
+            on_step(k, total)
+        try:
+            out, call = llm.run(step.prompt_id, step.variables)
+        except LlmOutputInvalid as exc:
+            if plan.strategy == "single":
+                raise
+            skipped.append(f"{step.label} : {exc}")
+            continue
+        last_call, model = call or last_call, llm.last_model or model
+        group = step.prompt_id.removeprefix(f"{FOCUSED_ID}_")
+        for e in out.elements:  # type: ignore[attr-defined]
+            data = e.model_dump()
+            if plan.strategy == "focused":
+                data.setdefault("rationale", f"Extraction découpée ({group}, {step.label.split(',')[0]}).")
+            # en mode découpé, un même élément revient souvent d'un morceau à l'autre : on garde le premier
+            key = (data["kind"], " ".join(sorted(_tokens(data["label"]))) or data["label"].strip().lower())
+            if plan.strategy == "focused" and key in seen:
+                continue
+            seen.add(key)
+            elements.append(ExtractedElement.model_validate(data))
+    if on_step:
+        on_step(total, total)
+    if plan.strategy == "focused" and len(skipped) == total:
+        raise LlmOutputInvalid("aucun appel n'a produit de sortie valide : " + skipped[0])
+    return PlanResult(DocumentExtraction(elements=elements), last_call, model, skipped)
 
 
 def latest_run(db: Session, res: m.Resource) -> m.ExtractionRun | None:
@@ -170,29 +294,41 @@ def latest_run(db: Session, res: m.Resource) -> m.ExtractionRun | None:
 
 
 def extract_resource(db: Session, res: m.Resource, llm: LlmService, user: m.User | None = None,
-                     force: bool = False) -> m.ExtractionRun:
-    """Lance l'extraction sur une version de ressource. Idempotent (RG-M2-03) sauf `force`."""
-    prompt = PROMPTS[PROMPT_ID]
-    if not force:
-        done = db.scalar(select(m.ExtractionRun).where(
-            m.ExtractionRun.resource_id == res.id, m.ExtractionRun.status == "succeeded",
-            m.ExtractionRun.prompt_version == prompt.version).order_by(m.ExtractionRun.created_at.desc()).limit(1))
-        if done is not None:
-            return done
+                     force: bool = False, on_progress: Callable[[], None] | None = None) -> m.ExtractionRun:
+    """Lance l'extraction sur une version de ressource. Idempotent (RG-M2-03) sauf `force`.
+
+    `on_progress` est appelé après chaque appel au modèle (la tâche de fond y valide la transaction,
+    pour que l'interface affiche l'avancement d'une extraction locale de plusieurs minutes)."""
     chunks = chunks_of(db, res)
     if not chunks:
         raise ExtractionError("Ressource sans texte : rien à extraire.")
     catalog = referential_catalog(db, res.pack_id)
     pack = db.get(m.ChapterPack, res.pack_id) if res.pack_id else None
     level = (pack.level or {}).get("target", "") if pack else ""
+    plan = plan_extraction(llm.provider, res.title, level, chunks, catalog, res.checksum)
+    if not force:
+        done = db.scalar(select(m.ExtractionRun).where(
+            m.ExtractionRun.resource_id == res.id, m.ExtractionRun.status == "succeeded",
+            m.ExtractionRun.prompt_id == plan.prompt_id, m.ExtractionRun.prompt_version == plan.prompt_version)
+            .order_by(m.ExtractionRun.created_at.desc()).limit(1))
+        if done is not None:
+            return done
 
-    run = m.ExtractionRun(resource_id=res.id, prompt_id=prompt.id, prompt_version=prompt.version,
-                          provider=llm.provider.name, status="running", requested_by=user.id if user else None)
+    run = m.ExtractionRun(resource_id=res.id, prompt_id=plan.prompt_id, prompt_version=plan.prompt_version,
+                          provider=llm.provider.name, status="running", requested_by=user.id if user else None,
+                          steps_done=0, steps_total=len(plan.steps))
     db.add(run)
     res.processing_status, res.error_message = "extracting", None
     db.flush()
+
+    def step(done: int, total: int) -> None:
+        run.steps_done, run.steps_total = done, total
+        db.flush()
+        if on_progress:
+            on_progress()
+
     try:
-        out, call = llm.run(PROMPT_ID, extraction_variables(res.title, level, chunks, catalog, res.checksum))
+        result = run_plan(llm, plan, step)
     except (LlmUnavailable, LlmOutputInvalid) as exc:
         run.status, run.error, run.finished_at = "failed", str(exc), datetime.now(UTC)
         res.processing_status, res.error_message = "failed", f"Extraction impossible : {exc}"
@@ -202,16 +338,19 @@ def extract_resource(db: Session, res: m.Resource, llm: LlmService, user: m.User
 
     if force:
         _supersede_pending(db, res, run)
-    assert isinstance(out, DocumentExtraction)
-    run.llm_call_id = call.id if call else None
-    run.model = call.model if call else None
-    items = build_items(out, chunks, catalog)
+    run.llm_call_id = result.last_call.id if result.last_call else None
+    run.model = result.model
+    if result.skipped:
+        run.error = (f"{len(result.skipped)} appel(s) sur {len(plan.steps)} sans sortie valide, ignoré(s) : "
+                     + " | ".join(result.skipped))[:4000]
+    items = build_items(result.extraction, chunks, catalog)
     for k, it in enumerate(items):
         it.run_id, it.resource_id, it.order = run.id, res.id, k
         db.add(it)
     run.status, run.item_count, run.finished_at = "succeeded", len(items), datetime.now(UTC)
     res.processing_status = "extracted" if items else "validated"
-    _audit(db, user, "resource.extraction", res, {"run": str(run.id), "items": len(items),
+    _audit(db, user, "resource.extraction", res, {"run": str(run.id), "items": len(items), "strategy": plan.strategy,
+                                                   "calls": len(plan.steps), "skipped": len(result.skipped),
                                                    "unsourced": sum(1 for i in items if not i.sourced)})
     db.flush()
     return run
@@ -227,7 +366,7 @@ def _supersede_pending(db: Session, res: m.Resource, run: m.ExtractionRun) -> No
         it.status, it.decided_at = "rejected", datetime.now(UTC)
 
 
-def build_items(out: DocumentExtraction, chunks: list[m.ResourceChunk],
+def build_items(out: DocumentExtraction, chunks: Sequence[Any],
                 catalog: dict[str, dict[str, Any]]) -> list[m.ExtractedItem]:
     """Transforme la sortie validée du LLM en propositions : citation vérifiée, rapprochement contrôlé."""
     by_anchor = {c.anchor: c for c in chunks}

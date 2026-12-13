@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill, Tag } from "../components/ui";
-import { api, type ExtractedItemOut, type ResourceDetail } from "../lib/api";
+import { api, type ExtractedItemOut, type ExtractionRunOut, type ResourceDetail } from "../lib/api";
 import { EXTRACTION_KIND, EXTRACTION_KIND_ORDER, EXTRACTION_KIND_PLURAL, RESOURCE_STATUS, TABLE_LABEL } from "../lib/labels";
 
 type Filter = "pending" | "validated" | "rejected" | "all";
@@ -88,9 +88,10 @@ export default function ResourceAnalysisPage() {
 
       {res.error && <ErrorBox error={res.error} />}
       {extract.error && <ErrorBox error={extract.error} />}
-      {res.status === "extracting" && (
-        <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-          Analyse en cours : le modèle lit le document et propose des éléments. Cette page se met à jour toute seule.
+      {res.status === "extracting" && <ExtractionProgress run={run} />}
+      {run && run.status === "succeeded" && run.error && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Extraction partielle : {run.error}
         </p>
       )}
 
@@ -491,5 +492,30 @@ function ItemCard({
       )}
       {decide.error && <p className="mt-2 text-xs text-rose-700">{(decide.error as Error).message}</p>}
     </article>
+  );
+}
+
+function ExtractionProgress({ run }: { run: ExtractionRunOut | null }) {
+  const total = run?.steps_total ?? 1;
+  const done = run?.status === "running" ? run.steps_done : 0;
+  const pct = Math.round((100 * done) / Math.max(total, 1));
+  return (
+    <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+      <p>
+        Analyse en cours : le modèle lit le document et propose des éléments. Cette page se met à jour toute seule.
+        {run?.strategy === "focused" &&
+          " Modèle local : le document est analysé par morceaux, ce qui peut prendre plusieurs minutes."}
+      </p>
+      {total > 1 && (
+        <div className="flex items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-sky-100">
+            <div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="text-xs tabular-nums">
+            appel {Math.min(done + 1, total)} sur {total}
+          </span>
+        </div>
+      )}
+    </div>
   );
 }

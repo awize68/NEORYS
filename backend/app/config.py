@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,8 +16,14 @@ def _default_data_dir() -> Path:
     return here.parents[2] / "data"
 
 
+def _env(*names: str) -> AliasChoices:
+    """Accepte NOM et NEORYS_NOM (la forme sans préfixe est celle documentée dans .env.example)."""
+    return AliasChoices(*[v for n in names for v in (n.upper(), f"NEORYS_{n.upper()}")])
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="NEORYS_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="NEORYS_", env_file=".env", extra="ignore",
+                                      populate_by_name=True)
 
     database_url: str = "postgresql+psycopg://neorys:neorys@localhost:5432/neorys"
     data_dir: Path = _default_data_dir()
@@ -28,9 +35,29 @@ class Settings(BaseSettings):
     """Affiche les comptes de démonstration sur l'écran de connexion et autorise la réinitialisation."""
     demo_password: str = "demo"
 
-    llm_provider: str = "offline"
-    """`offline` : réponses enregistrées, aucun appel réseau (plan B de la démo) ; `anthropic` : API Claude
-    (clé lue dans la variable d'environnement ANTHROPIC_API_KEY, jamais dans le dépôt)."""
+    # Les variables LLM s'écrivent sans préfixe (LLM_PROVIDER, OLLAMA_MODEL...) ou avec (NEORYS_LLM_PROVIDER...).
+    llm_provider: str = Field("offline", validation_alias=_env("llm_provider"))
+    """`offline` (ou `replay`) : réponses enregistrées, aucun appel réseau (plan B de la démo) ;
+    `ollama` : modèle local (Qwen) ; `openai_compat` : toute API compatible OpenAI ;
+    `anthropic` : API Claude (clé dans ANTHROPIC_API_KEY, jamais dans le dépôt)."""
+    llm_timeout_seconds: float = Field(600.0, validation_alias=_env("llm_timeout_seconds"))
+    """Délai maximal d'UN appel au modèle. Sur CPU, un petit Qwen met une à plusieurs minutes par appel."""
+    ollama_base_url: str = Field("http://localhost:11434", validation_alias=_env("ollama_base_url", "ollama_url"))
+    """Depuis le conteneur backend : http://host.docker.internal:11434 (Ollama lancé sous Windows)."""
+    ollama_model: str = Field("qwen3:4b", validation_alias=_env("ollama_model"))
+    ollama_num_ctx: int = Field(8192, validation_alias=_env("ollama_num_ctx"))
+    ollama_think: bool = Field(False, validation_alias=_env("ollama_think"))
+    """Mode « thinking » de Qwen3 : désactivé pour l'extraction (plus rapide, JSON plus fiable)."""
+    llm_repairs: int = Field(2, validation_alias=_env("llm_repairs", "ollama_repairs"))
+    """Relances quand la sortie ne respecte pas le schéma (modèles locaux et compatibles OpenAI)."""
+    openai_compat_base_url: str = Field("", validation_alias=_env("openai_compat_base_url"))
+    """Ex. https://api.groq.com/openai/v1, https://openrouter.ai/api/v1, http://localhost:11434/v1."""
+    openai_compat_api_key: str = Field("", validation_alias=_env("openai_compat_api_key"))
+    openai_compat_model: str = Field("", validation_alias=_env("openai_compat_model"))
+    extraction_strategy: str = Field("auto", validation_alias=_env("extraction_strategy"))
+    """auto : un seul appel pour Claude, extraction ciblée (par type et par morceau) pour un modèle local ;
+    `single` ou `focused` pour forcer."""
+    extraction_window_chars: int = 5000
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: str = "high"
     llm_recordings_dir_override: Path | None = None

@@ -287,6 +287,9 @@ export interface ExtractionRunOut {
   started_at: string;
   finished_at: string | null;
   llm_call: string | null;
+  strategy: "single" | "focused";
+  steps_done: number;
+  steps_total: number;
 }
 
 export interface ResourceOut {
@@ -307,7 +310,7 @@ export interface ResourceOut {
 
 export interface ResourceList {
   course: { code: string; label: string };
-  llm: { provider: string; model: string | null };
+  llm: { provider: string; model: string | null; local: boolean };
   resources: ResourceOut[];
 }
 

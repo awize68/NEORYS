@@ -381,6 +381,9 @@ class ExtractionRun(Base, Timestamped):
     status: Mapped[str] = mapped_column(String(16), default="running")
     error: Mapped[str | None] = mapped_column(Text)
     item_count: Mapped[int] = mapped_column(Integer, default=0)
+    steps_done: Mapped[int] = mapped_column(Integer, default=0)
+    steps_total: Mapped[int] = mapped_column(Integer, default=1)
+    """Progression : nombre d'appels au modèle faits / prévus (plusieurs en extraction découpée)."""
     requested_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

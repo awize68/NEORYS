@@ -32,6 +32,8 @@ def upgrade() -> None:
     sa.Column('status', sa.String(length=16), nullable=False),
     sa.Column('error', sa.Text(), nullable=True),
     sa.Column('item_count', sa.Integer(), nullable=False),
+    sa.Column('steps_done', sa.Integer(), nullable=False, server_default='0'),
+    sa.Column('steps_total', sa.Integer(), nullable=False, server_default='1'),
     sa.Column('requested_by', sa.UUID(), nullable=True),
     sa.Column('finished_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),

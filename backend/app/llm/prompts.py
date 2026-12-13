@@ -45,6 +45,34 @@ class DocumentExtraction(BaseModel):
     elements: list[ExtractedElement]
 
 
+# --------------------------------------------------------------------------- extraction ciblée (modèles locaux)
+# Un petit modèle local extrait mieux quand on lui demande peu de choses à la fois : trois groupes de
+# types d'éléments, chacun avec son schéma restreint, sur des morceaux du document.
+FOCUS_GROUPS: dict[str, tuple[str, ...]] = {
+    "referentiel": ("objective", "competency", "prerequisite"),
+    "notions": ("definition", "concept", "misconception"),
+    "activites": ("method", "example", "exercise"),
+}
+
+
+def _focused_model(name: str, kinds: tuple[str, ...]) -> type[BaseModel]:
+    from pydantic import create_model
+
+    element = create_model(
+        f"Element_{name}",
+        kind=(Literal[kinds], ...),  # type: ignore[valid-type]
+        label=(str, Field(min_length=1, max_length=300)),
+        content=(str, Field(default="", max_length=4000)),
+        source_block=(str, ...),
+        source_quote=(str, Field(max_length=1000)),
+        match_code=(str | None, None),
+    )
+    return create_model(f"Extraction_{name}", elements=(list[element], ...))
+
+
+FOCUSED_MODELS: dict[str, type[BaseModel]] = {g: _focused_model(g, k) for g, k in FOCUS_GROUPS.items()}
+
+
 @dataclass(frozen=True)
 class Prompt:
     id: str
@@ -119,4 +147,53 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
         ),
         output_model=DocumentExtraction,
     ),
+    *[Prompt(
+        id=f"extract_focused_{group}",
+        version=1,
+        system=(
+            "Tu aides un professeur de mathématiques de collège à analyser son cours. "
+            "Tu recopies ce qui est écrit dans le document ; tu n'inventes rien. Tu réponds en JSON."
+        ),
+        template=(
+            "Voici un extrait d'un document de cours (« {title} », {level}). Chaque bloc commence par "
+            "son identifiant entre crochets.\n\n<document>\n{chunks}\n</document>\n\n"
+            "Liste UNIQUEMENT les éléments de ces types :\n{kinds_help}\n\n"
+            "Codes existants que tu peux utiliser dans match_code :\n{catalog}\n\n"
+            "Pour chaque élément :\n"
+            "- kind : un des types ci-dessus ;\n"
+            "- label : intitulé court, en français ;\n"
+            "- content : le texte utile, recopié ou résumé en une ou deux phrases ;\n"
+            "- source_block : l'identifiant du bloc, par exemple \"b012\" ;\n"
+            "- source_quote : quelques mots copiés EXACTEMENT dans ce bloc ;\n"
+            "- match_code : le code de la liste qui désigne la même chose, sinon null.\n"
+            "Si l'extrait ne contient aucun élément de ces types, réponds {{\"elements\": []}}.\n"
+            "Exemple de réponse : {example}"
+        ),
+        output_model=FOCUSED_MODELS[group],
+    ) for group in FOCUS_GROUPS],
 ]}
+
+FOCUS_HELP = {
+    "objective": "objective = objectif annoncé aux élèves (« je sais... », « objectifs »)",
+    "competency": ("competency = savoir-faire que l'élève doit maîtriser, commençant par un verbe "
+                   "(résoudre, représenter...)"),
+    "prerequisite": ("prerequisite = connaissance d'une classe antérieure, supposée acquise "
+                     "(« rappels », « à savoir avant »)"),
+    "definition": "definition = phrase qui définit un mot du cours (« Une inéquation est... »)",
+    "concept": "concept = notion mathématique du chapitre (inconnue, solution, droite graduée...)",
+    "misconception": ("misconception = erreur fréquente ou point de vigilance signalé "
+                      "(« attention », « erreur à éviter »)"),
+    "method": "method = méthode ou procédure en étapes",
+    "example": "example = exemple résolu dans le document",
+    "exercise": "exercise = exercice ou question posé à l'élève (énoncé exact)",
+}
+FOCUS_EXAMPLE = {
+    "referentiel": '{"elements": [{"kind": "objective", "label": "Résoudre une équation", "content": "résoudre une '
+                   'équation du premier degré", "source_block": "b003", "source_quote": "résoudre une équation", '
+                   '"match_code": "C3"}]}',
+    "notions": '{"elements": [{"kind": "definition", "label": "Inéquation", "content": "Une inéquation est une '
+               'inégalité qui contient une inconnue.", "source_block": "b031", "source_quote": "Une inéquation est", '
+               '"match_code": "K09"}]}',
+    "activites": '{"elements": [{"kind": "exercise", "label": "Résoudre 3x + 5 = 20", "content": "Résoudre 3x + 5 = '
+                 '20.", "source_block": "b046", "source_quote": "Résoudre 3x + 5 = 20", "match_code": null}]}',
+}

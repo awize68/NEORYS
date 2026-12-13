@@ -4,19 +4,52 @@
     python -m app.cli load-pack [chemin]       charge ou met à jour un pack en base
     python -m app.cli reset-demo               base de démonstration complète (efface tout)
     python -m app.cli seed-demo --if-empty     idem, seulement si la base est vide (démarrage Docker)
-    python -m app.cli eval-extraction [document] [--provider offline|anthropic] [--record] [--truth f.yaml]
+    python -m app.cli eval-extraction [document] [--provider P] [--model M] [--strategy S] [--record] [--truth f.yaml]
                                                mesure l'extraction IA d'un cours par rapport au pack (sans base)
-    python -m app.cli eval-corpus [dossier] [--provider offline|anthropic] [--record] [--json f.json]
+    python -m app.cli eval-corpus [dossier] [--provider P] [--model M] [--strategy S] [--record] [--json f.json]
                                                lecture + extraction sur le corpus data/corpus (vérité terrain)
+
+    P : offline (rejoue les enregistrements), ollama (modèle local), openai_compat, anthropic.
+    M : remplace OLLAMA_MODEL / OPENAI_COMPAT_MODEL / le modèle Claude le temps de la commande.
+    S : auto (défaut), single (un appel) ou focused (découpé par type et par morceau).
 """
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import time
 from pathlib import Path
 
 from app.config import get_settings
 from app.db import session_factory
+
+
+def _llm_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--provider", default=None,
+                   help="offline | ollama | openai_compat | anthropic (défaut : LLM_PROVIDER)")
+    p.add_argument("--model", default=None, help="modèle à utiliser (ex. qwen3:8b), à la place de celui configuré")
+    p.add_argument("--strategy", default=None, choices=("auto", "single", "focused"))
+    p.add_argument("--record", action="store_true", help="enregistre les sorties pour les rejouer hors ligne")
+
+
+def _progress(name: str):
+    """Avancement sur la sortie d'erreur : une extraction sur CPU prend plusieurs minutes."""
+    t0 = time.monotonic()
+
+    def show(done: int, total: int) -> None:
+        if total > 1 or done == 0:
+            print(f"  {name} : appel {min(done + 1, total)}/{total}" if done < total
+                  else f"  {name} : terminé en {time.monotonic() - t0:.0f} s", file=sys.stderr, flush=True)
+    return show
+
+
+def _corpus_progress():
+    shows: dict[str, object] = {}
+
+    def show(name: str, done: int, total: int) -> None:
+        shows.setdefault(name, _progress(name))(done, total)  # type: ignore[operator]
+    return show
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,18 +64,19 @@ def main(argv: list[str] | None = None) -> int:
     sd.add_argument("--if-empty", action="store_true")
     ev = sub.add_parser("eval-extraction")
     ev.add_argument("document", nargs="?")
-    ev.add_argument("--provider", default=None, help="offline (rejoue l'enregistrement) ou anthropic (API Claude)")
-    ev.add_argument("--record", action="store_true", help="avec anthropic : enregistre la sortie pour la rejouer")
+    _llm_args(ev)
     ev.add_argument("--truth", default=None, help="vérité terrain YAML (par défaut : le pack)")
     ev.add_argument("--pack", default=None)
     ev.add_argument("--json", default=None, help="écrit aussi le rapport en JSON")
     ec = sub.add_parser("eval-corpus")
     ec.add_argument("corpus", nargs="?")
-    ec.add_argument("--provider", default=None)
-    ec.add_argument("--record", action="store_true")
+    _llm_args(ec)
     ec.add_argument("--reading-only", action="store_true", help="mesure seulement la lecture, sans IA")
     ec.add_argument("--json", default=None)
     args = ap.parse_args(argv)
+    if getattr(args, "strategy", None):
+        os.environ["EXTRACTION_STRATEGY"] = args.strategy
+        get_settings.cache_clear()
     s = get_settings()
 
     if args.cmd == "validate-pack":
@@ -72,8 +106,10 @@ def main(argv: list[str] | None = None) -> int:
         pack = read_and_validate(Path(args.pack or s.pack_dir))
         doc = Path(args.document or s.demo_dir / "documents" / "cours-equations.docx")
         try:
-            report = evaluate_extraction(doc, pack, get_provider(args.provider, record=args.record),
-                                         load_truth(Path(args.truth) if args.truth else None, pack))
+            report = evaluate_extraction(
+                doc, pack, get_provider(args.provider, record=args.record, model=args.model),
+                load_truth(Path(args.truth) if args.truth else None, pack),
+                None if (args.provider or s.llm_provider) in ("offline", "replay") else _progress(doc.name))
         except (LlmUnavailable, LlmOutputInvalid) as exc:
             print(f"Extraction impossible : {exc}")
             return 1
@@ -88,8 +124,9 @@ def main(argv: list[str] | None = None) -> int:
         from app.llm.provider import get_provider
         from app.services.corpus_eval import evaluate_corpus, render
 
-        provider = None if args.reading_only else get_provider(args.provider, record=args.record)
-        results = evaluate_corpus(Path(args.corpus or s.data_dir / "corpus"), provider, s.data_dir.parent)
+        provider = None if args.reading_only else get_provider(args.provider, record=args.record, model=args.model)
+        progress = None if provider is None or provider.name == "offline" else _corpus_progress()
+        results = evaluate_corpus(Path(args.corpus or s.data_dir / "corpus"), provider, s.data_dir.parent, progress)
         print(render(results))
         if args.json:
             Path(args.json).write_text(json.dumps([r.to_dict() for r in results], ensure_ascii=False, indent=2,
