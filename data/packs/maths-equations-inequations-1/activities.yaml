@@ -186,6 +186,19 @@ activities:
     role: practice
     discriminates: [M07]
 
+  - id: E16
+    title: "Vérification : conclure dans le contexte"
+    type: problem
+    statement: "Un ticket de bus coûte 2 €. Nora dispose de 15 €. Combien de tickets peut-elle acheter au maximum ? Écrire l'inéquation, la résoudre et conclure par une phrase."
+    math: { relation: "2*x <= 15" }
+    expected: { solution: "x <= 15/2", context_answer: 7, context_rule: max_integer }
+    worked_solution: ["2*x <= 15", "x <= 15/2"]
+    competencies: [{ id: C6, role: main }, { id: C5, role: secondary }]
+    difficulty: 2
+    # Proposée APRÈS E14 : la réussite d'un exercice d'entraînement ne suffit pas à écarter une hypothèse.
+    role: verification
+    discriminates: [M07]
+
   - id: E15
     title: Vrai ou faux sur le sens de l'inégalité
     type: true_false

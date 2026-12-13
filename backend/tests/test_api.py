@@ -84,24 +84,23 @@ def test_student_profile_and_why(client, db):
     assert why["state"] == "mastered" and why["evidence"][0]["kind"] == "misconception_detected"
 
 
-def test_submit_attempt_updates_profile(client, db):
-    """Inès fait l'activité E14 proposée par le tuteur et conclut correctement.
-
-    E14 est une activité d'entraînement (rôle practice) : selon la politique actuelle du pack, sa
-    réussite ne suffit pas à écarter M07 (seule une activité discriminante ou de vérification le peut).
-    """
-    h = login(client, "ines")
-    r = client.post("/api/students/me/attempts", headers=h,
-                    json={"activity": "E14", "steps": ["3x <= 20", "x <= 20/3"], "context_answer": 6})
+def test_submit_attempt_updates_profile(client):
+    """Tom enregistre une nouvelle réponse : la borne est mal représentée (M05), une hypothèse s'ouvre
+    et le tuteur propose aussitôt une question discriminante."""
+    h = login(client, "tom")
+    r = client.post("/api/students/me/attempts", headers=h, json={
+        "activity": "E13", "steps": ["3x > 9", "x > 3"],
+        "number_line": {"bound": "3", "closed": True, "side": "right"}})
     assert r.status_code == 201, r.text
     p = r.json()
     last = p["events"][-1]
-    assert last["activity"]["code"] == "E14" and last["analysis"]["correct"] and last["via_recommendation"]
-    reco = next(x for x in p["recommendations"] if x["activity"] == "E14")
-    assert reco["status"] == "completed"
-    assert {"C1", "C6"} <= {e["competency"] for e in last["evidence"] if e["polarity"] > 0}
-    # une nouvelle décision du tuteur porte sur M07, avec une autre activité
-    assert any(x["misconception"] == "M07" and x["status"] == "proposed" for x in p["recommendations"])
+    assert last["activity"]["code"] == "E13" and not last["analysis"]["correct"]
+    assert last["analysis"]["misconception"] == "M05" and last["analysis"]["detector"] == "notation"
+    m05 = next(d for d in p["diagnostics"] if d["misconception"] == "M05")
+    assert m05["status"] == "open" and m05["confidence"] == "medium"
+    assert p["mastery"]["C6"]["state"] == "fragile"
+    reco = next(x for x in p["recommendations"] if x["misconception"] == "M05")
+    assert reco["action"] == "discriminating_activity" and reco["status"] == "proposed"
 
 
 def test_preview_analysis(client):

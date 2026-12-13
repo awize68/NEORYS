@@ -48,7 +48,7 @@ diagnostic_confidence:
 diagnostic_status:
   open: "hypothèse formulée, non encore vérifiée"
   confirmed: "confiance haute"
-  rejected: "activité discriminante réussie avant intervention : hypothèse écartée"
+  rejected: "activité discriminante ou de vérification réussie avant intervention : hypothèse écartée (une activité d'entraînement réussie ne suffit pas)"
   resolving: "vérification réussie après intervention ; à revoir plus tard (révision espacée)"
   resolved: "réussite à une activité discriminante lors d'une séance ultérieure"
   escalated: "deux interventions sans succès : signalé à l'enseignant"
@@ -57,6 +57,8 @@ diagnostic_status:
 tutor_policy:
   - when: "diagnostic.confidence in [low, medium] and no discriminating activity yet"
     then: "proposer une activité qui discrimine l'erreur, non encore faite, par ordre de rôle : discriminating, practice, puis verification ; avant toute remédiation"
+  - when: "activité d'entraînement (practice) réussie sur un diagnostic ouvert"
+    then: "l'hypothèse reste ouverte : la réussite d'un exercice d'entraînement ne suffit pas à l'écarter ; proposer ensuite une activité discriminante ou de vérification"
   - when: "diagnostic.confidence == high"
     then: "appliquer l'intervention de plus haute priorité non encore essayée pour cette erreur"
   - when: "intervention terminée"
