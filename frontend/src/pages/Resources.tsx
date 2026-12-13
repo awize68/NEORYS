@@ -71,7 +71,7 @@ export default function ResourcesPage() {
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.docx,.md"
+            accept=".pdf,.docx,.pptx,.md"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -122,7 +122,7 @@ export default function ResourcesPage() {
                         {r.title}
                       </Link>
                       <div className="text-xs text-slate-400">
-                        {r.filename} · {r.mime_type.includes("pdf") ? "PDF" : r.mime_type.includes("word") ? "Word" : "Markdown"}
+                        {r.filename} · {r.mime_type.includes("pdf") ? "PDF" : r.mime_type.includes("word") ? "Word" : r.mime_type.includes("presentation") ? "PowerPoint" : "Markdown"}
                         {r.size_bytes ? ` · ${Math.round(r.size_bytes / 1024)} ko` : ""}
                       </div>
                       {r.error && <div className="mt-1 text-xs text-rose-600">{r.error}</div>}

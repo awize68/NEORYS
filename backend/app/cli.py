@@ -6,6 +6,8 @@
     python -m app.cli seed-demo --if-empty     idem, seulement si la base est vide (démarrage Docker)
     python -m app.cli eval-extraction [document] [--provider offline|anthropic] [--record] [--truth f.yaml]
                                                mesure l'extraction IA d'un cours par rapport au pack (sans base)
+    python -m app.cli eval-corpus [dossier] [--provider offline|anthropic] [--record] [--json f.json]
+                                               lecture + extraction sur le corpus data/corpus (vérité terrain)
 """
 from __future__ import annotations
 
@@ -34,6 +36,12 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--truth", default=None, help="vérité terrain YAML (par défaut : le pack)")
     ev.add_argument("--pack", default=None)
     ev.add_argument("--json", default=None, help="écrit aussi le rapport en JSON")
+    ec = sub.add_parser("eval-corpus")
+    ec.add_argument("corpus", nargs="?")
+    ec.add_argument("--provider", default=None)
+    ec.add_argument("--record", action="store_true")
+    ec.add_argument("--reading-only", action="store_true", help="mesure seulement la lecture, sans IA")
+    ec.add_argument("--json", default=None)
     args = ap.parse_args(argv)
     s = get_settings()
 
@@ -73,6 +81,20 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             Path(args.json).write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
         return 0
+
+    if args.cmd == "eval-corpus":
+        import json
+
+        from app.llm.provider import get_provider
+        from app.services.corpus_eval import evaluate_corpus, render
+
+        provider = None if args.reading_only else get_provider(args.provider, record=args.record)
+        results = evaluate_corpus(Path(args.corpus or s.data_dir / "corpus"), provider, s.data_dir.parent)
+        print(render(results))
+        if args.json:
+            Path(args.json).write_text(json.dumps([r.to_dict() for r in results], ensure_ascii=False, indent=2,
+                                                  default=str), encoding="utf-8")
+        return 0 if all(r.reading_ok for r in results) else 1
 
     db = session_factory()()
     try:

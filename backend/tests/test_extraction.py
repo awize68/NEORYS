@@ -272,3 +272,72 @@ def test_pack_reload_keeps_merged_objects(client, db):
     db.flush()
     k14 = db.scalar(select(m.Concept).where(m.Concept.code == "K14"))
     assert k14.validation_status == "validated"
+
+
+# --------------------------------------------------------------------------- corpus de test (data/corpus)
+CORPUS = DATA_DIR / "corpus"
+
+
+def test_corpus_reading_stage_finds_every_expected_passage():
+    """Étage sans IA : chaque passage de la vérité terrain est dans un bloc ; le scan échoue proprement."""
+    from app.services.corpus_eval import evaluate_corpus
+
+    results = evaluate_corpus(CORPUS, None, DATA_DIR.parent)
+    assert len(results) == 11
+    bad = {r.document: r.missing_passages or r.reading_error for r in results if not r.reading_ok}
+    assert bad == {}
+    scan = next(r for r in results if r.document == "eq07-interro-scannee.pdf")
+    assert not scan.readable and "scanné" in scan.reading_error
+
+
+def test_word_equations_and_pptx_notes_are_read():
+    eq01 = parse_document((CORPUS / "equations-inequations/documents/eq01-cours-structure.docx").read_bytes(), ".docx")
+    assert any(c.text == "x = 12/4" for c in eq01)  # fraction OMML, et non « 124 »
+    assert any(c.text.startswith("[image : Droite graduée") for c in eq01)
+    eq03 = parse_document((CORPUS / "equations-inequations/documents/eq03-diaporama-inequations.pptx").read_bytes(),
+                          ".pptx")
+    notes = [c for c in eq03 if c.locator.get("notes")]
+    assert notes and notes[0].text.startswith("[Notes du présentateur]")
+    assert eq03[0].kind == "heading" and eq03[0].locator == {"slide": 1}
+
+
+class _ScriptedProvider:
+    """Fournisseur de test : renvoie une extraction écrite pour vérifier le CALCUL des mesures."""
+
+    name = "scripted"
+
+    def __init__(self, elements):
+        self.elements = elements
+
+    def complete_json(self, prompt, variables, schema):
+        from app.llm.provider import LlmRawResult
+
+        return LlmRawResult(output={"elements": self.elements}, model="scripted")
+
+
+def _el(kind, label, block_quote, code=None):
+    return {"kind": kind, "label": label, "content": "", "source_block": "b001", "source_quote": block_quote,
+            "match_code": code, "rationale": ""}
+
+
+def test_corpus_metrics_recall_precision_traps_and_new_objects():
+    from app.services.corpus_eval import evaluate_document
+
+    truth = CORPUS / "equations-inequations/verite-terrain/eq02-fiche-methode-inequations.yaml"
+    doc = CORPUS / "equations-inequations/documents/eq02-fiche-methode-inequations.pdf"
+    provider = _ScriptedProvider([
+        _el("competency", "Résoudre une inéquation", "Je divise les deux membres par a", "C5"),
+        _el("competency", "Représenter les solutions", "je colorie la zone des solutions", "C6"),
+        _el("competency", "Résoudre une équation", "Je divise les deux membres par a", "C3"),  # faux
+        _el("misconception", "Oubli du changement de sens", "J'oublie de changer le sens", "M02"),
+        _el("misconception", "Changement de sens injustifié", "Je change le sens parce que le"),  # nouveau attendu
+        _el("concept", "Fiche méthode", "FICHE MÉTHODE n°7"),  # piège
+    ])
+    r = evaluate_document(truth, doc, provider, DATA_DIR.parent)
+    assert r.extraction == "ok"
+    comp = r.tables["competency"]
+    assert comp.found == ["C5", "C6"] and comp.recall == 2 / 3 and comp.precision == 2 / 3
+    assert r.tables["misconception"].found == ["M02"] and r.tables["misconception"].correct == 2
+    assert [n["propose"] for n in r.new_expected] == [True]
+    assert len(r.traps_hit) == 1 and "FICHE MÉTHODE" in r.traps_hit[0]
+    assert set(comp.good_source) == {"C5", "C6"}
