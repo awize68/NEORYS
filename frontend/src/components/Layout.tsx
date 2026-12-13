@@ -21,7 +21,7 @@ export default function Layout() {
   }
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3">
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold tracking-tight text-brand-900">NEORYS</span>
@@ -32,7 +32,7 @@ export default function Layout() {
               <NavLink
                 key={l.to}
                 to={l.to}
-                end
+                end={l.to !== "/moi"}
                 className={({ isActive }) =>
                   `rounded-md px-3 py-1.5 ${isActive ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`
                 }

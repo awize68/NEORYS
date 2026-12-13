@@ -1,0 +1,209 @@
+# Fiche « résumé de cours » côté élève (objet Method, deux sortes de sections).
+#
+# Brouillon rédigé par Claude à la demande de Hafid (13/12/2026), à partir du cours du pack
+# (course.md, ancre dans source_ref) et des erreurs types du référentiel. Comme le reste du pack,
+# il est au statut « proposed » : un enseignant le relit et passe chaque section à « validated ».
+# Une section « rejected » ou « to_review » n'est jamais montrée à l'élève.
+#
+#   essentials : l'essentiel du chapitre, en quelques points à retenir (steps = les points).
+#   methods    : fiches méthodes.
+#     steps     : la méthode pas à pas, formulée pour l'élève ;
+#     tips      : astuces ; `misconceptions` liste les erreurs types que l'astuce aide à éviter.
+#                 Une astuce est mise en avant pour l'élève quand il a rencontré une de ces erreurs
+#                 (hypothèse de difficulté ouverte, confirmée, en cours de résolution ou signalée) ;
+#     examples  : exemples résolus. Chaque exemple est vérifié par le moteur SymPy comme une activité
+#                 (solution attendue, chaque ligne équivalente à la précédente, droite graduée, réponse
+#                 de contexte annoncée dans la conclusion), au chargement du pack ET avant chaque
+#                 affichage : un exemple qui échoue n'est jamais montré. Le contrôle affiché sous
+#                 l'exemple (substitution, valeur test) est calculé par SymPy, pas écrit à la main.
+#                 `comments` explique chaque ligne du corrigé (même ordre).
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+essentials:
+  - id: ES1
+    label: Équations
+    competencies: [C1, C2, C3]
+    source_ref: course.md#1-vocabulaire
+    steps:
+      - "Une équation est une égalité avec un nombre inconnu, noté par une lettre (souvent x). Dans 3x + 5 = 20, le premier membre est 3x + 5, le second membre est 20, et 3 est le coefficient de x."
+      - "Une solution est une valeur de x qui rend l'égalité vraie. Résoudre, c'est trouver toutes les solutions."
+      - "On garde les mêmes solutions si on ajoute ou soustrait le même nombre aux deux membres, ou si on les multiplie ou divise par le même nombre non nul."
+      - "Pour être sûr de sa solution, on la vérifie : on remplace x et on calcule chaque membre séparément."
+  - id: ES2
+    label: Inéquations
+    competencies: [C5, C6]
+    source_ref: course.md#5-inequations
+    steps:
+      - "Une inéquation est une inégalité (<, >, ≤, ≥) avec un nombre inconnu. Elle a en général une infinité de solutions, décrites par une inégalité comme x > 3."
+      - "Ajouter ou soustraire le même nombre aux deux membres ne change pas le sens de l'inégalité."
+      - "Multiplier ou diviser par un nombre positif ne change pas le sens ; par un nombre négatif, le sens change."
+      - "On représente les solutions sur une droite graduée : borne incluse pour ≤ et ≥, exclue pour < et >."
+  - id: ES3
+    label: Problèmes
+    competencies: [C1, C6]
+    source_ref: course.md#7-problemes
+    steps:
+      - "Une équation ou une inéquation sert à résoudre un problème : on choisit l'inconnue, on traduit l'énoncé, on résout, puis on revient à la question posée."
+
+methods:
+  - id: MT1
+    label: Résoudre une équation du premier degré
+    competencies: [C2, C3, C4]
+    source_ref: course.md#3-resoudre-une-equation
+    summary: >-
+      Une équation est comme une balance en équilibre : on garde l'équilibre en faisant la même
+      opération des deux côtés. On cherche à obtenir « x = un nombre ».
+    steps:
+      - "Si besoin, développe et réduis chaque membre."
+      - "Regroupe les termes en x d'un côté et les nombres de l'autre, en ajoutant ou en soustrayant le même nombre aux deux membres."
+      - "Divise les deux membres par le coefficient de x."
+      - "Vérifie : remplace x par la valeur trouvée et calcule chaque membre séparément."
+    tips:
+      - text: "« Faire passer de l'autre côté », c'est faire l'opération inverse des deux côtés : pour enlever « + 5 », on soustrait 5 aux deux membres. 3x + 5 = 20 donne 3x = 20 − 5, et non 3x = 20 + 5."
+        misconceptions: [M01]
+      - text: "Pour enlever un coefficient, on divise : 3x = 15 donne x = 15 ÷ 3. On ne soustrait pas 3."
+        misconceptions: [M03]
+      - text: "On divise le second membre par le coefficient, dans ce sens-là : 3x = 12 donne x = 12/3, et non 3/12."
+        misconceptions: [M08]
+      - text: "Avec un coefficient négatif, garde le signe : deux nombres de signes contraires donnent un quotient négatif. −3x = 6 donne x = 6 ÷ (−3) = −2."
+        misconceptions: [M04]
+      - text: "Devant une parenthèse, le facteur multiplie chaque terme : 2(x + 3) = 2x + 6. Dessine une flèche vers chaque terme."
+        misconceptions: [M06]
+      - text: "La vérification prend dix secondes et attrape presque toutes les erreurs de calcul."
+        misconceptions: [M01, M03, M04, M08]
+    examples:
+      - title: Équation à deux étapes
+        type: equation
+        statement: "Résoudre 3x + 5 = 20."
+        math: { relation: "3*x + 5 = 20" }
+        expected: { solution: "5" }
+        worked_solution: ["3*x + 5 = 20", "3*x + 5 - 5 = 20 - 5", "3*x = 15", "x = 15/3", "x = 5"]
+        comments:
+          - "On veut isoler x."
+          - "On soustrait 5 aux deux membres pour enlever « + 5 »."
+          - "On réduit."
+          - "On divise les deux membres par 3, le coefficient de x."
+          - "On calcule."
+      - title: Inconnue dans les deux membres
+        type: equation
+        statement: "Résoudre 5x − 3 = 2x + 9."
+        math: { relation: "5*x - 3 = 2*x + 9" }
+        expected: { solution: "4" }
+        worked_solution: ["5*x - 3 = 2*x + 9", "5*x - 3 - 2*x = 2*x + 9 - 2*x", "3*x - 3 = 9", "3*x - 3 + 3 = 9 + 3", "3*x = 12", "x = 12/3", "x = 4"]
+        comments:
+          - "Il y a des x des deux côtés."
+          - "On soustrait 2x aux deux membres pour regrouper les x à gauche."
+          - "On réduit."
+          - "On ajoute 3 aux deux membres pour enlever « − 3 »."
+          - "On réduit."
+          - "On divise par 3, le coefficient de x."
+          - "On calcule."
+      - title: Coefficient négatif
+        type: equation
+        statement: "Résoudre −3x + 4 = 10."
+        math: { relation: "-3*x + 4 = 10" }
+        expected: { solution: "-2" }
+        worked_solution: ["-3*x + 4 = 10", "-3*x + 4 - 4 = 10 - 4", "-3*x = 6", "x = 6/(-3)", "x = -2"]
+        comments:
+          - "On veut isoler x."
+          - "On soustrait 4 aux deux membres."
+          - "On réduit."
+          - "On divise par −3, le coefficient de x (avec son signe !)."
+          - "Signes contraires : le résultat est négatif."
+
+  - id: MT2
+    label: Résoudre une inéquation du premier degré
+    competencies: [C5, C4]
+    source_ref: course.md#5-inequations
+    summary: >-
+      On résout une inéquation presque comme une équation. Une seule règle change : quand on
+      multiplie ou divise par un nombre négatif, le sens de l'inégalité change.
+    steps:
+      - "Isole le terme en x comme pour une équation : ajouter ou soustraire un nombre ne change pas le sens."
+      - "Divise par le coefficient de x. S'il est positif, le sens reste le même ; s'il est négatif, le sens change (< devient >, ≤ devient ≥)."
+      - "Contrôle avec une valeur simple (par exemple 0) : elle doit vérifier l'inéquation de départ si elle fait partie de tes solutions."
+    tips:
+      - text: "Diviser par un nombre négatif « retourne » l'inégalité, comme sur la droite graduée : 2 < 3 mais −2 > −3. Ainsi −2x < 6 donne x > −3, et non x < −3."
+        misconceptions: [M02]
+      - text: "Avant de diviser, entoure le signe du coefficient de x : c'est lui qui décide si le sens change."
+        misconceptions: [M02, M04]
+      - text: "Teste 0 dans l'inéquation de départ : c'est le contrôle le plus rapide pour savoir si tes solutions sont du bon côté."
+        misconceptions: [M02]
+    examples:
+      - title: Coefficient positif
+        type: inequation
+        statement: "Résoudre 3x > 9."
+        math: { relation: "3*x > 9" }
+        expected: { solution: "x > 3" }
+        worked_solution: ["3*x > 9", "x > 9/3", "x > 3"]
+        comments:
+          - "Le coefficient de x est 3."
+          - "On divise par 3, qui est positif : le sens ne change pas."
+          - "On calcule."
+      - title: Coefficient négatif
+        type: inequation
+        statement: "Résoudre −2x < 6."
+        math: { relation: "-2*x < 6" }
+        expected: { solution: "x > -3" }
+        worked_solution: ["-2*x < 6", "x > 6/(-2)", "x > -3"]
+        comments:
+          - "Le coefficient de x est −2 : il est négatif."
+          - "On divise par −2, qui est négatif : le sens change, < devient >."
+          - "On calcule."
+
+  - id: MT3
+    label: Représenter les solutions sur une droite graduée
+    competencies: [C6]
+    source_ref: course.md#6-representer
+    summary: >-
+      Les solutions d'une inéquation sont une infinité de nombres : on les montre en coloriant une
+      partie de la droite graduée.
+    steps:
+      - "Place la borne (le nombre de l'inégalité) sur la droite graduée."
+      - "Borne incluse (≤ ou ≥) : crochet tourné vers les solutions. Borne exclue (< ou >) : crochet tourné vers l'extérieur."
+      - "Colorie du côté des solutions. Pour savoir de quel côté, teste une valeur."
+    tips:
+      - text: "La borne est-elle solution ? Pour x > 3, 3 > 3 est faux : la borne 3 est exclue. Pour x ≥ 3, 3 ≥ 3 est vrai : elle est incluse."
+        misconceptions: [M05]
+    examples:
+      - title: Borne exclue
+        type: number_line
+        statement: "Représenter les solutions de x > 3."
+        math: { relation: "x > 3" }
+        expected: { solution: "x > 3", number_line: { bound: "3", closed: false, side: right } }
+        worked_solution: ["x > 3"]
+        comments:
+          - "3 > 3 est faux : la borne 3 est exclue, le crochet est tourné vers l'extérieur. 5 > 3 est vrai : on colorie à droite."
+
+  - id: MT4
+    label: Résoudre un problème avec une équation ou une inéquation
+    competencies: [C1, C6, C5]
+    source_ref: course.md#7-problemes
+    summary: >-
+      Un problème se résout en quatre temps : on choisit l'inconnue, on traduit l'énoncé, on
+      résout, puis on revient à la question posée.
+    steps:
+      - "Choisis l'inconnue et écris ce qu'elle représente (« Soit x le nombre de… »)."
+      - "Traduis l'énoncé par une équation ou une inéquation."
+      - "Résous-la."
+      - "Reviens à la question : la réponse doit avoir du sens (nombre entier, unité), et on conclut par une phrase."
+    tips:
+      - text: "Quand x compte des objets (séances, tickets…), la réponse est un nombre entier : x ≤ 6,25 veut dire « au maximum 6 »."
+        misconceptions: [M07]
+      - text: "Relis la question avant de conclure : on te demande une phrase, pas seulement un calcul."
+        misconceptions: [M07]
+    examples:
+      - title: Le cinéma
+        type: problem
+        statement: "Une séance de cinéma coûte 8 €. On dispose de 50 €. Combien de séances peut-on voir au maximum ?"
+        math: { relation: "8*x <= 50" }
+        expected: { solution: "x <= 25/4", context_answer: 6, context_rule: max_integer }
+        worked_solution: ["8*x <= 50", "x <= 50/8", "x <= 25/4"]
+        comments:
+          - "Soit x le nombre de séances. x séances coûtent 8x euros, et on ne peut pas dépasser 50 €."
+          - "On divise par 8, qui est positif : le sens ne change pas."
+          - "On simplifie : 25/4 = 6,25."
+        conclusion: "x est un nombre entier de séances : on peut voir au maximum 6 séances."

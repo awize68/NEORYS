@@ -26,6 +26,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.llm.provider import LlmService, get_provider
 from app.services.pipeline import recompute_student
+from app.services.student_view import chapter_summary, course_packs, student_courses, student_progress
 
 router = APIRouter(prefix="/api/students", tags=["élèves"])
 
@@ -69,6 +70,41 @@ def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list
         "evidence": [{"competency": codes["competency"][e.competency_id], "polarity": e.polarity, "weight": e.weight,
                       "kind": e.kind} for e in evidence],
     }
+
+
+def _student_and_courses(db: Session, user: m.User, student_id: str) -> tuple[m.User, list[m.Course]]:
+    sid = user.id if student_id == "me" else uuid.UUID(student_id)
+    student = db.get(m.User, sid)
+    if student is None or student.role != "student":
+        raise HTTPException(404, "Élève inconnu")
+    courses = [c for c in student_courses(db, student) if can_access_student(db, user, student, c)]
+    if not courses:
+        raise HTTPException(403, "Accès refusé à ce profil")
+    return student, courses
+
+
+@router.get("/{student_id}/progress")
+def progress(student_id: str, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """« Mon parcours » : état de chaque compétence, chapitre par chapitre, formulé pour l'élève."""
+    student, courses = _student_and_courses(db, user, student_id)
+    return {"student": {"name": student.pseudonym or student.display_name},
+            "chapters": student_progress(db, student, courses)}
+
+
+@router.get("/{student_id}/chapters/{pack_code}/summary")
+def summary(student_id: str, pack_code: str, course: str | None = Query(None),
+            session: str | None = Query(None, description="Séance (par défaut la dernière)"),
+            db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Résumé de cours du chapitre : l'essentiel, les méthodes, les astuces utiles à cet élève, et des
+    exemples résolus revérifiés par le moteur de domaine."""
+    student, courses = _student_and_courses(db, user, student_id)
+    for crs in courses:
+        if course and crs.code != course:
+            continue
+        for pack_row in course_packs(db, crs):
+            if pack_row.code == pack_code:
+                return chapter_summary(db, student, crs, pack_row, session)
+    raise HTTPException(404, "Chapitre inconnu pour cet élève")
 
 
 @router.get("/{student_id}")

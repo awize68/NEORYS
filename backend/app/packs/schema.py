@@ -71,6 +71,8 @@ class Prerequisite(_Base):
 class Competency(_Base):
     id: str
     label: str
+    student_label: str | None = None
+    """Formulation pour l'élève (« Je sais… »), affichée dans son espace à la place du libellé enseignant."""
     description: str = ""
     observable_criteria: list[str] = Field(default_factory=list)
     concepts: list[str] = Field(default_factory=list)
@@ -135,6 +137,50 @@ class Activity(_Base):
     assessment_id: str | None = None
 
 
+class WorkedExample(_Base):
+    """Exemple résolu d'une fiche méthode. Vérifié par le moteur de domaine comme une activité."""
+
+    title: str = ""
+    type: str
+    statement: str
+    math: dict[str, Any] = Field(default_factory=dict)
+    expected: dict[str, Any] = Field(default_factory=dict)
+    worked_solution: list[str] = Field(default_factory=list)
+    comments: list[str] = Field(default_factory=list)
+    """Explication de chaque ligne du corrigé (même ordre ; la 1re ligne est l'énoncé)."""
+    conclusion: str | None = None
+    """Phrase de conclusion (problèmes) ; le nombre qu'elle annonce est la réponse de contexte vérifiée."""
+
+    def as_activity(self, code: str, competencies: list[str]) -> Activity:
+        return Activity(id=code, title=self.title, type=self.type, statement=self.statement, math=self.math,
+                        expected=self.expected, worked_solution=self.worked_solution,
+                        competencies=[CompetencyLink(id=c) for c in competencies], role="practice")
+
+
+class MethodTip(_Base):
+    text: str
+    misconceptions: list[str] = Field(default_factory=list)
+    """Erreurs types que l'astuce aide à éviter : l'astuce est mise en avant si l'élève les rencontre."""
+
+
+class Method(_Base):
+    """Section du résumé de cours côté élève : « l'essentiel » (points à retenir) ou une fiche méthode
+    (étapes, astuces et exemples résolus, vérifiés par le moteur de domaine)."""
+
+    id: str
+    kind: Literal["essential", "method"] = "method"
+    label: str
+    competencies: list[str] = Field(default_factory=list)
+    summary: str = ""
+    steps: list[str] = Field(default_factory=list)
+    tips: list[MethodTip] = Field(default_factory=list)
+    examples: list[WorkedExample] = Field(default_factory=list)
+    source_ref: str | None = None
+
+    def example_code(self, k: int) -> str:
+        return f"{self.id}-EX{k + 1}"
+
+
 class Assessment(_Base):
     id: str
     title: str
@@ -167,6 +213,7 @@ class Pack(BaseModel):
     activities: dict[str, Activity]
     assessments: dict[str, Assessment]
     policy: MasteryPolicy
+    methods: dict[str, Method] = Field(default_factory=dict)
     course_markdown: str | None = None
 
     @property

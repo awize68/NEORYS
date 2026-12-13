@@ -78,3 +78,8 @@ class DomainEngine(ABC):
         self, activity: Activity, response: Response, misconceptions: dict[str, Misconception]
     ) -> Analysis:
         """Analyse une réponse d'élève de façon déterministe."""
+
+    def solution_check(self, activity: Activity) -> dict[str, Any] | None:
+        """Contrôle d'une solution calculé par le moteur, à montrer sous un exemple résolu
+        (substitution de la solution, valeur test...). None si le moteur ne sait pas le produire."""
+        return None

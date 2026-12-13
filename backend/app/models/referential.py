@@ -7,6 +7,7 @@ from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import VALIDATION_STATUSES, Base, PackContent, Timestamped, enum_check, fk, uuid_pk
@@ -126,6 +127,8 @@ class Competency(Base, PackContent):
     __table_args__ = PackContent.content_constraints("competency")
     label: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text, default="")
+    student_label: Mapped[str | None] = mapped_column(Text)
+    """Formulation pour l'élève (« Je sais… »)."""
 
 
 class CompetencyCriterion(Base):
@@ -328,6 +331,35 @@ class ActivityDomainPayload(Base):
     activity_id: Mapped[uuid.UUID] = _pk("activity")
     engine: Mapped[str] = mapped_column(String(100), primary_key=True)
     payload: Mapped[dict[str, Any]]
+
+
+# --------------------------------------------------------------------------- fiches méthodes (résumé de cours)
+class Method(Base, PackContent):
+    """Section du résumé de cours côté élève : l'essentiel du chapitre ou une fiche méthode.
+
+    Les exemples sont vérifiés par le moteur de domaine au chargement du pack, puis à nouveau avant
+    chaque affichage : un exemple qui ne passe pas la vérification n'est jamais montré à l'élève.
+    """
+
+    __tablename__ = "method"
+    __table_args__ = (*PackContent.content_constraints("method"), enum_check("kind", ("essential", "method")))
+    kind: Mapped[str] = mapped_column(String(16), default="method")
+    """essential : points à retenir du chapitre ; method : fiche méthode."""
+    label: Mapped[str] = mapped_column(String(300))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    steps: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    tips: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    """[{text, misconceptions: [codes]}]"""
+    examples: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    """Exemples résolus, au format WorkedExample du schéma de pack."""
+
+
+class MethodCompetency(Base):
+    __tablename__ = "method_competency"
+    method_id: Mapped[uuid.UUID] = _pk("method")
+    competency_id: Mapped[uuid.UUID] = _pk("competency")
+    order: Mapped[int] = mapped_column(Integer, default=0)
 
 
 # --------------------------------------------------------------------------- évaluations

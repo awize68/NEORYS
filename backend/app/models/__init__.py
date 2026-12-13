@@ -39,6 +39,8 @@ from app.models.referential import (
     InterventionActivity,
     InterventionTarget,
     MasteryPolicy,
+    Method,
+    MethodCompetency,
     Misconception,
     MisconceptionCompetency,
     MisconceptionDetector,

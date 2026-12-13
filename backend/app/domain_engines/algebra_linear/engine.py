@@ -345,3 +345,47 @@ class AlgebraLinearEngine(DomainEngine):
                 if not any(solset(c) == target for c in mutations(d.mutation, m.example["from"])):
                     errs.append(f"{m.id} : l'exemple n'est pas reconnu par {d.mutation}")
         return errs
+
+    # ------------------------------------------------------------------ contrôle affiché sous un exemple résolu
+    def solution_check(self, activity: Activity) -> dict[str, Any] | None:
+        """Équation : on remplace x par la solution dans chaque membre. Inéquation : on teste une valeur
+        entière simple parmi les solutions. Tous les nombres affichés sont calculés par SymPy."""
+        try:
+            rel_text = normalize(activity.math["relation"])
+            rel = parse_rel(rel_text)
+            if rel is None or activity.type not in SOLVABLE_TYPES:
+                return None
+            target = solset(rel)
+            _, op, _ = rel
+            left_text, right_text = (t.strip() for t in rel_text.split(op, 1))
+            if op == "=":
+                if not (isinstance(target, FiniteSet) and len(target) == 1):
+                    return None
+                value = next(iter(target))
+                kind = "substitution"
+            else:
+                value = next((S(v) for k in range(0, 101) for v in (k, -k)
+                              if S(v) in target and S(v) not in target.boundary), None)
+                if value is None:
+                    return None
+                kind = "test_value"
+            left, right = _substitute(left_text, value), _substitute(right_text, value)
+            lv, rv = parse(left), parse(right)
+            holds = bool(Eq(lv, rv)) if op == "=" else bool(REL[op](lv, rv))
+            if not holds:  # impossible si l'ensemble des solutions est juste : on n'affiche rien
+                return None
+            return {"kind": kind, "value": str(value), "left": left, "left_value": str(lv), "right": right,
+                    "right_value": str(rv), "op": op, "solution": show(target)}
+        except (UnreadableLine, KeyError, TypeError, ValueError):
+            return None
+
+
+def _substitute(expr_text: str, value) -> str:
+    """Remplace x par une valeur dans le texte d'une expression (3*x + 5, x = 5 -> 3*5 + 5)."""
+    import re
+
+    v = str(value)
+    if v.startswith("-") or "/" in v:
+        v = f"({v})"
+    out = re.sub(r"(?<=[\d)])\s*x", f"*{v}", expr_text)
+    return re.sub(r"\bx\b", v, out)

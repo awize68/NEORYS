@@ -1,5 +1,6 @@
 # Compétences du chapitre (objet Competency).
 # Liste figée pour le PoC : C1 à C6 du cahier des charges v1 (section 2.1), adaptée au collège (3e).
+# student_label : formulation pour l'élève (« Je sais… »), affichée dans son espace (« Mon parcours »).
 # Les nombres relatifs « purs » sont traités comme prérequis (P1) ; C4 porte sur leur usage
 # DANS la résolution (signes lors des opérations inverses).
 
@@ -10,6 +11,7 @@ defaults:
 competencies:
   - id: C1
     label: Identifier les éléments d'une équation ou d'une inéquation
+    student_label: "Je sais reconnaître les éléments d'une équation et traduire un énoncé par une équation."
     description: "Repérer l'inconnue, les membres, les termes, les coefficients et la relation (=, <, >, ≤, ≥). Traduire une situation en équation ou inéquation."
     observable_criteria:
       - "Nomme correctement l'inconnue, les membres et les coefficients."
@@ -20,6 +22,7 @@ competencies:
 
   - id: C2
     label: Effectuer des opérations équivalentes sur une équation
+    student_label: "Je sais transformer une équation en faisant la même opération des deux côtés."
     description: "Appliquer la même opération aux deux membres pour obtenir une équation équivalente, sans modifier l'ensemble des solutions."
     observable_criteria:
       - "Chaque ligne de calcul a les mêmes solutions que la précédente."
@@ -31,6 +34,7 @@ competencies:
 
   - id: C3
     label: Résoudre une équation du premier degré
+    student_label: "Je sais résoudre une équation et vérifier ma solution."
     description: "Isoler l'inconnue en enchaînant des transformations équivalentes, obtenir la solution et la vérifier."
     observable_criteria:
       - "Obtient la solution exacte (fraction irréductible si nécessaire)."
@@ -42,6 +46,7 @@ competencies:
 
   - id: C4
     label: Manipuler les nombres relatifs et les opérations inverses
+    student_label: "Je sais garder le bon signe quand j'utilise l'opération inverse."
     description: "Gérer correctement les signes lors du passage d'un terme ou de la division par un coefficient négatif."
     observable_criteria:
       - "Le signe du résultat de -3x = 6 est correct (x = -2)."
@@ -52,6 +57,7 @@ competencies:
 
   - id: C5
     label: Résoudre une inéquation du premier degré
+    student_label: "Je sais résoudre une inéquation en faisant attention au sens de l'inégalité."
     description: "Résoudre une inéquation du type ax ⩾ b (ou <, >, ≤) en respectant les règles de conservation de l'inégalité, en particulier le changement de sens lors d'une division par un nombre négatif (programme de 3e)."
     observable_criteria:
       - "Change le sens de l'inégalité lors d'une division par un nombre négatif, et seulement dans ce cas."
@@ -62,6 +68,7 @@ competencies:
 
   - id: C6
     label: Interpréter et représenter une solution
+    student_label: "Je sais représenter les solutions et répondre à la question posée."
     description: "Représenter l'ensemble des solutions d'une inéquation sur une droite graduée, vérifier si une valeur est solution et interpréter la solution dans le contexte d'un problème."
     observable_criteria:
       - "Représente la borne correctement (incluse ou exclue) et les solutions du bon côté."
