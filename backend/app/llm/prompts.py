@@ -50,7 +50,9 @@ class DocumentExtraction(BaseModel):
 # types d'éléments, chacun avec son schéma restreint, sur des morceaux du document.
 FOCUS_GROUPS: dict[str, tuple[str, ...]] = {
     "referentiel": ("objective", "competency", "prerequisite"),
-    "notions": ("definition", "concept", "misconception"),
+    "notions": ("definition", "concept"),
+    # les erreurs types ont leur propre appel : mêlées aux notions, un petit modèle les oubliait (rappel 12 %)
+    "erreurs": ("misconception",),
     "activites": ("method", "example", "exercise"),
 }
 
@@ -152,7 +154,7 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
     ),
     *[Prompt(
         id=f"extract_focused_{group}",
-        version=3,
+        version=4,
         # Tout ce qui précède « Types demandés » est IDENTIQUE pour les trois groupes d'un morceau (et la consigne
         # et le référentiel le sont pour tous les morceaux d'un chapitre) : Ollama réutilise le calcul déjà fait
         # sur ce préfixe et ne lit que la courte fin propre au groupe.
@@ -174,15 +176,25 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
 ]}
 
 FOCUS_HELP = {
-    "objective": "objective = objectif annoncé aux élèves (« je sais... », « objectifs »)",
-    "competency": ("competency = savoir-faire que l'élève doit maîtriser, commençant par un verbe "
-                   "(résoudre, représenter...)"),
+    "objective": ("objective = chaque objectif annoncé aux élèves (liste « objectifs », « je sais »), un élément "
+                  "par ligne de la liste, avec le code de la compétence correspondante"),
+    "competency": ("competency = savoir-faire GÉNÉRAL et réutilisable du chapitre : verbe à l'infinitif, SANS nombre "
+                   "ni équation (ex. « Résoudre une inéquation du premier degré »). Ce n'est PAS un exercice "
+                   "(« Résoudre 4x ≥ −12 »), PAS un titre (« Objectifs du chapitre »), PAS une propriété "
+                   "(« Conservation du sens de l'inégalité »), PAS une étape de méthode. Donne de préférence le code "
+                   "d'une compétence existante. Une compétence peut être implicite : un point de vigilance sur les "
+                   "signes ou sur l'opération inverse relève de la compétence qui en parle"),
     "prerequisite": ("prerequisite = connaissance d'une classe antérieure, supposée acquise "
-                     "(« rappels », « à savoir avant »)"),
+                     "(« rappels », « ce qu'il faut savoir avant »)"),
     "definition": "definition = phrase qui définit un mot du cours (« Une inéquation est... »)",
-    "concept": "concept = notion mathématique du chapitre (inconnue, solution, droite graduée...)",
-    "misconception": ("misconception = erreur fréquente ou point de vigilance signalé "
-                      "(« attention », « erreur à éviter »)"),
+    "concept": ("concept = notion, propriété ou règle du chapitre (inconnue, solution, équations équivalentes, "
+                "conservation du sens de l'inégalité, droite graduée...)"),
+    "misconception": ("misconception = ERREUR d'élève que le document signale ou laisse deviner. Cherche dans "
+                      "« Point de vigilance », « Attention », « Remarque », « Astuce », « Pourquoi ? », « ne pas "
+                      "confondre », « il ne faut pas », « n'est qu'un raccourci », et dans les règles qui changent "
+                      "un résultat (« le sens change », « non nul », « borne »). Formule l'erreur elle-même "
+                      "(« Oublier de changer le sens en divisant par un négatif »), un élément par erreur, avec le "
+                      "code M.. le plus proche s'il existe"),
     "method": "method = méthode ou procédure en étapes",
     "example": "example = exemple résolu dans le document",
     "exercise": "exercise = exercice ou question posé à l'élève (énoncé exact)",
@@ -194,6 +206,9 @@ FOCUS_EXAMPLE = {
     "notions": '{"elements": [{"kind": "definition", "label": "Inéquation", "content": "Une inéquation est une '
                'inégalité qui contient une inconnue.", "source_block": "b031", "source_quote": "Une inéquation est", '
                '"match_code": "K09"}]}',
+    "erreurs": '{"elements": [{"kind": "misconception", "label": "Faire passer un terme sans changer son signe", '
+               '"content": "", "source_block": "b016", "source_quote": "Faire passer un terme", '
+               '"match_code": "M01"}]}',
     "activites": '{"elements": [{"kind": "exercise", "label": "Résoudre 3x + 5 = 20", "content": "", '
                  '"source_block": "b046", "source_quote": "Résoudre 3x + 5 = 20", "match_code": null}]}',
 }

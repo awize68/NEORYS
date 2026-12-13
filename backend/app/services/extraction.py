@@ -203,6 +203,8 @@ class ExtractionPlan:
     prompt_id: str
     prompt_version: int
     steps: list[ExtractionStep] = field(default_factory=list)
+    blocks: dict[str, tuple[str, str]] = field(default_factory=dict)
+    """Ancre -> (type de bloc, texte) : sert au post-traitement des réponses d'un petit modèle."""
 
 
 def choose_strategy(provider: LlmProvider) -> str:
@@ -251,7 +253,65 @@ def plan_extraction(provider: LlmProvider, title: str, level: str, chunks: Seque
                 "example": FOCUS_EXAMPLE[group],
                 "_replay_key": f"{checksum}-{group}-w{i}" if checksum else None,
             }, f"morceau {i}/{len(windows)}, {group}"))
-    return ExtractionPlan("focused", FOCUSED_ID, version, steps)
+    return ExtractionPlan("focused", FOCUSED_ID, version, steps, {c.anchor: (c.kind, c.text) for c in chunks})
+
+
+# --------------------------------------------------------------------------- post-traitement (petits modèles)
+# Règles DÉTERMINISTES appliquées aux propositions d'un petit modèle, avant toute décision de l'enseignant.
+# Elles corrigent les dérives observées sur qwen3.5:9b (28 « compétences » pour 6 attendues) : titres pris pour
+# des compétences, énoncés d'exercices, propriétés. Rien n'est validé ici : on ne fait que mieux trier.
+_SECTION_WORDS = {"objectif", "objectifs", "competence", "competences", "chapitre", "exercice", "exercices",
+                  "rappel", "rappels", "vocabulaire", "methode", "exemple", "exemples", "propriete", "definition",
+                  "sommaire", "introduction", "bilan"}
+_MATH = re.compile(r"\d|[=<>≤≥≠]")
+_INFINITIVE = re.compile(r"^(?:savoir\s+)?(\w+(?:er|ir|re|oir))\b", re.I)
+
+
+def _plain(text: str) -> str:
+    t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
+def normalize_small_model_element(data: dict[str, Any], blocks: dict[str, tuple[str, str]]) -> dict[str, Any] | None:
+    """Reclasse ou écarte une compétence / un objectif mal formé. Renvoie None pour écarter."""
+    if data["kind"] not in ("competency", "objective"):
+        return data
+    label = data["label"].strip()
+    plain = _plain(label)
+    block_kind, block_text = blocks.get(data.get("source_block", "").strip().strip("[]"), ("", ""))
+    headings = {_plain(t) for k, t in blocks.values() if k == "heading"}
+    words = plain.split()
+    # 1. un titre de section n'est pas une compétence
+    if (not words or plain in headings or label.endswith(":")
+            or (words[0] in _SECTION_WORDS and len(words) <= 4)):
+        return None
+    # 2. un énoncé chiffré ou tiré d'un exercice est un exercice (ou un exemple résolu)
+    if block_kind == "exercise" or _MATH.search(label):
+        kind = "example" if _plain(block_text).startswith("exemple") else "exercise"
+        return {**data, "kind": kind, "match_code": None}
+    # 3. pas de verbe à l'infinitif en tête : c'est une notion ou une propriété, pas un savoir-faire
+    if not _INFINITIVE.match(plain):
+        code = data.get("match_code")
+        return {**data, "kind": "concept", "match_code": code if code and code.upper().startswith("K") else None}
+    return data
+
+
+def group_competencies(elements: list[ExtractedElement], threshold: float = 0.75) -> list[ExtractedElement]:
+    """Une seule compétence proposée par code du référentiel, et pas deux compétences nouvelles quasi identiques."""
+    out: list[ExtractedElement] = []
+    codes: set[str] = set()
+    labels: list[str] = []
+    for e in elements:
+        if e.kind == "competency":
+            if e.match_code:
+                if e.match_code in codes:
+                    continue
+                codes.add(e.match_code)
+            elif any(similarity(e.label, other) >= threshold for other in labels):
+                continue
+            labels.append(e.label)
+        out.append(e)
+    return out
 
 
 @dataclass
@@ -287,6 +347,10 @@ def run_plan(llm: LlmService, plan: ExtractionPlan,
             data = e.model_dump()
             if plan.strategy == "focused":
                 data.setdefault("rationale", f"Extraction découpée ({group}, {step.label.split(',')[0]}).")
+            if plan.strategy == "focused":
+                data = normalize_small_model_element(data, plan.blocks)
+                if data is None:
+                    continue
             # en mode découpé, un même élément revient souvent d'un morceau à l'autre : on garde le premier
             key = (data["kind"], " ".join(sorted(_tokens(data["label"]))) or data["label"].strip().lower())
             if plan.strategy == "focused" and key in seen:
@@ -295,6 +359,8 @@ def run_plan(llm: LlmService, plan: ExtractionPlan,
             elements.append(ExtractedElement.model_validate(data))
     if on_step:
         on_step(total, total)
+    if plan.strategy == "focused":
+        elements = group_competencies(elements)
     if plan.strategy == "focused" and len(skipped) == total:
         raise LlmOutputInvalid("aucun appel n'a produit de sortie valide : " + skipped[0])
     return PlanResult(DocumentExtraction(elements=elements), last_call, model, skipped)

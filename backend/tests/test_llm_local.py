@@ -15,6 +15,8 @@ from app.llm.ollama_provider import OllamaProvider
 from app.llm.openai_compat_provider import OpenAICompatProvider
 from app.llm.prompts import FOCUS_GROUPS, PROMPTS
 from app.llm.provider import LlmOutputInvalid, LlmService, LlmUnavailable, OfflineProvider
+from app.services.documents import parse_document
+from tests.conftest import DATA_DIR
 
 VARS = {"title": "t", "level": "n", "chunks": "[b001] x", "kinds_help": "", "catalog": "", "example": ""}
 
@@ -203,13 +205,14 @@ def _fake_qwen(log):
     """Simule un petit modèle : cite le premier bloc du morceau reçu ; ne sait pas faire les « activités »."""
     def handler(req: httpx.Request) -> httpx.Response:
         body = json.loads(req.content)
-        kinds = body["format"]["properties"]["elements"]["items"]["properties"]["kind"]["enum"]
+        kprop = body["format"]["properties"]["elements"]["items"]["properties"]["kind"]
+        kinds = kprop.get("enum") or [kprop["const"]]
         prompt = body["prompt"]
         log.append((kinds[0], prompt))
         if "exercise" in kinds:
             return httpx.Response(200, json={"response": "pas du JSON", "done_reason": "stop"})
         anchor, text = _BLOCK.findall(prompt)[0]
-        el = {"kind": kinds[0], "label": f"{kinds[0]} répété", "content": text[:200], "source_block": anchor,
+        el = {"kind": kinds[0], "label": f"Identifier {kinds[0]}", "content": text[:200], "source_block": anchor,
               "source_quote": " ".join(text.split()[:4]), "match_code": None}
         return httpx.Response(200, json={"response": json.dumps({"elements": [el]}), "done_reason": "stop"})
     return handler
@@ -228,12 +231,12 @@ def test_focused_plan_windows_and_groups(monkeypatch):
     plan = plan_extraction(_ollama(lambda r: None), "Cours", "3e", chunks, catalog, "abc")
     assert plan.strategy == "focused" and plan.prompt_id == FOCUSED_ID
     n = len(chunk_windows(chunks, 8000))
-    assert len(plan.steps) == 3 * n
+    assert len(plan.steps) == len(FOCUS_GROUPS) * n
     ref = plan.steps[0].variables
     assert ref["catalog"] == "C1 Résoudre; K01 Inconnue" and ref["_replay_key"] == "abc-referentiel-w1"
     # tout ce qui précède « Types demandés » est commun aux trois groupes du morceau (préfixe réutilisé)
-    rendered = [PROMPTS[st.prompt_id].render(st.variables).split("Types demandés")[0] for st in plan.steps[:3]]
-    assert rendered[0] == rendered[1] == rendered[2]
+    rendered = [PROMPTS[st.prompt_id].render(st.variables).split("Types demandés")[0] for st in plan.steps[:4]]
+    assert len(set(rendered)) == 1
     assert "prerequisite" in ref["kinds_help"] and "definition" not in ref["kinds_help"]
     # un grand modèle (Claude) garde un seul appel sur tout le document
     single = plan_extraction(SimpleNamespace(small_model=False), "Cours", "3e", chunks, catalog, "abc")
@@ -251,13 +254,67 @@ def test_focused_extraction_end_to_end_with_progress(db):
     run = extract_resource(db, res, LlmService(_ollama(_fake_qwen(log)), db), force=True,
                            on_progress=lambda: progress.append(1))
     assert run.status == "succeeded" and run.prompt_id == FOCUSED_ID
-    assert run.steps_total == len(log) - 2 * (run.steps_total // 3)  # 2 réparations par appel « activités »
+    assert run.steps_total == len(log) - 2 * (run.steps_total // 4)  # 2 réparations par appel « activités »
     assert run.steps_done == run.steps_total and len(progress) == run.steps_total + 1
-    windows = run.steps_total // 3
+    windows = run.steps_total // 4
     # « activités » toujours invalide : sautée et signalée, le reste est conservé
     assert run.error.startswith(f"{windows} appel(s) sur {run.steps_total} sans sortie valide")
     items = db.scalars(select(m.ExtractedItem).where(m.ExtractedItem.run_id == run.id)).all()
     # dédoublonnage : un même intitulé par type, quel que soit le nombre de morceaux
-    assert sorted(i.kind for i in items) == sorted(["objective", "definition"])
+    assert sorted(i.kind for i in items) == sorted(["objective", "definition", "misconception"])
     assert all(i.sourced and i.status == "proposed" for i in items)
     assert res.processing_status == "extracted"
+
+
+# --------------------------------------------------------------------------- non-régression qwen3.5:9b
+# Premier essai réel (qwen3.5:9b sur CPU, cours de démonstration, prompt découpé v2) : 28 « compétences »
+# pour 6 attendues, précision 69 %. Les intitulés ci-dessous sont ceux de cette sortie ; les blocs sources
+# sont ceux du cours où ils figurent. Le post-traitement doit les trier sans intervention.
+QWEN35_REAL_RUN = [
+    ("Objectifs du chapitre", "b002", None, None),                                        # titre : écarté
+    ("Utiliser une équation ou une inéquation pour résoudre un problème", "b003", None, "competency"),
+    ("Vérifier une solution", "b027", None, "competency"),
+    ("Conservation du sens de l'inégalité", "b033", None, "concept"),                      # propriété
+    ("Changement du sens de l'inégalité", "b033", None, "concept"),
+    ("Vérifier si un nombre est solution", "b054", None, "exercise"),                     # bloc d'exercice
+    ("Résoudre 4x ≥ −12 et représenter les solutions", "b056", None, "exercise"),         # énoncé chiffré
+    ("Calculer le nombre maximum de séances", "b059", None, "exercise"),
+    ("Vérifier une affirmation sur les inéquations", "b060", None, "exercise"),
+    ("Résoudre une équation du premier degré", "b003", "C3", "competency"),
+    ("Résoudre une équation", "b021", "C3", None),                                        # même code : regroupé
+    ("Résoudre 3x > 9", "b035", None, "example"),                                         # exemple résolu
+]
+
+
+def test_small_model_competencies_are_sorted_deterministically():
+    from app.llm.prompts import ExtractedElement
+    from app.services.extraction import group_competencies, normalize_small_model_element
+
+    chunks = parse_document((DATA_DIR / "demo" / "documents" / "cours-equations.docx").read_bytes(), ".docx")
+    blocks = {c.anchor: (c.kind, c.text) for c in chunks}
+    kept = []
+    for label, block, code, _ in QWEN35_REAL_RUN:
+        data = {"kind": "competency", "label": label, "content": "", "source_block": block,
+                "source_quote": label[:20], "match_code": code, "rationale": ""}
+        out = normalize_small_model_element(data, blocks)
+        if out is not None:
+            kept.append(ExtractedElement.model_validate(out))
+    grouped = group_competencies(kept)
+    got = {e.label: e.kind for e in grouped}
+    expected = {label: kind for label, _, _, kind in QWEN35_REAL_RUN if kind}
+    assert got == expected
+    assert sum(e.kind == "competency" for e in grouped) == 3  # au lieu de 12 dans cet extrait
+
+
+def test_misconceptions_have_their_own_call_with_explicit_cues():
+    from types import SimpleNamespace
+
+    from app.services.extraction import plan_extraction
+
+    chunks = [SimpleNamespace(anchor="b001", kind="paragraph", text="Point de vigilance. Attention au signe.")]
+    plan = plan_extraction(_ollama(lambda r: None), "Cours", "3e", chunks, {}, "abc")
+    groups = [st.prompt_id.removeprefix("extract_focused_") for st in plan.steps]
+    assert groups == ["referentiel", "notions", "erreurs", "activites"]
+    help_ = plan.steps[2].variables["kinds_help"]
+    assert "Point de vigilance" in help_ and "Attention" in help_ and "le sens change" in help_
+    assert "PAS un exercice" in plan.steps[0].variables["kinds_help"]
