@@ -47,8 +47,8 @@ concepts:
     definition: "Ajouter ou soustraire un même nombre conserve le sens ; multiplier ou diviser par un nombre strictement positif conserve le sens ; multiplier ou diviser par un nombre strictement négatif change le sens."
     source_ref: course.md#5-inequations
   - id: K11
-    label: Ensemble des solutions et intervalle
-    definition: "Les solutions d'une inéquation forment un ensemble, noté sous forme d'intervalle, par exemple ]3 ; +∞[."
+    label: Ensemble des solutions d'une inéquation
+    definition: "Les solutions d'une inéquation forment en général une infinité de nombres, décrits par une inégalité comme x > 3."
     source_ref: course.md#6-representer
   - id: K12
     label: Représentation sur une droite graduée

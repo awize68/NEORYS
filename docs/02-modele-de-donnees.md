@@ -72,7 +72,7 @@ Champs communs + `label`, `description`, `external_competency_id` (nullable : po
 Relation : `PrerequisiteIndicator(prerequisite_id, text)`.
 
 **8. Activity** — exercice ou activité.
-Champs communs + `title`, `type` (`equation`, `inequation`, `identification`, `verification`, `true_false`, `problem`, `interval_notation`), `statement`, `math_relation`, `math_candidate`, `math_claim`, `expected_solution`, `expected_interval`, `expected_boolean`, `context_answer`, `context_rule`, `role` (`practice`, `discriminating`, `remediation`, `verification`, `assessment`), `difficulty` (1–3), `input_mode` (`steps`, `final`, `form`), `engine_checked_at` (date de vérification par le moteur de domaine).
+Champs communs + `title`, `type` (`equation`, `inequation`, `identification`, `verification`, `true_false`, `problem`, `number_line`), `statement`, `math_relation`, `math_candidate`, `math_claim`, `expected_solution`, `expected_number_line_bound`, `expected_number_line_closed`, `expected_number_line_side`, `expected_boolean`, `context_answer`, `context_rule`, `role` (`practice`, `discriminating`, `remediation`, `verification`, `assessment`), `difficulty` (1–3), `input_mode` (`steps`, `final`, `form`), `engine_checked_at` (date de vérification par le moteur de domaine).
 Relations : `ActivityCompetency(activity_id, competency_id, role main|secondary)` ; `ActivityDiscriminates(activity_id, misconception_id)` ; `WorkedSolutionStep(activity_id, order, line)` ; `ExpectedField(activity_id, key, value)` pour les activités d'identification.
 
 > Les champs `math_*` et `expected_*` sont propres au moteur de domaine algébrique. Pour la géométrie, le moteur correspondant lira ses propres champs dans une table d'extension `ActivityDomainPayload(activity_id, engine, payload JSONB)`, validée par le schéma du moteur. Le cœur ne lit jamais ces champs : il ne manipule que le résultat de l'analyse (correct, rupture, erreur type).
@@ -94,7 +94,7 @@ Relations : `InterventionTarget(intervention_id, misconception_id)` ; `Intervent
 ### 3.4 Apprentissage (traces et données dérivées)
 
 **11. LearningEvent** — trace d'apprentissage, **immuable**.
-`id`, `student_id`, `course_id`, `session_id`, `activity_id`, `assessment_item_id` (nullable), `recommendation_id` (nullable : la trace répond à une recommandation du tuteur), `occurred_at`, `input_mode`, `steps` (`text[]`, lignes de l'élève dans l'ordre), `final_answer`, `interval`, `context_answer`, `boolean_answer`, `form_answer` (JSONB, saisie brute), `client_meta`.
+`id`, `student_id`, `course_id`, `session_id`, `activity_id`, `assessment_item_id` (nullable), `recommendation_id` (nullable : la trace répond à une recommandation du tuteur), `occurred_at`, `input_mode`, `steps` (`text[]`, lignes de l'élève dans l'ordre), `final_answer`, `number_line_bound`, `number_line_closed`, `number_line_side`, `context_answer`, `boolean_answer`, `form_answer` (JSONB, saisie brute), `client_meta`.
 Objet auxiliaire **ResponseAnalysis** (dérivé) : `event_id`, `engine` + `engine_version`, `correct`, `core_correct`, `rupture_line`, `misconception_id`, `detector_type`, `line_results` (`bool[]`), `analyzed_at`. Plusieurs analyses peuvent exister pour un même événement (re-analyse après une nouvelle version du moteur) ; la plus récente fait foi.
 Objet auxiliaire **LearningSession** : `id`, `course_id`, `label`, `date`.
 

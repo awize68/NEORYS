@@ -10,11 +10,6 @@
 
 **Exercice 4 (2 points).** Le nombre −1 est-il solution de l'équation 3x + 2 = −x − 2 ? Justifier.
 
-**Exercice 5 (5 points).** Résoudre l'inéquation −3x + 1 < 7. Donner l'ensemble des solutions sous forme d'intervalle et le représenter sur une droite graduée.
+**Exercice 5 (5 points).** Résoudre l'inéquation −3x < 6. Représenter l'ensemble des solutions sur une droite graduée.
 
-**Exercice 6 (4 points).** Une piscine propose deux tarifs.
-
-- Tarif A : 5 € l'entrée.
-- Tarif B : un abonnement de 20 €, puis 2 € l'entrée.
-
-À partir de combien d'entrées le tarif B est-il strictement plus avantageux que le tarif A ? Mettre le problème en inéquation, la résoudre et conclure par une phrase.
+**Exercice 6 (4 points).** Un club de natation facture 6 € la séance. Inès veut dépenser au plus 45 € ce trimestre. Écrire une inéquation, la résoudre et dire, par une phrase, combien de séances elle peut faire au maximum.

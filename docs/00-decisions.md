@@ -20,14 +20,14 @@
 | D12 | Modules 2 (analyse des ressources) et 6 (évaluations) volontairement **simples** ; profondeur sur 3, 4 et 5. | Six modules en 8 à 10 semaines, c'est serré. |
 | D13 | La maquette est construite **directement en React** avec les données de `expected_states.yaml`. | Elle devient la phase 1 de l'application unique. |
 | D14 | Statuts de validation : `proposé`, `validé`, `à réviser`, **`rejeté`** (ajouté). | Le cahier v1 (F04) prévoit le rejet ; un objet rejeté est conservé pour l'audit. |
+| D15 | Niveau : **3e (collège, cycle 4)**. Inéquations du type ax ⩾ b, solutions représentées sur une **droite graduée** (pas de notation en intervalles). C6 devient « représenter sur une droite graduée, vérifier, interpréter » ; M05 devient « borne mal représentée ». Équations : attendus de 4e (ax + b = cx + d, parenthèses) en révision. | Choix de Hafid ; programme de mathématiques du cycle 4 (3e : « résoudre analytiquement et graphiquement une inéquation du premier degré du type ax ⩾ b »). |
 
 ## Points ouverts (à trancher avec l'enseignant partenaire)
 
 | # | Question | Proposition par défaut |
 |---|---|---|
-| O1 | Niveau exact : 3e ou 2nde ? La notation en intervalles relève plutôt de la seconde ; les programmes du cycle 4 sont en cours de renouvellement. | 3e / 2nde ; à confirmer avec le programme applicable à la rentrée de la démonstration. |
 | O2 | Le cours et le contrôle fournis sont-ils remplacés par de vrais supports anonymisés ? | Oui si possible : le pack actuel sert alors de référence pour mesurer l'extraction. |
 | O3 | Le tuteur agit-il seul ou chaque recommandation est-elle validée par l'enseignant ? | Seul pour la démo, avec une option « validation enseignant » (F5.6). |
 | O4 | Fournisseur LLM initial. | API d'un fournisseur commercial pendant le PoC, interface prête pour un modèle local. |
 | O5 | Seuils de la politique de maîtrise (poids, fenêtre, seuil de 6). | Valeurs de `mastery_policy.yaml` v1, à ajuster après relecture par un enseignant. |
-| O6 | Analyse des justifications rédigées (« Justifier ») et des représentations sur droite graduée. | Hors PoC (extension IA ultérieure). |
+| O6 | Analyse des justifications rédigées (« Justifier ») et des droites graduées dessinées à main levée. | Hors PoC (extension IA ultérieure) ; la droite graduée est saisie sous forme structurée. |

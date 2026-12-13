@@ -7,7 +7,7 @@
 
 Le PoC n'est pas une démonstration jetable. C'est **le premier noyau fonctionnel de la plateforme NEORYS**, construit pour remplir deux missions :
 
-1. démontrer la valeur pédagogique de NEORYS auprès d'un établissement, sur le chapitre « équations et inéquations du premier degré » ;
+1. démontrer la valeur pédagogique de NEORYS auprès d'un établissement, sur le chapitre « équations et inéquations du premier degré », niveau 3e (collège) ;
 2. servir de fondation technique et fonctionnelle : les objets métier, les règles et les interfaces définis ici sont ceux de la plateforme complète.
 
 Le PoC démontre une chaîne continue : **comprendre les ressources → construire le référentiel → analyser les apprentissages → diagnostiquer → adapter l'accompagnement → observer la progression**.
@@ -174,7 +174,7 @@ La profondeur de réalisation est volontairement inégale : les modules 3, 4 et 
 - RG-M4-01 Chaque trace analysée produit zéro, une ou plusieurs preuves. Une preuve relie une trace à une compétence, avec une polarité (+/−), un poids et une nature.
 - RG-M4-02 Poids (pack `mastery_policy.yaml`, version 1) : réponse finale seule correcte 1 ; étapes correctes 2 ; activité discriminante réussie 3 ; vérification réussie après intervention 3 ; erreur type reconnue −3 ; erreur non classée −1 ; réponse finale seule fausse −1. Les compétences secondaires d'une activité reçoivent la moitié du poids.
 - RG-M4-03 Une erreur type reconnue produit une preuve négative **sur les compétences de l'erreur type**, pas sur toutes les compétences de l'activité. Les autres compétences de l'activité ne reçoivent rien (« non concluant »).
-- RG-M4-04 Une erreur de notation ou de contexte (intervalle, conclusion) n'annule pas la preuve positive de résolution : la résolution et la présentation sont évaluées séparément.
+- RG-M4-04 Une erreur de notation ou de contexte (représentation sur la droite graduée, conclusion) n'annule pas la preuve positive de résolution : la résolution et la présentation sont évaluées séparément.
 
 **Règles métier — états de maîtrise** (évalués dans l'ordre, le premier qui s'applique l'emporte) :
 
@@ -262,14 +262,14 @@ La profondeur de réalisation est volontairement inégale : les modules 3, 4 et 
 
 C'est le composant qui rend le diagnostic crédible face à un établissement. Il est entièrement testable sans IA.
 
-**Entrée.** L'énoncé (relation en syntaxe SymPy), les lignes de l'élève, éventuellement sa réponse finale, son intervalle et sa conclusion.
+**Entrée.** L'énoncé (relation en syntaxe SymPy), les lignes de l'élève, éventuellement sa réponse finale, sa représentation sur la droite graduée (borne, borne incluse ou non, côté) et sa conclusion.
 
 **Algorithme.**
 
 1. **Équivalence ligne à ligne.** Pour chaque ligne, calculer l'ensemble des solutions réelles (SymPy `solveset`). La ligne *i* est équivalente si son ensemble est égal à celui de la ligne *i − 1*. Le résultat est la première ligne de rupture, ou aucune.
 2. **Reconnaissance de la rupture.** Sur la ligne de rupture, appliquer à la ligne précédente chaque **transformation fautive** du catalogue (par exemple `move_term_keep_sign` : transposer un terme sans changer son signe ; `divide_negative_keep_direction` : diviser par un négatif sans changer le sens). Si une transformation fautive produit le même ensemble de solutions que la ligne de l'élève, l'erreur type est reconnue (détecteur `step_mutation`).
 3. **Réponse finale seule.** Si l'élève ne donne que la réponse, appliquer les transformations fautives à l'énoncé et comparer (détecteur `answer_signature`, confiance plus faible).
-4. **Notation.** Comparer l'intervalle saisi à l'ensemble trouvé par l'élève lui-même : un crochet inversé sur une borne finie correspond à l'erreur M05.
+4. **Représentation.** Comparer la droite graduée saisie à l'ensemble trouvé par l'élève lui-même : même borne et même côté, mais borne incluse au lieu d'exclue (ou l'inverse), correspond à l'erreur M05.
 5. **Contexte.** Pour un problème, comparer la conclusion à la réponse entière attendue (M07).
 6. **Aucune correspondance.** Erreur non classée : preuve négative faible et appel optionnel au LLM (RG-M5-08).
 

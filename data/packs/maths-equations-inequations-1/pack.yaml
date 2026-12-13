@@ -8,8 +8,8 @@ version: 0.1.0
 title: Équations et inéquations du premier degré à une inconnue
 discipline: mathematiques
 level:
-  target: "3e / 2nde"          # à confirmer avec l'enseignant partenaire (voir docs/00-decisions.md)
-  curriculum_ref: "Programme de mathématiques cycle 4 / classe de seconde (à confirmer)"
+  target: "3e"                 # collège, cycle 4 (décision D15, docs/00-decisions.md)
+  curriculum_ref: "Programme de mathématiques du cycle 4 : équations ax + b = cx + d (4e), inéquations du premier degré du type ax ⩾ b (3e)"
 locale: fr-FR
 
 # Moteur de domaine utilisé pour la vérification déterministe des réponses.

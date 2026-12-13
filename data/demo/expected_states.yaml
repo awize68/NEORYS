@@ -7,14 +7,14 @@ U-S-A:
       C2: fragile
       C3: in_progress
       C4: fragile
-      C5: in_progress
+      C5: mastered
       C6: in_progress
     evidence_count:
-      C2: 3
+      C2: 2
       C3: 1
-      C4: 4
-      C5: 2
-      C6: 1
+      C4: 3
+      C5: 3
+      C6: 2
     diagnostics:
     - misconception: M01
       status: confirmed
@@ -22,7 +22,6 @@ U-S-A:
       occurrences:
       - LE-A-01
       - LE-A-03
-      - LE-A-05
       opened_in: S1
       interventions: []
     next_actions:
@@ -35,14 +34,14 @@ U-S-A:
       C2: in_progress
       C3: in_progress
       C4: in_progress
-      C5: in_progress
+      C5: mastered
       C6: in_progress
     evidence_count:
-      C2: 7
+      C2: 6
       C3: 2
-      C4: 6
-      C5: 2
-      C6: 1
+      C4: 5
+      C5: 3
+      C6: 2
     diagnostics:
     - misconception: M01
       status: resolving
@@ -50,7 +49,6 @@ U-S-A:
       occurrences:
       - LE-A-01
       - LE-A-03
-      - LE-A-05
       opened_in: S1
       interventions:
       - I01
@@ -66,11 +64,11 @@ U-S-A:
       C6: fragile
     evidence_count:
       C1: 2
-      C2: 8
+      C2: 7
       C3: 4
-      C4: 7
-      C5: 4
-      C6: 4
+      C4: 6
+      C5: 5
+      C6: 5
     diagnostics:
     - misconception: M01
       status: resolved
@@ -78,7 +76,6 @@ U-S-A:
       occurrences:
       - LE-A-01
       - LE-A-03
-      - LE-A-05
       opened_in: S1
       interventions:
       - I01

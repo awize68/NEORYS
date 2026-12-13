@@ -1,6 +1,6 @@
 # Équations et inéquations du premier degré
 
-*Cours de référence du PoC NEORYS — niveau 3e / 2nde (à confirmer). Rédigé comme un support ordinaire d'enseignant : c'est ce document qui est importé dans le module « Analyse des ressources ». Les ancres (`#1-vocabulaire`, etc.) servent de provenance aux notions extraites.*
+*Cours de référence du PoC NEORYS — niveau 3e (cycle 4). Rédigé comme un support ordinaire d'enseignant : c'est ce document qui est importé dans le module « Analyse des ressources ». Les ancres (`#1-vocabulaire`, etc.) servent de provenance aux notions extraites.*
 
 **Objectifs du chapitre.** À la fin du chapitre, je sais :
 
@@ -8,7 +8,7 @@
 - transformer une équation en une équation équivalente ;
 - résoudre une équation du premier degré et vérifier la solution ;
 - résoudre une inéquation du premier degré en faisant attention au sens de l'inégalité ;
-- écrire et représenter l'ensemble des solutions ;
+- représenter les solutions d'une inéquation sur une droite graduée ;
 - utiliser une équation ou une inéquation pour résoudre un problème.
 
 **Ce qu'il faut savoir avant.** Calculer avec les nombres relatifs (règle des signes), développer une expression simple comme 2(x + 3), respecter les priorités opératoires, comparer des nombres et les placer sur une droite graduée.
@@ -71,7 +71,7 @@ Dans l'équation 3x + 5 = 20 :
 
 ## 5. Inéquations du premier degré {#5-inequations}
 
-**Définition.** Une *inéquation* est une inégalité (<, >, ≤, ≥) dans laquelle figure une inconnue. Ses solutions forment en général une infinité de nombres.
+**Définition.** Une *inéquation* est une inégalité (<, >, ≤, ≥) dans laquelle figure une inconnue. Ses solutions forment en général une infinité de nombres. En 3e, on résout des inéquations du type ax ≥ b (ou avec <, >, ≤).
 
 **Propriété (règles de conservation de l'inégalité).**
 
@@ -81,30 +81,30 @@ Dans l'équation 3x + 5 = 20 :
 
 *Pourquoi ?* 2 < 3, mais −2 > −3 : multiplier par −1 « retourne » la droite numérique.
 
-*Exemple 1.* Résoudre 3x − 2 > 7. 3x > 9, puis x > 3 (on divise par 3 > 0 : le sens est conservé).
+*Exemple 1.* Résoudre 3x > 9. On divise par 3 > 0 : le sens est conservé. x > 9 / 3, donc x > 3.
 
 *Exemple 2.* Résoudre −2x < 6. On divise par −2 < 0 : **le sens change**. x > 6 / (−2), donc x > −3.
 
 *Contrôle avec une valeur.* x = 0 vérifie x > −3 ; et −2 × 0 = 0 < 6 : c'est cohérent. x = −4 ne vérifie pas x > −3 ; et −2 × (−4) = 8, qui n'est pas < 6 : c'est cohérent.
 
-## 6. Écrire et représenter l'ensemble des solutions {#6-representer}
+## 6. Représenter les solutions sur une droite graduée {#6-representer}
 
-On écrit l'ensemble des solutions sous forme d'*intervalle* :
+On colorie (ou on hachure) la partie de la droite graduée qui contient les solutions.
 
-| Inégalité | Intervalle | Sur la droite graduée |
+| Inégalité | La borne est-elle solution ? | Sur la droite graduée |
 |---|---|---|
-| x > 3 | ]3 ; +∞[ | crochet ouvert en 3 (tourné vers l'extérieur), on colorie à droite |
-| x ≥ 3 | [3 ; +∞[ | crochet fermé en 3 (tourné vers les solutions), on colorie à droite |
-| x < −3 | ]−∞ ; −3[ | crochet ouvert en −3, on colorie à gauche |
-| x ≤ −3 | ]−∞ ; −3] | crochet fermé en −3, on colorie à gauche |
+| x > 3 | non (3 > 3 est faux) | crochet en 3 tourné vers l'extérieur, on colorie à droite |
+| x ≥ 3 | oui | crochet en 3 tourné vers les solutions, on colorie à droite |
+| x < −3 | non | crochet en −3 tourné vers l'extérieur, on colorie à gauche |
+| x ≤ −3 | oui | crochet en −3 tourné vers les solutions, on colorie à gauche |
 
-Du côté de l'infini, le crochet est toujours ouvert.
+*Astuce.* Pour savoir de quel côté colorier, on teste une valeur : pour x > 3, 5 convient, donc on colorie du côté de 5.
 
 ## 7. Résoudre un problème {#7-problemes}
 
 **Méthode.** 1) Choisir l'inconnue et préciser ce qu'elle représente. 2) Traduire l'énoncé par une équation ou une inéquation. 3) Résoudre. 4) **Revenir à la question** : interpréter la solution dans le contexte (nombre entier, unité) et conclure par une phrase.
 
-*Exemple.* Un abonnement coûte 12 € par mois plus 3 € par séance ; on dispose de 30 €. Soit x le nombre de séances : 12 + 3x ≤ 30, donc 3x ≤ 18, donc x ≤ 6. On peut faire au maximum **6 séances**.
+*Exemple.* Une séance de cinéma coûte 8 € ; on dispose de 50 €. Soit x le nombre de séances : 8x ≤ 50, donc x ≤ 50 / 8, soit x ≤ 6,25. Comme x est un nombre entier, on peut voir au maximum **6 séances**.
 
 ## Exercices {#exercices}
 
@@ -118,10 +118,10 @@ Du côté de l'infini, le crochet est toujours ouvert.
 8. Dans 7x − 2 = 3x + 10, nommer l'inconnue, les membres et le coefficient de x dans le premier membre.
 9. Le nombre 3 est-il solution de 2x + 1 = x + 4 ?
 10. Résoudre −2x < 6.
-11. Résoudre x + 4 ≥ 1 et écrire l'intervalle des solutions.
+11. Résoudre 4x ≥ −12 et représenter les solutions sur une droite graduée.
 12. Résoudre −x ≤ 5.
-13. Résoudre 3x − 2 > 7, écrire l'intervalle et le représenter.
-14. Problème de l'abonnement (voir §7) avec 12 € + 3 € par séance et 30 € de budget.
+13. Résoudre 3x > 9 et représenter les solutions sur une droite graduée.
+14. Une salle de sport facture 3 € la séance. Léo dispose de 20 €. Combien de séances au maximum peut-il faire ?
 15. Vrai ou faux : si −4x > 8 alors x > −2.
 
 *Les corrigés détaillés figurent dans le référentiel NEORYS (activités E01 à E15).*

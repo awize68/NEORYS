@@ -66,27 +66,27 @@ assessments:
       - id: A1-Q5
         points: 5
         type: inequation
-        statement: "Résoudre l'inéquation -3x + 1 < 7. Donner l'ensemble des solutions sous forme d'intervalle et le représenter sur une droite graduée."
-        math: { relation: "-3*x + 1 < 7" }
-        expected: { solution: "x > -2", interval: "]-2;+oo[" }
-        worked_solution: ["-3*x + 1 < 7", "-3*x < 6", "x > -2"]
+        statement: "Résoudre l'inéquation -3x < 6. Représenter l'ensemble des solutions sur une droite graduée."
+        math: { relation: "-3*x < 6" }
+        expected: { solution: "x > -2", number_line: { bound: "-2", closed: false, side: right } }
+        worked_solution: ["-3*x < 6", "x > 6/(-3)", "x > -2"]
         competencies: [{ id: C5, role: main }, { id: C6, role: main }]
-        discriminates: [M01, M02, M05]
+        discriminates: [M02, M05]
         rubric:
           - { points: 3, criterion: "résolution avec changement de sens" }
-          - { points: 1, criterion: "intervalle correct" }
-          - { points: 1, criterion: "représentation correcte" }
+          - { points: 1, criterion: "borne -2 exclue sur la droite graduée" }
+          - { points: 1, criterion: "solutions du bon côté de la borne" }
 
       - id: A1-Q6
         points: 4
         type: problem
-        statement: "Piscine : tarif A, 5 € l'entrée ; tarif B, abonnement de 20 € puis 2 € l'entrée. À partir de combien d'entrées le tarif B est-il strictement plus avantageux ?"
-        math: { relation: "20 + 2*x < 5*x" }
-        expected: { solution: "x > 20/3", context_answer: 7, context_rule: min_integer }
-        worked_solution: ["20 + 2*x < 5*x", "20 < 3*x", "x > 20/3"]
+        statement: "Un club de natation facture 6 € la séance. Inès veut dépenser au plus 45 € ce trimestre. Écrire une inéquation, la résoudre et dire combien de séances elle peut faire au maximum."
+        math: { relation: "6*x <= 45" }
+        expected: { solution: "x <= 15/2", context_answer: 7, context_rule: max_integer }
+        worked_solution: ["6*x <= 45", "x <= 45/6"]
         competencies: [{ id: C1, role: main }, { id: C5, role: secondary }, { id: C6, role: main }]
         discriminates: [M07]
         rubric:
           - { points: 1, criterion: "mise en inéquation" }
           - { points: 2, criterion: "résolution" }
-          - { points: 1, criterion: "conclusion entière dans le contexte (7 entrées)" }
+          - { points: 1, criterion: "conclusion entière dans le contexte (7 séances)" }

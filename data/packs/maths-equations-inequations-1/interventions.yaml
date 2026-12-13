@@ -72,15 +72,16 @@ interventions:
     success_rule: all_correct
 
   - id: I05
-    label: Fiche intervalle et droite graduée
+    label: Représenter les solutions sur une droite graduée
     kind: visual_representation
     targets: [M05]
     priority: 1
     duration_min: 4
     explanation: |
-      Le crochet est « tourné vers » les solutions quand la borne est incluse (≤, ≥) et
-      « tourné vers l'extérieur » quand elle est exclue (<, >). x > 3 : ]3 ; +∞[. x ≥ 3 : [3 ; +∞[.
-      Du côté de l'infini, le crochet est toujours ouvert.
+      Sur la droite graduée, on colorie les solutions. La borne est incluse pour ≤ et ≥ :
+      le crochet est tourné vers les solutions. Elle est exclue pour < et > : le crochet est
+      tourné vers l'extérieur. Exemple : pour x > 3, 3 n'est pas solution (3 > 3 est faux),
+      donc la borne 3 est exclue.
     activities: []
     verification: [V04]
     success_rule: all_correct

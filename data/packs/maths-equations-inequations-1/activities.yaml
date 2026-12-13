@@ -2,7 +2,9 @@
 #
 # Champs clés :
 #   math.relation   : énoncé mathématique en syntaxe SymPy (x inconnue réelle). Vérifié par tools/validate_pack.py.
-#   expected        : réponse attendue (solution, ensemble, intervalle, booléen, entier de contexte).
+#   expected        : réponse attendue (solution, représentation sur la droite graduée, booléen, entier de contexte).
+#                     number_line = { bound: borne, closed: borne incluse ?, side: right|left (côté des solutions) }.
+#   Niveau 3e (cycle 4) : inéquations du type ax ⩾ b, solutions représentées sur une droite graduée (pas d'intervalles).
 #   worked_solution : corrigé ligne à ligne ; chaque ligne est vérifiée équivalente à la précédente.
 #   competencies    : compétences observées, avec un rôle (main = principale, secondary = secondaire).
 #   role            : practice | discriminating | remediation | verification
@@ -129,7 +131,7 @@ activities:
     type: inequation
     statement: "Résoudre l'inéquation -2x < 6."
     math: { relation: "-2*x < 6" }
-    expected: { solution: "x > -3", interval: "]-3;+oo[" }
+    expected: { solution: "x > -3", number_line: { bound: "-3", closed: false, side: right } }
     worked_solution: ["-2*x < 6", "x > 6/(-2)", "x > -3"]
     competencies: [{ id: C5, role: main }]
     difficulty: 2
@@ -137,23 +139,23 @@ activities:
     discriminates: [M02]
 
   - id: E11
-    title: Inéquation à une étape et intervalle
+    title: Coefficient positif, second membre négatif
     type: inequation
-    statement: "Résoudre l'inéquation x + 4 ≥ 1 et donner l'ensemble des solutions sous forme d'intervalle."
-    math: { relation: "x + 4 >= 1" }
-    expected: { solution: "x >= -3", interval: "[-3;+oo[" }
-    worked_solution: ["x + 4 >= 1", "x >= 1 - 4", "x >= -3"]
+    statement: "Résoudre l'inéquation 4x ≥ -12 et représenter les solutions sur une droite graduée."
+    math: { relation: "4*x >= -12" }
+    expected: { solution: "x >= -3", number_line: { bound: "-3", closed: true, side: right } }
+    worked_solution: ["4*x >= -12", "x >= -12/4", "x >= -3"]
     competencies: [{ id: C5, role: main }, { id: C6, role: secondary }]
     difficulty: 1
     role: practice
-    discriminates: [M01, M05]
+    discriminates: [M05]
 
   - id: E12
     title: Coefficient -1
     type: inequation
     statement: "Résoudre l'inéquation -x ≤ 5."
     math: { relation: "-x <= 5" }
-    expected: { solution: "x >= -5", interval: "[-5;+oo[" }
+    expected: { solution: "x >= -5", number_line: { bound: "-5", closed: true, side: right } }
     worked_solution: ["-x <= 5", "x >= -5"]
     competencies: [{ id: C5, role: main }]
     difficulty: 1
@@ -163,22 +165,22 @@ activities:
   - id: E13
     title: Résoudre et représenter
     type: inequation
-    statement: "Résoudre l'inéquation 3x - 2 > 7, écrire l'ensemble des solutions sous forme d'intervalle et le représenter sur une droite graduée."
-    math: { relation: "3*x - 2 > 7" }
-    expected: { solution: "x > 3", interval: "]3;+oo[" }
-    worked_solution: ["3*x - 2 > 7", "3*x > 9", "x > 3"]
+    statement: "Résoudre l'inéquation 3x > 9 et représenter les solutions sur une droite graduée."
+    math: { relation: "3*x > 9" }
+    expected: { solution: "x > 3", number_line: { bound: "3", closed: false, side: right } }
+    worked_solution: ["3*x > 9", "x > 9/3", "x > 3"]
     competencies: [{ id: C5, role: main }, { id: C6, role: main }]
-    difficulty: 2
+    difficulty: 1
     role: practice
-    discriminates: [M01, M05]
+    discriminates: [M05]
 
   - id: E14
     title: "Problème : abonnement"
     type: problem
-    statement: "Une salle de sport propose un abonnement à 12 € par mois plus 3 € par séance. Léo dispose de 30 € par mois. Combien de séances au maximum peut-il faire dans le mois ? Écrire l'inéquation, la résoudre et conclure."
-    math: { relation: "12 + 3*x <= 30" }
-    expected: { solution: "x <= 6", context_answer: 6, context_rule: max_integer }
-    worked_solution: ["12 + 3*x <= 30", "3*x <= 18", "x <= 6"]
+    statement: "Une salle de sport facture 3 € la séance. Léo dispose de 20 € pour le mois. Combien de séances au maximum peut-il faire ? Écrire l'inéquation, la résoudre et conclure par une phrase."
+    math: { relation: "3*x <= 20" }
+    expected: { solution: "x <= 20/3", context_answer: 6, context_rule: max_integer }
+    worked_solution: ["3*x <= 20", "x <= 20/3"]
     competencies: [{ id: C1, role: main }, { id: C5, role: secondary }, { id: C6, role: main }]
     difficulty: 3
     role: practice
@@ -224,7 +226,7 @@ activities:
     type: inequation
     statement: "Comparer 2x < 6 et -2x < 6. Pour chacune, tester x = 0 et x = -4, puis placer les solutions sur une droite graduée. Que remarques-tu ?"
     math: { relation: "-2*x < 6" }
-    expected: { solution: "x > -3", interval: "]-3;+oo[" }
+    expected: { solution: "x > -3", number_line: { bound: "-3", closed: false, side: right } }
     worked_solution: ["-2*x < 6", "x > -3"]
     competencies: [{ id: C5, role: main }]
     difficulty: 1
@@ -260,7 +262,7 @@ activities:
     type: inequation
     statement: "Résoudre l'inéquation -5x ≥ 15."
     math: { relation: "-5*x >= 15" }
-    expected: { solution: "x <= -3", interval: "]-oo;-3]" }
+    expected: { solution: "x <= -3", number_line: { bound: "-3", closed: true, side: left } }
     worked_solution: ["-5*x >= 15", "x <= 15/(-5)", "x <= -3"]
     competencies: [{ id: C5, role: main }]
     difficulty: 1
@@ -268,11 +270,11 @@ activities:
     discriminates: [M02]
 
   - id: V04
-    title: "Vérification : notation d'intervalle"
-    type: interval_notation
-    statement: "Écrire sous forme d'intervalle l'ensemble des nombres x tels que x > -1."
+    title: "Vérification : représenter sur la droite graduée"
+    type: number_line
+    statement: "Représenter sur une droite graduée les nombres x tels que x > -1 (attention à la borne)."
     math: { relation: "x > -1" }
-    expected: { solution: "x > -1", interval: "]-1;+oo[" }
+    expected: { solution: "x > -1", number_line: { bound: "-1", closed: false, side: right } }
     competencies: [{ id: C6, role: main }]
     difficulty: 1
     role: verification
@@ -318,10 +320,10 @@ activities:
   - id: V08
     title: "Vérification : conclure dans le contexte"
     type: problem
-    statement: "Un taxi facture 15 € de prise en charge plus 4 € par kilomètre. Avec 50 €, combien de kilomètres entiers peut-on parcourir au maximum ?"
-    math: { relation: "15 + 4*x <= 50" }
+    statement: "Un vélo en location coûte 4 € par heure. Avec 35 €, combien d'heures entières peut-on le louer au maximum ?"
+    math: { relation: "4*x <= 35" }
     expected: { solution: "x <= 35/4", context_answer: 8, context_rule: max_integer }
-    worked_solution: ["15 + 4*x <= 50", "4*x <= 35", "x <= 35/4"]
+    worked_solution: ["4*x <= 35", "x <= 35/4"]
     competencies: [{ id: C6, role: main }, { id: C5, role: secondary }]
     difficulty: 2
     role: verification

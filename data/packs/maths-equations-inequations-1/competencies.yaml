@@ -1,5 +1,5 @@
 # Compétences du chapitre (objet Competency).
-# Liste figée pour le PoC : C1 à C6 du cahier des charges v1 (section 2.1).
+# Liste figée pour le PoC : C1 à C6 du cahier des charges v1 (section 2.1), adaptée au collège (3e).
 # Les nombres relatifs « purs » sont traités comme prérequis (P1) ; C4 porte sur leur usage
 # DANS la résolution (signes lors des opérations inverses).
 
@@ -52,7 +52,7 @@ competencies:
 
   - id: C5
     label: Résoudre une inéquation du premier degré
-    description: "Isoler l'inconnue en respectant les règles de conservation de l'inégalité, en particulier le changement de sens lors d'une multiplication ou division par un nombre négatif."
+    description: "Résoudre une inéquation du type ax ⩾ b (ou <, >, ≤) en respectant les règles de conservation de l'inégalité, en particulier le changement de sens lors d'une division par un nombre négatif (programme de 3e)."
     observable_criteria:
       - "Change le sens de l'inégalité lors d'une division par un nombre négatif, et seulement dans ce cas."
       - "Obtient l'ensemble des solutions correct."
@@ -62,9 +62,9 @@ competencies:
 
   - id: C6
     label: Interpréter et représenter une solution
-    description: "Exprimer un ensemble de solutions sous forme d'intervalle, le représenter sur une droite graduée, vérifier une valeur et interpréter la solution dans le contexte d'un problème."
+    description: "Représenter l'ensemble des solutions d'une inéquation sur une droite graduée, vérifier si une valeur est solution et interpréter la solution dans le contexte d'un problème."
     observable_criteria:
-      - "Écrit l'intervalle avec les bons crochets (borne incluse ou exclue)."
+      - "Représente la borne correctement (incluse ou exclue) et les solutions du bon côté."
       - "Vérifie si une valeur donnée est solution."
       - "Donne une réponse cohérente avec le contexte (nombre entier, unité)."
     concepts: [K11, K12, K13]

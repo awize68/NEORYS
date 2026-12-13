@@ -3,7 +3,7 @@
 
 Ce script n'est PAS le backend. C'est un outil de conception qui :
   1. vérifie la cohérence du pack (identifiants uniques, références valides) ;
-  2. vérifie avec SymPy chaque énoncé, corrigé, intervalle et réponse de contexte ;
+  2. vérifie avec SymPy chaque énoncé, corrigé, représentation sur la droite graduée et réponse de contexte ;
   3. rejoue les traces des élèves fictifs avec les règles du moteur pédagogique
      (équivalence ligne à ligne, détecteurs d'erreurs types, preuves, maîtrise, diagnostics,
      décisions du tuteur) et vérifie qu'elles produisent les résultats annotés ;
@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import copy
 import math
-import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -70,15 +69,13 @@ def answer_set(ans) -> object:
     return solset(rel)
 
 
-INTERVAL_RE = re.compile(r"^\s*([\[\]])\s*(.+?)\s*;\s*(.+?)\s*([\[\]])\s*$")
-
-
-def parse_interval(s: str):
-    m = INTERVAL_RE.match(s)
-    if not m:
-        raise ValueError(f"intervalle illisible : {s}")
-    lb, a, b, rb = m.groups()
-    return Interval(parse(a), parse(b), left_open=(lb == "]"), right_open=(rb == "["))
+def number_line_set(nl: dict):
+    """Représentation sur la droite graduée -> ensemble.
+    nl = {bound: borne, closed: borne incluse ?, side: right|left (côté colorié)}."""
+    b = parse(nl["bound"])
+    if nl["side"] == "right":
+        return Interval(b, oo, left_open=not nl["closed"])
+    return Interval(-oo, b, right_open=not nl["closed"])
 
 
 def linear_form(rel):
@@ -219,7 +216,7 @@ def check_item_math(it):
     t, rel_s, exp = it["type"], it["math"]["relation"], it["expected"]
     rel = parse_rel(rel_s)
     target = solset(rel)
-    if t in ("equation", "inequation", "problem", "interval_notation"):
+    if t in ("equation", "inequation", "problem", "number_line"):
         if answer_set(exp["solution"]) != target:
             fail(f"{it['id']} : solution attendue {exp['solution']} ≠ {target}")
         ws = it.get("worked_solution", [])
@@ -229,8 +226,8 @@ def check_item_math(it):
             for i in range(1, len(ws)):
                 if solset(parse_rel(ws[i])) != solset(parse_rel(ws[i - 1])):
                     fail(f"{it['id']} : corrigé non équivalent ligne {i} ({ws[i]})")
-        if "interval" in exp and parse_interval(exp["interval"]) != target:
-            fail(f"{it['id']} : intervalle {exp['interval']} ≠ {target}")
+        if "number_line" in exp and number_line_set(exp["number_line"]) != target:
+            fail(f"{it['id']} : droite graduée {exp['number_line']} ≠ {target}")
         if "context_answer" in exp and integer_answer(target, exp["context_rule"]) != exp["context_answer"]:
             fail(f"{it['id']} : réponse de contexte {exp['context_answer']} incorrecte")
     elif t == "verification":
@@ -279,7 +276,7 @@ def evaluate(ev, it, miscs):
     t = it["type"]
     res = {"correct": False, "misconception": None, "detector": None, "rupture_line": None,
            "with_steps": bool(ev.get("steps")), "core_correct": False}
-    if t in ("equation", "inequation", "problem", "interval_notation"):
+    if t in ("equation", "inequation", "problem", "number_line"):
         target = solset(parse_rel(it["math"]["relation"]))
         if ev.get("steps"):
             lines = ev["steps"]
@@ -298,12 +295,12 @@ def evaluate(ev, it, miscs):
                 res["misconception"], res["detector"] = detect_signature(miscs, it["math"]["relation"], final)
         res["core_correct"] = final == target
         ok = res["core_correct"]
-        # contrôle de notation : l'intervalle saisi est comparé à la réponse de l'élève lui-même
-        if ev.get("interval"):
-            iv = parse_interval(ev["interval"])
-            if iv != final:
+        # contrôle de représentation : la droite graduée saisie est comparée à la réponse de l'élève lui-même
+        if ev.get("number_line"):
+            drawn = number_line_set(ev["number_line"])
+            if drawn != final:
                 ok = False
-                flipped = (iv.start == final.inf and iv.end == final.sup)
+                flipped = (drawn.inf == final.inf and drawn.sup == final.sup)  # même borne, même côté
                 if flipped and res["misconception"] is None:
                     res["misconception"], res["detector"] = "M05", "notation"
         # contrôle de contexte

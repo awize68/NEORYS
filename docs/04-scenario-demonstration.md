@@ -64,19 +64,19 @@ x = 25/3
 Puis, sur −2x < 6, Tom écrit `x < 6/(−2)` puis `x < −3`.
 - [Règle] Rupture en ligne 1 ; transformation fautive « diviser par un négatif sans changer le sens » : **M02 reconnue**.
 
-**Sami** réussit tout, mais note [3 ; +∞[ pour x > 3.
-- [Règle] L'intervalle ne correspond pas à sa propre réponse ; crochet inversé sur la borne : **M05 reconnue**.
+**Sami** réussit tout, mais sur la droite graduée de 3x > 9, il représente la borne 3 comme incluse.
+- [Règle] Sa représentation ne correspond pas à sa propre réponse x > 3 ; même borne, même côté, mais borne incluse : **M05 reconnue**.
 
 **Étape 6. Le tableau de bord après la séance 1.**
 *Écran : Vue classe.*
 
 | | C1 | C2 | C3 | C4 | C5 | C6 |
 |---|---|---|---|---|---|---|
-| Inès | non observée | **fragile** | en cours | **fragile** | en cours | en cours |
+| Inès | non observée | **fragile** | en cours | **fragile** | maîtrisée | en cours |
 | Tom | non observée | en cours | maîtrisée | en cours | **fragile** | en cours |
 | Sami | non observée | en cours | maîtrisée | en cours | maîtrisée | **fragile** |
 
-Erreurs types de la classe : M01 (1 élève, 3 occurrences), M02 (1 élève), M05 (1 élève).
+Erreurs types de la classe : M01 (1 élève, 2 occurrences), M02 (1 élève), M05 (1 élève).
 Bandeau : « C1 n'a pas encore été observée. Aucune activité discriminante n'existe pour C1. »
 > Message : « Trois élèves, trois situations différentes, et aucune note globale. »
 
@@ -87,9 +87,9 @@ Bandeau : « C1 n'a pas encore été observée. Aucune activité discriminante n
 
 | Élève | Hypothèse | Confiance | Décision | Pourquoi |
 |---|---|---|---|---|
-| Inès | M01 transposition sans changement de signe | **haute** (3 occurrences : E01, E06, E11) | Intervention **I01 La balance** | Hypothèse confirmée : on remédie directement. |
+| Inès | M01 transposition sans changement de signe | **haute** (2 occurrences : E01, E06) | Intervention **I01 La balance** | Hypothèse confirmée : on remédie directement. |
 | Tom | M02 sens de l'inégalité | **moyenne** (1 occurrence) | Question discriminante **E12** (−x ≤ 5) | Une seule erreur : on vérifie avant de remédier. |
-| Sami | M05 crochet d'intervalle | **moyenne** (1 occurrence) | Question discriminante **V04** | Une seule erreur : on vérifie avant de remédier. |
+| Sami | M05 borne mal représentée | **moyenne** (1 occurrence) | Question discriminante **V04** | Une seule erreur : on vérifie avant de remédier. |
 
 - [Règle] Toutes ces décisions viennent de la politique du tuteur du pack. Le texte « Pourquoi » est produit par les règles.
 > Message : « Le tuteur ne choisit que parmi des interventions validées par l'enseignant. »
@@ -106,7 +106,7 @@ Bandeau : « C1 n'a pas encore été observée. Aucune activité discriminante n
 - Vérification : V03 (−5x ≥ 15 → x ≤ −3) juste ; E15 (vrai/faux) « faux », juste. M02 passe **en résolution**.
 
 **Étape 10. Sami : l'hypothèse est écartée.**
-Sami écrit correctement ]−1 ; +∞[.
+Sami représente correctement x > −1 : borne −1 exclue, solutions à droite.
 - [Règle] Diagnostic M05 **écarté** : probable étourderie. Aucune remédiation n'est déclenchée.
 > Message : « Le système sait aussi dire qu'il s'est trompé de piste. C'est ce qui le rend digne de confiance. »
 
@@ -117,12 +117,12 @@ Sami écrit correctement ]−1 ; +∞[.
 
 **Étape 12. Importer le contrôle.**
 *Écran : Évaluations.* Mme Martin dépose `controle-equations.docx`.
-- [IA] Découpage en 6 questions, barème lu, compétences proposées pour chaque question avec une justification (« Q5 : division par −3, changement de sens attendu → C5 ; intervalle → C6 »).
+- [IA] Découpage en 6 questions, barème lu, compétences proposées pour chaque question avec une justification (« Q5 : division par −3, changement de sens attendu → C5 ; représentation sur la droite graduée → C6 »).
 - [Enseignant] Validation de la table ; affichage de la matrice de couverture (C5 et C6 pèsent le plus).
 
 **Étape 13. Résultats du contrôle.**
 Les réponses des trois élèves sont analysées par le même moteur.
-- Inès réussit Q2 et Q3 (transpositions correctes) : M01 passe à **résolu**. Mais sur Q6 elle trouve x > 20/3 sans conclure : **M07** ouverte, et le tuteur propose l'activité E14.
+- Inès réussit Q2 et Q3 (transpositions correctes) : M01 passe à **résolu**. Mais sur Q6 elle trouve x ≤ 45/6 sans conclure : **M07** ouverte, et le tuteur propose l'activité E14.
 - Tom réussit Q5 avec le changement de sens : M02 **résolu**.
 - Sami réussit tout.
 

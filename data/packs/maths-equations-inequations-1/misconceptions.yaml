@@ -6,7 +6,7 @@
 #                       suivante de l'élève, l'erreur type est reconnue à cette étape.
 #   - answer_signature: quand l'élève ne donne que la réponse finale, on compare sa réponse à
 #                       la réponse que produirait l'erreur type sur l'énoncé.
-#   - notation        : contrôle de forme (crochets d'intervalle, etc.).
+#   - notation        : contrôle de forme (borne incluse ou exclue sur la droite graduée, etc.).
 #   - context         : contrôle de cohérence avec l'énoncé (réponse entière attendue...).
 # Le LLM n'intervient pas dans la détection ; il sert à formuler l'explication pour l'élève
 # et à proposer une hypothèse quand AUCUN détecteur ne correspond (statut: proposed, provenance: ai).
@@ -62,13 +62,13 @@ misconceptions:
     related_prerequisites: [P1]
 
   - id: M05
-    label: Crochet d'intervalle mal orienté
-    description: "x > 3 est noté [3 ; +∞[ au lieu de ]3 ; +∞[ (ou l'inverse pour ≥)."
-    example: { from: "x > 3", to: "[3;+oo[" }
+    label: Borne mal représentée sur la droite graduée
+    description: "Pour x > 3, la borne 3 est représentée comme incluse (crochet tourné vers les solutions) alors qu'elle est exclue ; ou l'inverse pour x ≥ 3."
+    example: { from: "x > 3", to: "borne 3 incluse" }
     competencies: [C6]
     detectors:
-      - { type: notation, rule: interval_bracket_flip }
-    likely_cause: "Confusion entre inégalité stricte et large dans la notation."
+      - { type: notation, rule: number_line_bound_flip }
+    likely_cause: "Confusion entre inégalité stricte et large au moment de représenter."
     interventions: [I05]
 
   - id: M06
@@ -84,8 +84,8 @@ misconceptions:
 
   - id: M07
     label: Solution non interprétée dans le contexte
-    description: "Dans un problème de dénombrement, l'élève donne x > 20/3 sans conclure « à partir de 7 »."
-    example: { from: "20 + 2*x < 5*x", to: "x > 20/3" }
+    description: "Dans un problème de dénombrement, l'élève donne x ≤ 15/2 sans conclure « 7 séances au maximum »."
+    example: { from: "6*x <= 45", to: "x <= 15/2" }
     competencies: [C6]
     detectors:
       - { type: context, rule: integer_answer_expected }
