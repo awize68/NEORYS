@@ -69,13 +69,13 @@ cd ~/neorys
 
 La configuration est dans `backend/.env` (copié de [backend/.env.example](backend/.env.example)) : base sur `localhost`, `LLM_PROVIDER=ollama`, `OLLAMA_BASE_URL`. Depuis Windows, ouvrir `http://<IP de la VM>:5173` (`hostname -I` dans la VM).
 
-**Mémoire.** Mesuré sur la démo : PostgreSQL environ 130 Mo, l'API environ 140 Mo (un peu plus pendant la lecture d'un PDF), le serveur de développement Vite environ 210 Mo, soit **moins de 0,5 Go pour NEORYS**, plus le système de la VM (environ 0,5 Go pour Ubuntu Server, 2 Go avec un bureau). Une VM de 3 à 4 Go suffit donc ; la mémoire rendue à Windows profite au modèle, qui a besoin de 3 à 4 Go pour `qwen3:4b`.
+**Mémoire.** Mesuré sur la démo : PostgreSQL environ 130 Mo, l'API environ 140 Mo (un peu plus pendant la lecture d'un PDF), le serveur de développement Vite environ 210 Mo, soit **moins de 0,5 Go pour NEORYS**, plus le système de la VM (environ 0,5 Go pour Ubuntu Server, 2 Go avec un bureau). Une VM de 3 à 4 Go suffit donc ; la mémoire rendue à Windows profite au modèle, qui occupe environ 7 Go avec `qwen3.5:9b` (3 à 4 Go avec `qwen3:4b`).
 
 ### Où tourne Ollama ?
 
 **Cas 1 : Ollama dans la même VM.** `./scripts/setup-ubuntu.sh --ollama` l'installe et télécharge le modèle de `backend/.env`. Garder `OLLAMA_BASE_URL=http://localhost:11434`. Il faut alors donner à la VM la mémoire du modèle (VM de 8 Go).
 
-**Cas 2 : Ollama dans WSL2 sous Windows, NEORYS dans une VM.** La VM doit joindre Ollama par l'IP de l'hôte Windows. Quatre réglages :
+**Cas 2 : Ollama sous Windows (installé directement ou dans WSL2), NEORYS dans une VM.** La VM doit joindre Ollama par l'IP de l'hôte Windows. Ollama installé directement sous Windows : variable d'environnement utilisateur `OLLAMA_HOST=0.0.0.0`, relancer Ollama, puis étapes 3 et 4. Ollama dans WSL2 : les quatre réglages.
 
 1. **Ollama écoute sur toutes les interfaces** (dans WSL ; il écoute par défaut sur 127.0.0.1 seulement) :
    ```bash
@@ -98,7 +98,7 @@ La configuration est dans `backend/.env` (copié de [backend/.env.example](backe
    ```
 3. **Pare-feu Windows** (PowerShell en administrateur) :
    ```powershell
-   New-NetFirewallRule -DisplayName "Ollama 11434" -Direction Inbound -Protocol TCP -LocalPort 11434 -Action Allow
+   New-NetFirewallRule -DisplayName "Ollama 11434" -Direction Inbound -Protocol TCP -LocalPort 11434 -Action Allow -Profile Any
    # en mode miroir, le pare-feu Hyper-V de WSL filtre aussi les entrées :
    New-NetFirewallHyperVRule -Name Ollama -DisplayName "Ollama 11434" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 11434
    ```
@@ -108,7 +108,8 @@ La configuration est dans `backend/.env` (copié de [backend/.env.example](backe
    curl http://10.0.2.2:11434/api/tags             # VirtualBox en NAT : l'hôte est toujours 10.0.2.2
    curl http://<IP Wi-Fi ou Ethernet de Windows>:11434/api/tags   # VM en pont : IP donnée par `ipconfig`
    ```
-   La bonne adresse est celle qui renvoie la liste des modèles (JSON avec `qwen3:4b`). Puis `OLLAMA_BASE_URL=http://<cette IP>:11434` dans `backend/.env`, et relancer `./scripts/dev.sh`.
+   **Le `ping` passe mais `curl` reste sans réponse ?** C'est presque toujours le pare-feu de Windows : il laisse passer le ping mais bloque le port 11434, surtout si le réseau Wi-Fi est classé « Public ». Créer la règle de l'étape 3 avec `-Profile Any` (Ollama installé directement sous Windows : la première commande suffit ; Ollama dans WSL : les deux), puis vérifier qu'Ollama écoute sur toutes les interfaces : `netstat -ano | findstr 11434` doit montrer `0.0.0.0:11434` (sinon variable `OLLAMA_HOST=0.0.0.0` côté Windows, puis relancer Ollama).
+   La bonne adresse est celle qui renvoie la liste des modèles (JSON avec `qwen3.5:9b`). Puis `OLLAMA_BASE_URL=http://<cette IP>:11434` dans `backend/.env`, et relancer `./scripts/dev.sh`.
 
 Pour vérifier depuis NEORYS : `cd backend && .venv/bin/python -m app.cli eval-extraction --provider ollama`.
 
@@ -141,11 +142,11 @@ Sur un portable sans carte graphique dédiée (une puce Intel UHD n'est pas util
 1. **Installer Ollama sous Windows, nativement** (pas dans Docker : on économise la mémoire de WSL2). Télécharger l'installateur sur [ollama.com/download](https://ollama.com/download) ; Ollama démarre tout seul dans la barre des tâches et écoute sur le port 11434.
 2. Dans **PowerShell**, télécharger le modèle et vérifier :
    ```powershell
-   ollama pull qwen3:4b
-   ollama run qwen3:4b "Dis bonjour en une phrase." --think=false
+   ollama pull qwen3.5:9b
+   ollama run qwen3.5:9b "Dis bonjour en une phrase." --think=false
    curl.exe http://localhost:11434/api/tags
    ```
-3. Dans `.env` : `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen3:4b`, `OLLAMA_BASE_URL=http://host.docker.internal:11434` (le conteneur joint ainsi l'Ollama de Windows), puis `docker compose up`.
+3. Dans `.env` : `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen3.5:9b`, `OLLAMA_BASE_URL=http://host.docker.internal:11434` (le conteneur joint ainsi l'Ollama de Windows), puis `docker compose up`.
 4. Vérifier que le backend voit Ollama :
    ```bash
    docker compose exec backend python -c "import httpx; print(httpx.get('http://host.docker.internal:11434/api/tags').text)"
@@ -156,14 +157,18 @@ Sur un portable sans carte graphique dédiée (une puce Intel UHD n'est pas util
 
 | Machine | Modèle conseillé | Mémoire utilisée | Usage |
 |---|---|---|---|
-| CPU seul, 8 à 16 Go de RAM (cas d'un portable Intel UHD) | `qwen3:4b` | environ 3 à 4 Go avec un contexte de 8192 | défaut |
-| CPU seul, 16 Go et plus, ou pour une évaluation ponctuelle | `qwen3:8b` | environ 6 à 7 Go | plus juste, deux fois plus lent |
-| Carte graphique 8 à 12 Go | `qwen3:8b` ou `qwen3:14b` | dans la mémoire vidéo | rapide |
+| Cas général, 14 Go de RAM et plus | `qwen3.5:9b` | environ 7 Go avec un contexte de 8192 | **défaut** |
+| Machine modeste (8 Go de RAM, CPU lent) | `qwen3:4b` | environ 3 à 4 Go | repli, deux fois plus rapide, moins juste |
+| Carte graphique 8 à 12 Go | `qwen3.5:9b` | dans la mémoire vidéo | rapide |
 | Carte graphique 24 Go et plus | `qwen3:32b` | dans la mémoire vidéo | proche d'un grand modèle |
 
-Avec 14 Go de RAM partagés entre Windows, Docker (WSL2) et PostgreSQL, rester sur `qwen3:4b` au quotidien et fermer les applications lourdes pendant une analyse. On peut plafonner la mémoire de WSL2 dans `%UserProfile%\.wslconfig` (`[wsl2]` puis `memory=6GB`) pour en laisser à Ollama.
+Avec 14 Go de RAM partagés entre Windows, Docker (WSL2) et PostgreSQL, fermer les applications lourdes pendant une analyse, et passer à `qwen3:4b` si la machine sature (`OLLAMA_MODEL=qwen3:4b`). On peut plafonner la mémoire de WSL2 dans `%UserProfile%\.wslconfig` (`[wsl2]` puis `memory=6GB`) pour en laisser à Ollama.
 
 **Ce qui change avec un petit modèle.** Le mode « thinking » de Qwen3 est désactivé (`OLLAMA_THINK=false`) et le contexte fixé à 8192 jetons. L'extraction est **découpée** : le document est coupé en morceaux d'environ 5 000 caractères et chaque morceau est interrogé trois fois (objectifs, compétences et prérequis ; définitions, notions et erreurs types ; méthodes, exemples et exercices), avec un schéma JSON restreint passé à Ollama. Une réponse qui ne respecte pas le schéma est renvoyée au modèle avec la liste des erreurs, deux fois au plus ; si elle reste invalide, ce morceau est sauté et signalé. Le cours de démonstration demande 6 appels, le corpus complet 36. Sur CPU, compter **une à trois minutes par appel** (ordre de grandeur, à mesurer sur votre machine) : l'analyse tourne en tâche de fond et l'écran affiche « appel 3 sur 6 ». `LLM_TIMEOUT_SECONDS` (600 par défaut) borne la durée d'un appel.
+
+**Qwen 3.5 et le schéma JSON.** Avec la famille Qwen 3.5 et la réflexion désactivée, plusieurs versions d'Ollama ignorent le schéma passé dans `format` sur `/api/chat`, alors qu'elles le respectent sur `/api/generate` ([ollama#14645](https://github.com/ollama/ollama/issues/14645), corrigé d'après les rapports vers la version 0.31.2). NEORYS appelle donc `/api/generate` par défaut (`OLLAMA_ENDPOINT=generate`) ; une réponse qui ne serait malgré tout pas du JSON valide est renvoyée au modèle pour correction. Version d'Ollama : `ollama --version`.
+
+**Plus tard (non implémenté).** `bge-m3` (plongements de 1 024 dimensions, déjà présent sur certains postes) remplira la colonne `resource_chunk.embedding` (pgvector) pour la recherche sémantique dans les ressources ; la vision de `qwen3.5:9b` servira à lire les PDF scannés, aujourd'hui refusés avec un message clair.
 
 ### Voie 2 : une API compatible OpenAI
 
@@ -183,7 +188,7 @@ La sortie structurée passe par `response_format` (schéma JSON) ; si le service
 
 ```bash
 docker compose exec backend python -m app.cli eval-extraction --provider ollama              # cours de démo, ~6 appels
-docker compose exec backend python -m app.cli eval-extraction --provider ollama --model qwen3:8b
+docker compose exec backend python -m app.cli eval-extraction --provider ollama --model qwen3:4b
 docker compose exec backend python -m app.cli eval-corpus --provider ollama --json /tmp/corpus.json   # 10 documents, ~36 appels
 docker compose exec backend python -m app.cli eval-corpus --provider openai_compat
 ```

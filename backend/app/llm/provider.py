@@ -184,7 +184,8 @@ def get_provider(name: str | None = None, *, record: bool = False, model: str | 
         from app.llm.ollama_provider import OllamaProvider
 
         provider = OllamaProvider(base_url=s.ollama_base_url, model=model or s.ollama_model, num_ctx=s.ollama_num_ctx,
-                                  repairs=s.llm_repairs, timeout_s=s.llm_timeout_seconds, think=s.ollama_think)
+                                  repairs=s.llm_repairs, timeout_s=s.llm_timeout_seconds, think=s.ollama_think,
+                                  endpoint=s.ollama_endpoint)
         return RecordingProvider(provider, s.llm_recordings_dir) if record else provider
     if name == "openai_compat":
         from app.llm.openai_compat_provider import OpenAICompatProvider

@@ -21,43 +21,51 @@ def _ollama(handler, **kw) -> OllamaProvider:
     return OllamaProvider(client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
 
 
-def test_ollama_sends_schema_in_format_without_thinking():
+@pytest.mark.parametrize("endpoint", ["generate", "chat"])
+def test_ollama_sends_schema_in_format_without_thinking(endpoint):
     seen = {}
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen.update(json.loads(req.content))
         seen["url"] = str(req.url)
-        return httpx.Response(200, json={"message": {"content": json.dumps({"elements": []})}, "done_reason": "stop"})
+        text = json.dumps({"elements": []})
+        data = {"response": text} if endpoint == "generate" else {"message": {"content": text}}
+        return httpx.Response(200, json={**data, "done_reason": "stop"})
 
-    prov = _ollama(handler, base_url="http://host.docker.internal:11434/", model="qwen3:4b", num_ctx=8192)
+    prov = _ollama(handler, base_url="http://192.168.1.19:11434/", model="qwen3.5:9b", endpoint=endpoint)
     out, _ = LlmService(prov).run("extract_focused_notions", {"title": "t", "level": "n", "chunks": "[b001] x",
                                                               "kinds_help": "", "catalog": "", "example": ""})
     assert out.elements == []
-    assert seen["url"] == "http://host.docker.internal:11434/api/chat"
-    assert seen["model"] == "qwen3:4b" and seen["think"] is False and seen["stream"] is False
+    assert seen["url"] == f"http://192.168.1.19:11434/api/{endpoint}"
+    assert seen["model"] == "qwen3.5:9b" and seen["think"] is False and seen["stream"] is False
     assert seen["options"]["num_ctx"] == 8192
     fmt = seen["format"]
     assert "$defs" not in json.dumps(fmt)  # références incorporées
     assert fmt["properties"]["elements"]["items"]["properties"]["kind"]["enum"] == list(FOCUS_GROUPS["notions"])
-    assert seen["messages"][0]["role"] == "system"
+    if endpoint == "generate":
+        assert seen["system"].startswith("Tu aides") and "[b001] x" in seen["prompt"] and "messages" not in seen
+    else:
+        assert seen["messages"][0]["role"] == "system"
 
 
 def test_ollama_repairs_an_invalid_answer():
-    calls = []
+    prompts = []
 
     def handler(req: httpx.Request) -> httpx.Response:
         body = json.loads(req.content)
-        calls.append(body["messages"])
-        content = '{"elements": [{"kind": "fruit"}]}' if len(calls) == 1 else json.dumps({"elements": [
+        prompts.append(body["prompt"])
+        content = '{"elements": [{"kind": "fruit"}]}' if len(prompts) == 1 else json.dumps({"elements": [
             {"kind": "concept", "label": "Inconnue", "content": "", "source_block": "b001",
              "source_quote": "inconnue", "match_code": None}]})
-        return httpx.Response(200, json={"message": {"content": content}, "done_reason": "stop"})
+        return httpx.Response(200, json={"response": content, "done_reason": "stop"})
 
     out, _ = LlmService(_ollama(handler)).run("extract_focused_notions", {
         "title": "t", "level": "n", "chunks": "", "kinds_help": "", "catalog": "", "example": ""})
-    assert len(calls) == 2 and out.elements[0].label == "Inconnue"
-    repair = calls[1][-1]["content"]
-    assert calls[1][-2]["role"] == "assistant" and "ne respecte pas le schéma" in repair and "kind" in repair
+    assert len(prompts) == 2 and out.elements[0].label == "Inconnue"
+    # en mode generate, la conversation est mise à plat : consigne, réponse fautive, erreurs
+    assert prompts[1].startswith(prompts[0])
+    assert "--- Ta réponse précédente ---" in prompts[1] and '"fruit"' in prompts[1]
+    assert "ne respecte pas le schéma" in prompts[1] and "kind" in prompts[1].split("Correction demandée")[1]
 
 
 def test_ollama_gives_up_after_repairs_and_nothing_is_used():
@@ -65,7 +73,7 @@ def test_ollama_gives_up_after_repairs_and_nothing_is_used():
 
     def handler(req):
         n.append(1)
-        return httpx.Response(200, json={"message": {"content": '{"elements": [{"kind'}, "done_reason": "length"})
+        return httpx.Response(200, json={"response": '{"elements": [{"kind', "done_reason": "length"})
 
     with pytest.raises(LlmOutputInvalid, match="tronquée"):
         LlmService(_ollama(handler, repairs=1)).run("extract_focused_notions", {
@@ -125,15 +133,18 @@ def test_settings_accept_documented_variable_names(monkeypatch):
     from app.llm.provider import get_provider
 
     for k, v in {"LLM_PROVIDER": "ollama", "OLLAMA_BASE_URL": "http://host.docker.internal:11434",
-                 "OLLAMA_MODEL": "qwen3:8b", "LLM_TIMEOUT_SECONDS": "900"}.items():
+                 "OLLAMA_MODEL": "qwen3:4b", "LLM_TIMEOUT_SECONDS": "900"}.items():
         monkeypatch.setenv(k, v)
     get_settings.cache_clear()
     try:
         p = get_provider()
         assert isinstance(p, OllamaProvider) and p.small_model
-        assert p.base_url == "http://host.docker.internal:11434" and p.model == "qwen3:8b"
-        assert p.num_ctx == 8192 and p.think is False and p.timeout_s == 900
-        assert get_provider(model="qwen3:4b").model == "qwen3:4b"
+        assert p.base_url == "http://host.docker.internal:11434" and p.model == "qwen3:4b"
+        assert p.num_ctx == 8192 and p.think is False and p.timeout_s == 900 and p.endpoint == "generate"
+        assert get_provider(model="qwen3.5:9b").model == "qwen3.5:9b"
+        monkeypatch.delenv("OLLAMA_MODEL")
+        get_settings.cache_clear()
+        assert get_provider().model == "qwen3.5:9b"  # défaut
         monkeypatch.setenv("LLM_PROVIDER", "replay")
         get_settings.cache_clear()
         assert get_provider().name == "offline"
@@ -150,14 +161,14 @@ def _fake_qwen(log):
     def handler(req: httpx.Request) -> httpx.Response:
         body = json.loads(req.content)
         kinds = body["format"]["properties"]["elements"]["items"]["properties"]["kind"]["enum"]
-        prompt = body["messages"][1]["content"]
+        prompt = body["prompt"]
         log.append((kinds[0], prompt))
         if "exercise" in kinds:
-            return httpx.Response(200, json={"message": {"content": "pas du JSON"}, "done_reason": "stop"})
+            return httpx.Response(200, json={"response": "pas du JSON", "done_reason": "stop"})
         anchor, text = _BLOCK.findall(prompt)[0]
         el = {"kind": kinds[0], "label": f"{kinds[0]} répété", "content": text[:200], "source_block": anchor,
               "source_quote": " ".join(text.split()[:4]), "match_code": None}
-        return httpx.Response(200, json={"message": {"content": json.dumps({"elements": [el]})}, "done_reason": "stop"})
+        return httpx.Response(200, json={"response": json.dumps({"elements": [el]}), "done_reason": "stop"})
     return handler
 
 

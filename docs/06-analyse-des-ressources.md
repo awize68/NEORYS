@@ -53,7 +53,7 @@ Un nouvel objet est créé au statut `validé`, provenance `ai`, `provenance_ref
 | `LLM_PROVIDER` | Usage |
 |---|---|
 | `replay` / `offline` (défaut) | Rejoue l'enregistrement correspondant au document (`data/llm_recordings/<prompt>-v<version>-<empreinte>.json`). Démonstration sans clé, CI, tests. Un document sans enregistrement échoue avec un message qui l'explique. |
-| `ollama` | Modèle local servi par Ollama, `qwen3:4b` par défaut (inférence sur CPU), `qwen3:8b` pour une évaluation ponctuelle. Réflexion désactivée, contexte 8192. |
+| `ollama` | Modèle local servi par Ollama, `qwen3.5:9b` par défaut, `qwen3:4b` en repli sur une machine modeste. Réflexion désactivée, contexte 8192, appel par `/api/generate`. |
 | `openai_compat` | Toute API compatible OpenAI (URL, clé, modèle configurables) : offre gratuite si le local est trop lent. |
 | `anthropic` | API Claude : `claude-opus-5-5`, réflexion adaptative, effort `high`, sortie structurée, repli serveur si refus. Clé dans `ANTHROPIC_API_KEY`. |
 

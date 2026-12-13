@@ -28,7 +28,7 @@ from app.db import session_factory
 def _llm_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--provider", default=None,
                    help="offline | ollama | openai_compat | anthropic (défaut : LLM_PROVIDER)")
-    p.add_argument("--model", default=None, help="modèle à utiliser (ex. qwen3:8b), à la place de celui configuré")
+    p.add_argument("--model", default=None, help="modèle à utiliser (ex. qwen3:4b), à la place de celui configuré")
     p.add_argument("--strategy", default=None, choices=("auto", "single", "focused"))
     p.add_argument("--record", action="store_true", help="enregistre les sorties pour les rejouer hors ligne")
 

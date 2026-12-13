@@ -91,7 +91,7 @@ if $WITH_OLLAMA; then
     curl -fsSL https://ollama.com/install.sh | sh
   fi
   MODEL="$(grep -E '^OLLAMA_MODEL=' "$ROOT/backend/.env" | cut -d= -f2 || true)"
-  ollama pull "${MODEL:-qwen3:4b}"
+  ollama pull "${MODEL:-qwen3.5:9b}"
 fi
 
 step "Terminé"

@@ -51,7 +51,7 @@ Variables lues sans préfixe (`LLM_PROVIDER`) ou avec (`NEORYS_LLM_PROVIDER`) ; 
 | `LLM_PROVIDER` | Comportement |
 |---|---|
 | `replay` ou `offline` (défaut) | Aucun appel réseau. Rejoue les enregistrements de `data/llm_recordings/` (clé : prompt, version, empreinte du document, et pour l'extraction découpée groupe et morceau) ; sinon le repli du prompt ; sinon un échec explicite. Démo sans clé, CI, tests. |
-| `ollama` | Modèle local (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, défaut `qwen3:4b`, `OLLAMA_NUM_CTX` 8192, `OLLAMA_THINK` false). Schéma JSON passé dans `format`, réparation des sorties invalides (`LLM_REPAIRS`, 2), extraction découpée. `app/llm/ollama_provider.py`. |
+| `ollama` | Modèle local (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, défaut `qwen3.5:9b`, repli `qwen3:4b`, `OLLAMA_NUM_CTX` 8192, `OLLAMA_THINK` false, `OLLAMA_ENDPOINT` generate). Schéma JSON passé dans `format` de `/api/generate` (voir README racine sur le bug de `/api/chat` avec Qwen 3.5), réparation des sorties invalides (`LLM_REPAIRS`, 2), extraction découpée. `app/llm/ollama_provider.py`. |
 | `openai_compat` | Toute API `/chat/completions` (`OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_MODEL`). `response_format` json_schema, repli json_object, même réparation. `app/llm/openai_compat_provider.py`. |
 | `anthropic` | API Claude, modèle `NEORYS_ANTHROPIC_MODEL` (défaut `claude-opus-5-5`), réflexion adaptative, effort `NEORYS_ANTHROPIC_EFFORT` (défaut `high`), sortie structurée par schéma JSON, repli serveur en cas de refus. Clé dans `ANTHROPIC_API_KEY` (ou `ant auth login`), jamais dans le dépôt. |
 
@@ -64,7 +64,7 @@ Chaque appel est journalisé dans `llm_call` (fournisseur, modèle, prompt et ve
 ```bash
 python -m app.cli eval-extraction                                # rejoue l'enregistrement de référence
 python -m app.cli eval-extraction --provider ollama              # Qwen local (OLLAMA_MODEL)
-python -m app.cli eval-extraction --provider ollama --model qwen3:8b --record
+python -m app.cli eval-extraction --provider ollama --model qwen3:4b --record
 python -m app.cli eval-corpus --provider ollama --json corpus.json
 ANTHROPIC_API_KEY=... python -m app.cli eval-extraction --provider anthropic --record
 python -m app.cli eval-extraction autre-cours.pdf --truth verite.yaml --json rapport.json

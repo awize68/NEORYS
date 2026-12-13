@@ -44,7 +44,10 @@ class Settings(BaseSettings):
     """Délai maximal d'UN appel au modèle. Sur CPU, un petit Qwen met une à plusieurs minutes par appel."""
     ollama_base_url: str = Field("http://localhost:11434", validation_alias=_env("ollama_base_url", "ollama_url"))
     """Depuis le conteneur backend : http://host.docker.internal:11434 (Ollama lancé sous Windows)."""
-    ollama_model: str = Field("qwen3:4b", validation_alias=_env("ollama_model"))
+    ollama_model: str = Field("qwen3.5:9b", validation_alias=_env("ollama_model"))
+    """Qwen 3.5 9B (Q4_K_M, ~6,5 Go) ; repli sur une machine modeste : qwen3:4b."""
+    ollama_endpoint: str = Field("generate", validation_alias=_env("ollama_endpoint"))
+    """`generate` (défaut) : respecte le schéma JSON même sans réflexion ; `chat` pour les versions corrigées."""
     ollama_num_ctx: int = Field(8192, validation_alias=_env("ollama_num_ctx"))
     ollama_think: bool = Field(False, validation_alias=_env("ollama_think"))
     """Mode « thinking » de Qwen3 : désactivé pour l'extraction (plus rapide, JSON plus fiable)."""
