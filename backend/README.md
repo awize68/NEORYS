@@ -76,6 +76,8 @@ Le rapport donne, pour les compétences, notions, prérequis et erreurs types : 
 
 ## Lancer sans Docker
 
+Sur Ubuntu, `../scripts/setup-ubuntu.sh` fait tout (voir [README racine](../README.md#sans-docker-vm-ubuntu)), puis `../scripts/dev.sh`. À la main :
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt

@@ -54,6 +54,64 @@ docker compose exec backend python -m app.cli validate-pack  # vérifier le pack
 docker compose down -v                                       # tout arrêter et effacer la base
 ```
 
+## Sans Docker (VM Ubuntu)
+
+Sur une VM ou une machine **Ubuntu 26.04** (ou 24.04), deux scripts remplacent Docker :
+
+```bash
+git clone https://github.com/awize68/neorys.git ~/neorys
+cd ~/neorys
+./scripts/setup-ubuntu.sh   # PostgreSQL + pgvector, venv Python, migrations, démo, dépendances npm
+./scripts/dev.sh            # lance l'API (port 8000) et l'interface (port 5173) ; Ctrl+C arrête tout
+```
+
+`setup-ubuntu.sh` peut être relancé sans risque : il ne refait que ce qui manque et ne touche pas à un `backend/.env` existant. Il installe par apt `postgresql` (version 18 sur Ubuntu 26.04), `postgresql-18-pgvector`, `python3-venv` (Python 3.14) et `nodejs`/`npm` (Node 22), crée l'utilisateur `neorys` et les bases `neorys` et `neorys_test`, prépare `backend/.venv`, applique les migrations et charge la démo. Script vérifié de bout en bout dans un conteneur Ubuntu 26.04 (deux passages, tests du backend, build du frontend).
+
+La configuration est dans `backend/.env` (copié de [backend/.env.example](backend/.env.example)) : base sur `localhost`, `LLM_PROVIDER=ollama`, `OLLAMA_BASE_URL`. Depuis Windows, ouvrir `http://<IP de la VM>:5173` (`hostname -I` dans la VM).
+
+**Mémoire.** Mesuré sur la démo : PostgreSQL environ 130 Mo, l'API environ 140 Mo (un peu plus pendant la lecture d'un PDF), le serveur de développement Vite environ 210 Mo, soit **moins de 0,5 Go pour NEORYS**, plus le système de la VM (environ 0,5 Go pour Ubuntu Server, 2 Go avec un bureau). Une VM de 3 à 4 Go suffit donc ; la mémoire rendue à Windows profite au modèle, qui a besoin de 3 à 4 Go pour `qwen3:4b`.
+
+### Où tourne Ollama ?
+
+**Cas 1 : Ollama dans la même VM.** `./scripts/setup-ubuntu.sh --ollama` l'installe et télécharge le modèle de `backend/.env`. Garder `OLLAMA_BASE_URL=http://localhost:11434`. Il faut alors donner à la VM la mémoire du modèle (VM de 8 Go).
+
+**Cas 2 : Ollama dans WSL2 sous Windows, NEORYS dans une VM.** La VM doit joindre Ollama par l'IP de l'hôte Windows. Quatre réglages :
+
+1. **Ollama écoute sur toutes les interfaces** (dans WSL ; il écoute par défaut sur 127.0.0.1 seulement) :
+   ```bash
+   sudo systemctl edit ollama
+   # ajouter, puis enregistrer :
+   # [Service]
+   # Environment="OLLAMA_HOST=0.0.0.0:11434"
+   sudo systemctl daemon-reload && sudo systemctl restart ollama
+   ```
+   Sans systemd dans WSL : arrêter Ollama et le relancer avec `OLLAMA_HOST=0.0.0.0:11434 ollama serve`.
+2. **WSL en réseau « miroir »**, pour que le port 11434 de WSL soit celui de Windows. Dans `%UserProfile%\.wslconfig` :
+   ```ini
+   [wsl2]
+   networkingMode=mirrored
+   ```
+   puis `wsl --shutdown` dans PowerShell et rouvrir WSL. À défaut (Windows 10 ou ancienne version de WSL), rediriger le port, à refaire après chaque redémarrage car l'IP de WSL change :
+   ```powershell
+   $ip = (wsl hostname -I).Split(" ")[0]
+   netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=11434 connectaddress=$ip connectport=11434
+   ```
+3. **Pare-feu Windows** (PowerShell en administrateur) :
+   ```powershell
+   New-NetFirewallRule -DisplayName "Ollama 11434" -Direction Inbound -Protocol TCP -LocalPort 11434 -Action Allow
+   # en mode miroir, le pare-feu Hyper-V de WSL filtre aussi les entrées :
+   New-NetFirewallHyperVRule -Name Ollama -DisplayName "Ollama 11434" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 11434
+   ```
+4. **Dans la VM**, trouver l'IP de l'hôte, tester, puis la reporter dans `backend/.env` :
+   ```bash
+   ip route | awk '/default/ {print $3}'          # passerelle : l'hôte (Hyper-V), ou la box (VM en pont)
+   curl http://10.0.2.2:11434/api/tags             # VirtualBox en NAT : l'hôte est toujours 10.0.2.2
+   curl http://<IP Wi-Fi ou Ethernet de Windows>:11434/api/tags   # VM en pont : IP donnée par `ipconfig`
+   ```
+   La bonne adresse est celle qui renvoie la liste des modèles (JSON avec `qwen3:4b`). Puis `OLLAMA_BASE_URL=http://<cette IP>:11434` dans `backend/.env`, et relancer `./scripts/dev.sh`.
+
+Pour vérifier depuis NEORYS : `cd backend && .venv/bin/python -m app.cli eval-extraction --provider ollama`.
+
 ## Parcours de démonstration conseillé
 
 1. `martin` › Tableau de bord › **Après séance 1** : trois élèves, trois erreurs différentes, et les décisions du tuteur (I01 pour Inès, E12 pour Tom, V04 pour Sami). Bandeau : C1 n'a pas été observée.
