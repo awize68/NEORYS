@@ -23,8 +23,11 @@ from app.domain_engines import Analysis, DomainEngine, Response
 from app.packs.schema import Activity, HintLadder, Pack
 
 LEVELS = {1: "nudge", 2: "locate", 3: "rule", 4: "example"}
-LEVEL_LABEL = {0: "Le tuteur", 1: "Relance", 2: "Où regarder", 3: "La règle", 4: "Un exemple semblable"}
+LEVEL_LABEL = {0: "Le tuteur", 1: "Relance", 2: "Où regarder", 3: "La règle", 4: "Un exemple semblable",
+               5: "Solution affichée"}
 MAX_LEVEL = 4
+SOLUTION_LEVEL = 5
+"""Trace d'une solution affichée (porte de sortie) : l'essai ne compte pas comme une réussite."""
 
 MOVES = {
     "expand": "développe le produit qui contient une parenthèse",
@@ -234,8 +237,8 @@ def next_hint(pack: Pack, engine: DomainEngine, act: Activity, resp: Response,
     else:  # niveau 2, calculé par le moteur
         hint.text, hint.details = _locate(engine, act, resp, sit)
     if exhausted:
-        hint.text += (" Tu as vu tous les indices pour cette difficulté : essaie maintenant. Si tu restes "
-                      "bloqué, ton professeur verra que tu as demandé de l'aide.")
+        hint.text += (" Tu as vu tous les indices pour cette difficulté. Essaie encore une fois ; si tu restes "
+                      "bloqué, tu peux afficher la solution, puis refaire seul un exercice semblable.")
     return hint
 
 
@@ -251,11 +254,20 @@ def rephrasing_is_safe(original: str, rephrased: str) -> bool:
     return all(n.replace(",", ".") in allowed for n in _NUMBER.findall(rephrased))
 
 
+def _progress_text(n_ok: int, total: int) -> str:
+    if total == 0:
+        return ""
+    if n_ok == total:
+        return f"{total} ligne{'s' if total > 1 else ''} juste{'s' if total > 1 else ''} sur {total}"
+    return f"{n_ok} ligne{'s' if n_ok > 1 else ''} juste{'s' if n_ok > 1 else ''} sur {total}"
+
+
 def line_check(engine: DomainEngine, act: Activity, resp: Response, pack: Pack) -> dict[str, Any]:
     """Vérification ligne par ligne montrée à l'élève pendant qu'il écrit.
 
     Elle dit quelles lignes gardent les solutions et laquelle les change, sans jamais donner la solution
-    attendue ni nommer l'erreur type (ce sont les niveaux 2 et 3 de l'échelle d'indices).
+    attendue ni nommer l'erreur type (ce sont les niveaux 2 et 3 de l'échelle d'indices). Elle donne aussi
+    une marque de progrès concrète (« 2 lignes justes sur 3 ») et un message encourageant.
     """
     res = engine.analyze(act, resp, pack.misconceptions)
     sit = situation_of(engine, act, resp, res)
@@ -268,16 +280,77 @@ def line_check(engine: DomainEngine, act: Activity, resp: Response, pack: Pack) 
         else:
             status = "ok"
         lines.append({"text": text, "status": status})
-    messages = {
-        "unreadable": f"Je n'arrive pas à lire la ligne {(res.unreadable_line or 0) + 1}. Vérifie l'écriture.",
-        "error": "Une de tes lignes n'a plus les mêmes solutions que la précédente." if res.rupture_line is not None
-        else "Ta réponse n'est pas encore juste.",
-        "stuck": "Tes lignes sont justes. Continue jusqu'à isoler x." if resp.steps
-        else "Recopie l'énoncé sur la 1re ligne, puis transforme-le ligne par ligne.",
-        "number_line": "Tes calculs sont justes, mais la droite graduée est à revoir.",
-        "context": "Tes calculs sont justes. Il reste à bien répondre à la question posée.",
-        "done": "Toutes tes lignes sont justes et x est isolé.",
-    }
+    n_ok = sum(1 for x in lines if x["status"] == "ok")
+    wrong = next((i for i, x in enumerate(lines) if x["status"] in ("wrong", "unreadable")), None)
+    progress = _progress_text(n_ok, len(lines))
+    if sit.kind == "error" and wrong is not None:
+        message = ("Ta 1re ligne n'a pas les mêmes solutions que l'énoncé : recopie-le d'abord tel quel."
+                   if wrong == 0 else
+                   (f"Tes {n_ok} premières lignes sont justes" if n_ok > 1 else "Ta 1re ligne est juste")
+                   + f" : bon début. La ligne {wrong + 1} change les solutions, c'est elle qu'il faut revoir.")
+    else:
+        message = {
+            "unreadable": f"Je n'arrive pas à lire la ligne {(res.unreadable_line or 0) + 1}. Vérifie l'écriture.",
+            "error": "Ta réponse n'est pas encore juste. Écrire tes calculs ligne par ligne t'aidera à trouver où.",
+            "stuck": (f"Bien : {progress}. Continue jusqu'à isoler x." if resp.steps
+                      else "Recopie l'énoncé sur la 1re ligne, puis transforme-le ligne par ligne."),
+            "number_line": "Tes calculs sont tous justes : il ne reste que la droite graduée à revoir.",
+            "context": "Tes calculs sont tous justes : il reste à bien répondre à la question posée.",
+            "done": "Bravo : toutes tes lignes sont justes et x est isolé.",
+        }[sit.kind]
     return {"lines": lines, "situation": sit.kind, "solved": sit.kind == "done", "correct": res.correct,
-            "message": messages[sit.kind], "hint_available": sit.kind not in ("done", "unreadable"),
+            "message": message, "progress": {"ok": n_ok, "total": len(lines), "text": progress},
+            "wrong_line": wrong, "hint_available": sit.kind not in ("done", "unreadable"),
             "engine": f"{engine.id}@{engine.version}"}
+
+
+# --------------------------------------------------------------------------- porte de sortie : la solution
+def solution_unlock(pack: Pack, hints_exhausted: bool, same_line_errors: int = 0,
+                    minutes_without_progress: float = 0) -> str | None:
+    """Raison pour laquelle l'élève peut afficher la solution, ou None (mastery_policy.yaml, hints.solution)."""
+    rule = pack.policy.hints.solution
+    if rule.after_all_hints and hints_exhausted:
+        return "Tu as vu tous les indices."
+    if rule.after_errors_on_same_line and same_line_errors >= rule.after_errors_on_same_line:
+        return f"Tu as essayé {same_line_errors} fois la même ligne."
+    if rule.after_minutes_without_progress and minutes_without_progress >= rule.after_minutes_without_progress:
+        return f"Tu cherches depuis plus de {rule.after_minutes_without_progress:g} minutes."
+    return None
+
+
+def solution_out(engine: DomainEngine, act: Activity) -> dict[str, Any] | None:
+    """La solution rédigée de l'exercice : le corrigé validé du pack, revérifié par le moteur (rien d'inventé).
+    None si l'activité n'a pas de corrigé ligne à ligne ou s'il ne passe pas la vérification."""
+    if not act.worked_solution or engine.check_activity(act):
+        return None
+    ctx = act.expected.get("context_answer")
+    return {"statement": act.statement,
+            "lines": [{"text": line, "comment": None} for line in act.worked_solution],
+            "solution": act.expected.get("solution"), "number_line": act.expected.get("number_line"),
+            "context_answer": ctx, "check": engine.solution_check(act),
+            "verified_by": f"{engine.id}@{engine.version}"}
+
+
+TWIN_ROLES = {"practice": 0, "remediation": 1, "discriminating": 2, "verification": 3}
+
+
+def twin_activity(pack: Pack, engine: DomainEngine, act: Activity, misconception: str | None = None,
+                  done: set[str] | None = None) -> Activity | None:
+    """Exercice jumeau à refaire seul après avoir vu la solution : même type, même compétence principale,
+    qui discrimine la même erreur type si possible, jamais le même énoncé. On préfère l'entraînement ; une
+    activité de vérification n'est proposée qu'en dernier recours, et jamais une question d'évaluation."""
+    done = done or set()
+    mains = {c.id for c in act.competencies if c.role == "main"}
+    cands = []
+    for a in pack.activities.values():
+        if a.id == act.id or a.role not in TWIN_ROLES or a.type != act.type or not a.worked_solution:
+            continue
+        if engine.same_problem(a, act):
+            continue
+        shared = mains & {c.id for c in a.competencies if c.role == "main"}
+        if not shared:
+            continue
+        gap = abs((a.difficulty or 1) - (act.difficulty or 1))
+        cands.append(((misconception not in a.discriminates) if misconception else 0, a.id in done, gap,
+                      TWIN_ROLES[a.role], -len(shared), a.id, a))
+    return min(cands, key=lambda c: c[:6])[-1] if cands else None

@@ -196,7 +196,7 @@ export function TraceItem({ e }: { e: TraceEvent }) {
         {a?.misconception && <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">{a.misconception}</Pill>}
         {e.hints?.length > 0 && (
           <Pill cls="bg-amber-50 text-amber-800 ring-amber-200" title="Indices demandés au tuteur pendant cet essai (niveau le plus précis)">
-            {e.hints.length} indice{e.hints.length > 1 ? "s" : ""} · niv. {e.hint_level}
+            {e.hint_level === 5 ? "solution vue" : `${e.hints.length} indice${e.hints.length > 1 ? "s" : ""} · niv. ${e.hint_level}`}
           </Pill>
         )}
         <span className="text-xs text-slate-400">{ROLE[e.activity.role] ?? e.activity.role}</span>
@@ -280,6 +280,7 @@ const HINT_LEVEL_CLS: Record<number, string> = {
   2: "bg-indigo-100 text-indigo-800",
   3: "bg-violet-100 text-violet-800",
   4: "bg-amber-100 text-amber-900",
+  5: "bg-slate-700 text-white",
 };
 
 function HintList({ hints }: { hints: HintTrace[] }) {
@@ -295,7 +296,9 @@ function HintList({ hints }: { hints: HintTrace[] }) {
             <span className="flex-1">
               {h.misconception && <span className="mr-1 font-mono text-rose-700">{h.misconception}</span>}
               {h.line !== null && <span className="mr-1 text-slate-500">(ligne {h.line + 1})</span>}
-              {h.text}
+              {h.level === 5
+                ? `La solution rédigée a été affichée${h.reason ? ` (${h.reason.replace(/^Tu as /, "l'élève a ").replace(/^Tu cherches/, "l'élève cherchait").replace(/\.$/, "")})` : ""}${h.twin ? ` ; exercice semblable proposé : ${h.twin}` : ""}.`
+                : h.text}
               {h.rephrased && <span className="ml-1 text-slate-400">· reformulé par l'IA à sa demande</span>}
             </span>
           </li>
@@ -308,7 +311,7 @@ function HintList({ hints }: { hints: HintTrace[] }) {
 function HintsCard({ s, self }: { s: HintSummary; self: boolean }) {
   return (
     <Card title={`Indices demandés au tuteur (${s.total})`} actions={<Tag kind="rule" />}>
-      {s.total === 0 ? (
+      {s.total === 0 && !s.solutions_shown ? (
         <p className="text-sm text-slate-500">{self ? "Tu n'as pas encore demandé d'indice." : "Aucun indice demandé."}</p>
       ) : (
         <div className="space-y-4 text-sm">
@@ -318,6 +321,7 @@ function HintsCard({ s, self }: { s: HintSummary; self: boolean }) {
                 niveau {l} : {s.by_level[String(l)] ?? 0}
               </span>
             ))}
+            <span className={`rounded px-2 py-0.5 text-xs ${HINT_LEVEL_CLS[5]}`}>solutions affichées : {s.solutions_shown ?? 0}</span>
           </div>
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-slate-500">
@@ -351,10 +355,10 @@ function HintsCard({ s, self }: { s: HintSummary; self: boolean }) {
           <p className="text-xs text-slate-400">
             Une réussite obtenue avec des indices pèse moins dans le profil (facteur{" "}
             {Object.entries(s.policy.positive_factor)
-              .filter(([k]) => k !== "0")
+              .filter(([k]) => k !== "0" && k !== "5")
               .map(([k, v]) => `×${v} au niveau ${k}`)
               .join(", ")}
-            ) ; à partir du niveau {s.policy.not_strong_from_level}, elle ne compte plus comme preuve forte.
+            ) ; à partir du niveau {s.policy.not_strong_from_level}, elle ne compte plus comme preuve forte. Après une solution affichée, l'essai ne compte pas comme une réussite.
           </p>
         </div>
       )}

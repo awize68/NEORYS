@@ -19,11 +19,19 @@ evidence_weights:
 #   niveau 1 relance, 2 où et pourquoi, 3 la règle, 4 un exemple semblable résolu.
 hints:
   # Facteur appliqué au poids des preuves POSITIVES de l'essai (les preuves négatives ne changent pas).
-  positive_factor: { 0: 1, 1: 0.75, 2: 0.5, 3: 0.5, 4: 0.25 }
+  # Niveau 5 = solution affichée : l'essai ne compte pas comme une réussite (aucune preuve positive).
+  positive_factor: { 0: 1, 1: 0.75, 2: 0.5, 3: 0.5, 4: 0.25, 5: 0 }
   # À partir de ce niveau, une réussite n'est plus une preuve forte : elle ne compte pas comme réussite
   # discriminante ou de vérification pour la maîtrise, n'écarte pas une hypothèse de difficulté et ne
   # valide pas une remédiation. Une simple relance (niveau 1) laisse la réussite forte.
   not_strong_from_level: 2
+  # Porte de sortie contre le découragement : l'élève peut afficher la solution rédigée de l'exercice
+  # (le corrigé validé du pack, revérifié par SymPy) dans l'un de ces cas. Juste après, le tuteur lui
+  # propose un exercice jumeau à refaire seul ; le professeur voit que la solution a été affichée.
+  solution:
+    after_all_hints: true              # les 4 indices de la difficulté en cours ont été vus
+    after_errors_on_same_line: 3       # 3 essais faux d'affilée sur la même ligne
+    after_minutes_without_progress: 6  # 6 minutes sans nouvelle ligne juste
 
 # Une preuve négative issue d'une erreur type est portée par les compétences de l'erreur type
 # (misconceptions.yaml), pas par toutes les compétences de l'activité : le reste est « non concluant ».

@@ -63,7 +63,7 @@ class HintRequest(Base, Timestamped):
     """
 
     __tablename__ = "hint_request"
-    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="level_range"),)
+    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 5", name="level_range"),)
     id: Mapped[uuid.UUID] = uuid_pk()
     student_id: Mapped[uuid.UUID] = fk("app_user.id")
     course_id: Mapped[uuid.UUID] = fk("course.id")
@@ -76,6 +76,7 @@ class HintRequest(Base, Timestamped):
     situation: Mapped[str] = mapped_column(String(16))
     """error | stuck | number_line | context"""
     level: Mapped[int] = mapped_column(Integer)
+    """1 relance, 2 où et pourquoi, 3 la règle, 4 exemple semblable, 5 solution affichée (porte de sortie)."""
     focus: Mapped[str] = mapped_column(String(64))
     ladder_id: Mapped[uuid.UUID | None] = fk("hint_ladder.id", nullable=True, ondelete="SET NULL")
     misconception_id: Mapped[uuid.UUID | None] = fk("misconception.id", nullable=True, ondelete="SET NULL")

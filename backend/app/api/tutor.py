@@ -3,7 +3,8 @@
   - POST /api/tutor/check                 : vérification d'une réponse en cours, sûre pour l'élève ;
   - POST /api/tutor/hints                 : l'élève demande un indice (trace enregistrée) ;
   - POST /api/tutor/hints/{id}/rephrase   : reformulation par le LLM, à la demande (optionnelle) ;
-  - POST /api/tutor/hints/preview         : l'enseignant essaie l'échelle sans rien enregistrer.
+  - POST /api/tutor/hints/preview         : l'enseignant essaie l'échelle sans rien enregistrer ;
+  - POST /api/tutor/solution              : porte de sortie, la solution rédigée puis un exercice jumeau.
 
 L'indice est TOUJOURS choisi par des règles (app/core/hints.py) ; le LLM ne fait que reformuler.
 """
@@ -23,7 +24,18 @@ from app.api.common import course_pack_row, load_pack_cached, pick_session, sess
 from app.api.students import _resolve
 from app.auth.deps import current_user, require_roles
 from app.config import get_settings
-from app.core.hints import REPHRASABLE_LEVELS, line_check, next_hint, rephrasing_is_safe
+from app.core.hints import (
+    MAX_LEVEL,
+    REPHRASABLE_LEVELS,
+    SOLUTION_LEVEL,
+    line_check,
+    next_hint,
+    rephrasing_is_safe,
+    situation_of,
+    solution_out,
+    solution_unlock,
+    twin_activity,
+)
 from app.db import get_db
 from app.domain_engines import Response, get_engine
 from app.llm.provider import LlmService, LlmUnavailable, get_provider
@@ -42,6 +54,9 @@ class WorkIn(BaseModel):
     context_answer: int | None = None
     pack: str | None = Field(None, description="Pack (enseignant ; l'élève utilise celui de son cours)")
     course: str | None = None
+    attempt_id: uuid.UUID | None = None
+    same_line_errors: int = Field(0, ge=0, description="Essais faux d'affilée sur la même ligne (interface)")
+    minutes_without_progress: float = Field(0, ge=0, description="Temps depuis la dernière ligne juste (interface)")
 
     def response(self) -> Response:
         nl = self.number_line if self.number_line and str(self.number_line.get("bound", "")).strip() else None
@@ -82,7 +97,22 @@ def check(body: WorkIn, db: Session = Depends(get_db), user: m.User = Depends(cu
     """Chaque ligne garde-t-elle les solutions ? (sans la solution attendue ni le nom de l'erreur)"""
     pack, _, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    return line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack)
+    out = line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack)
+    if user.role == "student" and body.attempt_id:
+        out["solution"] = _solution_state(pack, act, _attempt_hints(db, user.id, body.attempt_id), body)
+    return out
+
+
+def _exhausted(rows: list[m.HintRequest]) -> bool:
+    """Un indice de niveau maximal a-t-il été vu pour une difficulté de l'essai ?"""
+    return any(h.level < SOLUTION_LEVEL and h.level >= (h.details or {}).get("max_level", MAX_LEVEL) for h in rows)
+
+
+def _solution_state(pack: Pack, act: Activity, rows: list[m.HintRequest], body: WorkIn) -> dict[str, Any]:
+    shown = any(h.level == SOLUTION_LEVEL for h in rows)
+    reason = solution_unlock(pack, _exhausted(rows), body.same_line_errors, body.minutes_without_progress)
+    return {"available": bool(act.worked_solution) and (shown or reason is not None), "reason": reason,
+            "shown": shown}
 
 
 @router.post("/hints/preview")
@@ -102,8 +132,9 @@ def _attempt_hints(db: Session, student_id: uuid.UUID, attempt_id: uuid.UUID) ->
 
 def attempt_summary(pack: Pack, hints: list[m.HintRequest]) -> dict[str, Any]:
     level = max((h.level for h in hints), default=0)
-    return {"count": len(hints), "max_level": level, "factor": pack.policy.hint_factor(level),
-            "assisted": pack.policy.assisted(level)}
+    return {"count": sum(1 for h in hints if h.level < SOLUTION_LEVEL), "max_level": level,
+            "factor": pack.policy.hint_factor(level), "assisted": pack.policy.assisted(level),
+            "solution_shown": level >= SOLUTION_LEVEL}
 
 
 @router.post("/hints", status_code=201)
@@ -139,7 +170,7 @@ def request_hint(body: HintIn, db: Session = Depends(get_db), user: m.User = Dep
                                                                                                 hint.ladder),
             misconception_id=obj_id(m.Misconception, hint.misconception),
             competency_id=obj_id(m.Competency, hint.competency), line=hint.line, text=hint.text,
-            details=hint.details or None)
+            details={**hint.details, "max_level": hint.max_level})
         db.add(row)
         db.flush()
         db.add(m.AuditLog(actor=f"user:{user.username}", action="hint_request.create", object_type="hint_request",
@@ -150,7 +181,59 @@ def request_hint(body: HintIn, db: Session = Depends(get_db), user: m.User = Dep
     if "method" in out["details"]:
         out["details"]["method"] |= {"pack": pack_row.code, "course": crs.code}
     out["attempt"] = attempt_summary(pack, previous_rows)
+    out["solution"] = _solution_state(pack, act, previous_rows, body)
     return out
+
+
+@router.post("/solution", status_code=201)
+def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = Depends(require_roles("student"))):
+    """Porte de sortie contre le découragement : la solution rédigée de l'exercice (corrigé validé du pack,
+    revérifié par SymPy), accessible après tous les indices ou en cas de blocage (mastery_policy.yaml).
+    C'est une trace : l'essai ne compte pas comme une réussite, et le professeur le voit. Le tuteur propose
+    ensuite un exercice jumeau à refaire seul."""
+    student, crs = _resolve(db, user, "me", body.course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+    act = _activity(pack, body.activity)
+    engine = get_engine(pack.manifest.domain_engine.id)
+    rows = _attempt_hints(db, student.id, body.attempt_id)
+    state = _solution_state(pack, act, rows, body)
+    sol = solution_out(engine, act)
+    if sol is None:
+        raise HTTPException(409, "Cet exercice n'a pas de solution rédigée : demande de l'aide à ton professeur.")
+    if not state["available"]:
+        raise HTTPException(403, "Essaie encore avec les indices : la solution s'affiche quand tu as vu tous les "
+                                 "indices, ou si tu restes bloqué un moment.")
+    resp = body.response()
+    res = engine.analyze(act, resp, pack.misconceptions)
+    sit = situation_of(engine, act, resp, res)
+    done = set(db.scalars(select(m.Activity.code).join(m.LearningEvent, m.LearningEvent.activity_id == m.Activity.id)
+                          .where(m.LearningEvent.student_id == student.id)))
+    mis = sit.misconception
+    seen = [h.misconception_id for h in rows if h.misconception_id]
+    if mis is None and seen:  # difficulté rencontrée pendant l'essai, même corrigée depuis
+        mis = db.scalar(select(m.Misconception.code).where(m.Misconception.id == seen[-1]))
+    twin = twin_activity(pack, engine, act, mis, done)
+    if not state["shown"]:
+        sess, _ = pick_session(sessions_of(db, crs), body.session)
+        act_row = db.scalar(select(m.Activity).where(m.Activity.pack_id == pack_row.id, m.Activity.code == act.id))
+        row = m.HintRequest(
+            student_id=student.id, course_id=crs.id, session_id=sess.id if sess else None, activity_id=act_row.id,
+            attempt_id=body.attempt_id, occurred_at=datetime.now(UTC), steps=resp.steps or None,
+            situation=sit.kind if sit.kind in ("error", "stuck", "number_line", "context") else "stuck",
+            level=SOLUTION_LEVEL, focus="solution", text="Solution affichée", line=res.rupture_line,
+            details={"reason": state["reason"], "twin": twin.id if twin else None})
+        db.add(row)
+        db.flush()
+        db.add(m.AuditLog(actor=f"user:{user.username}", action="hint_request.solution", object_type="hint_request",
+                          object_id=row.id, details={"activity": act.id, "reason": state["reason"]}))
+        db.commit()
+        rows.append(row)
+    return {"solution": sol,
+            "twin": None if twin is None else {"code": twin.id, "title": twin.title, "statement": twin.statement},
+            "attempt": attempt_summary(pack, rows),
+            "message": ("Lis la solution ligne par ligne, en te demandant à chaque fois quelle opération a été faite. "
+                        "Ensuite, refais seul l'exercice semblable : c'est lui qui montrera que tu as compris.")}
 
 
 @router.post("/hints/{hint_id}/rephrase")

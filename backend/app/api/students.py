@@ -55,7 +55,8 @@ def _hint_out(h: m.HintRequest, codes, sess_code: dict) -> dict[str, Any]:
             "level_label": LEVEL_LABEL.get(h.level, str(h.level)), "situation": h.situation,
             "misconception": codes["misconception"].get(h.misconception_id),
             "competency": codes["competency"].get(h.competency_id), "line": h.line, "text": h.text,
-            "rephrased": h.rephrased_text is not None, "steps": h.steps or []}
+            "rephrased": h.rephrased_text is not None, "steps": h.steps or [],
+            "reason": (h.details or {}).get("reason"), "twin": (h.details or {}).get("twin")}
 
 
 def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list[m.Evidence], codes, pack,
@@ -216,9 +217,10 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
                               hints_by_attempt.get(str((e.client_meta or {}).get("attempt_id"))))
                    for e in events],
         "hints": {
-            "total": len(hint_rows),
-            "by_level": {lvl: sum(1 for h in hint_rows if h.level == lvl) for lvl in (1, 2, 3, 4)},
-            "by_focus": _hints_by_focus(hint_rows, codes, pack),
+            "total": sum(1 for h in hint_rows if h.level < 5),
+            "by_level": {lvl: sum(1 for h in hint_rows if h.level == lvl) for lvl in (1, 2, 3, 4, 5)},
+            "solutions_shown": sum(1 for h in hint_rows if h.level == 5),
+            "by_focus": _hints_by_focus([h for h in hint_rows if h.level < 5], codes, pack),
             "unsubmitted": [h for a, hs in hints_by_attempt.items() if a not in submitted for h in hs],
             "policy": {"positive_factor": pack.policy.hints.positive_factor,
                        "not_strong_from_level": pack.policy.hints.not_strong_from_level},
