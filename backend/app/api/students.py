@@ -354,3 +354,42 @@ def recommendation_explanation(student_id: str, reco_id: str, course: str | None
             "provenance": {"type": "ai", "provider": call.provider, "model": call.model,
                            "prompt": f"{call.prompt_id}@v{call.prompt_version}", "llm_call": str(call.id),
                            "replayed": call.provider == "offline"}}
+
+
+@router.get("/{student_id}/next")
+def next_activity(student_id: str, course: str | None = Query(None), db: Session = Depends(get_db),
+                  user: m.User = Depends(current_user)):
+    """Exercice suivant conseillé et « Pourquoi cet exercice ? » (app/core/recommender.py). Calculé à partir du
+    profil recalculé ; aucun appel au LLM. L'élève reçoit seulement la justification qui lui est destinée."""
+    from app.core.recommender import OpenRemediation, next_step
+
+    student, crs = _resolve(db, user, student_id, course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+
+    def code(model, oid):
+        return db.scalar(select(model.code).where(model.id == oid)) if oid else None
+
+    prof = db.scalar(select(m.StudentProfile).where(m.StudentProfile.student_id == student.id,
+                                                    m.StudentProfile.course_id == crs.id))
+    mastery = {} if prof is None else {
+        code(m.Competency, cm.competency_id): cm.state
+        for cm in db.scalars(select(m.CompetencyMastery).where(m.CompetencyMastery.profile_id == prof.id))}
+    done = {code(m.Activity, a) for a in db.scalars(select(m.LearningEvent.activity_id).where(
+        m.LearningEvent.student_id == student.id, m.LearningEvent.course_id == crs.id))}
+    recos = []
+    for r in db.scalars(select(m.Recommendation).where(m.Recommendation.student_id == student.id,
+                                                       m.Recommendation.status.in_(("proposed", "presented")))
+                        .order_by(m.Recommendation.created_at)):
+        diag = db.get(m.Diagnostic, r.diagnostic_id) if r.diagnostic_id else None
+        recos.append(OpenRemediation(r.action, code(m.Misconception, diag.misconception_id) if diag else None,
+                                     code(m.Activity, r.activity_id), code(m.Intervention, r.intervention_id),
+                                     r.rationale or ""))
+    step = next_step(pack, mastery, done, recos)
+    act = pack.activities.get(step.activity) if step.activity else None
+    out = {"kind": step.kind, "activity": step.activity, "title": act.title if act else None,
+           "statement": act.statement if act else None, "why": step.student_message}
+    if user.role != "student":
+        out |= {"competency": step.competency, "misconception": step.misconception, "rule": step.rule,
+                "rationale": step.rationale, "alternatives": step.alternatives}
+    return out

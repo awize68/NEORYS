@@ -182,6 +182,20 @@ export interface CourseSource {
   via: string[];
 }
 
+/** Exercice suivant conseillé (recommandation déterministe, app/core/recommender.py). */
+export interface NextActivity {
+  kind: "remediation" | "progress" | "teacher" | "done";
+  activity: string | null;
+  title: string | null;
+  statement: string | null;
+  why: string;
+  competency?: string | null;
+  misconception?: string | null;
+  rule?: string;
+  rationale?: string;
+  alternatives?: string[] | null;
+}
+
 export interface HintOut {
   id: string | null;
   level: number;

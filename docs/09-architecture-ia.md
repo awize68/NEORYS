@@ -259,6 +259,13 @@ python -m app.cli eval-retrieval --embed ollama   # rappel@3 de la similarité s
 
 Mesure hors ligne (repli lexical) : rappel@3 100 %, MRR 0,96 sur 14 requêtes. C'est une mesure indulgente (chaque erreur type a 2 à 4 sections attendues) : elle sert surtout à comparer bge-m3 au repli lexical sur ton PC, et à repérer une régression.
 
+**Étape 2 (recommandation) : faite.**
+
+- `app/core/recommender.py` : `next_step(pack, mastery, done, recos)`. Remédiation ouverte d'abord (activité discriminante, puis activités et vérification de l'intervention en cours), puis progression : compétence la plus en amont non maîtrisée dont les compétences requises sont au moins « en cours » ; difficulté 1 pour « non observée » ou « fragile », 2 pour « en cours », et une activité **discriminante** en priorité quand la compétence est « en cours » (la maîtrise exige une preuve forte). Les activités de remédiation et de vérification restent réservées aux interventions.
+- Deux justifications : pour le professeur (codes, règle `progress#1`, états) et pour l'élève (sans code ni hypothèse de difficulté).
+- `GET /api/students/{id|me}/next` ; l'écran « M'exercer » affiche « Conseillé pour toi » et « Pourquoi cet exercice ? ».
+- Calculée à la demande à partir du profil recalculé : rien de nouveau n'est stocké, le rejeu du scénario de démonstration est inchangé.
+
 ## 8. La démo
 
 ```bash

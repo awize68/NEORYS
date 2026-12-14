@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
-import { api, type HintOut, type LineCheck, type NumberLine, type SandboxActivity } from "../lib/api";
+import { api, type HintOut, type LineCheck, type NextActivity, type NumberLine, type SandboxActivity } from "../lib/api";
 import { ROLE } from "../lib/labels";
 
 const newAttempt = () => crypto.randomUUID();
@@ -20,6 +20,7 @@ type Rephrased = { text: string; ai: boolean; reason?: string };
 export default function Exercise() {
   const qc = useQueryClient();
   const acts = useQuery({ queryKey: ["sandbox-activities"], queryFn: () => api<SandboxActivity[]>("/api/analysis/activities") });
+  const next = useQuery({ queryKey: ["next"], queryFn: () => api<NextActivity>("/api/students/me/next") });
   const [code, setCode] = useState("E01");
   const [lines, setLines] = useState<string[]>([""]);
   const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
@@ -90,6 +91,7 @@ export default function Exercise() {
       reset();
       void qc.invalidateQueries({ queryKey: ["student"] });
       void qc.invalidateQueries({ queryKey: ["progress"] });
+      void qc.invalidateQueries({ queryKey: ["next"] });
     },
   });
 
@@ -125,6 +127,25 @@ export default function Exercise() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Card title="Mon exercice">
           <div className="space-y-4 text-sm">
+            {next.data && (
+              <div className="rounded-md border border-brand-100 bg-brand-50 p-3">
+                {next.data.activity ? (
+                  <>
+                    <p className="font-medium text-slate-800">
+                      Conseillé pour toi : {next.data.title || next.data.activity}
+                      {next.data.activity !== code && (
+                        <button type="button" onClick={() => setCode(next.data!.activity!)} className="ml-2 text-xs text-brand-700 hover:underline">
+                          Faire cet exercice
+                        </button>
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">Pourquoi cet exercice ? {next.data.why}</p>
+                  </>
+                ) : (
+                  <p className="text-slate-700">{next.data.why}</p>
+                )}
+              </div>
+            )}
             <label className="block">
               <span className="text-slate-600">Exercice</span>
               <select className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={code} onChange={(e) => setCode(e.target.value)}>
