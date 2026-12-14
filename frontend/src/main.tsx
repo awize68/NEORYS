@@ -16,6 +16,7 @@ import MyProgress from "./pages/MyProgress";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
 import ResourcesPage from "./pages/Resources";
+import ReviewQueuePage from "./pages/ReviewQueue";
 import Sandbox from "./pages/Sandbox";
 import StudentPage from "./pages/StudentPage";
 
@@ -55,6 +56,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/moi/chapitres/:packCode" element={<ChapterSummaryPage />} />
               <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
               <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
+              <Route path="/cours/:courseCode/a-valider" element={<ReviewQueuePage />} />
               <Route path="/referentiel" element={<ReferentialPage />} />
               <Route path="/referentiel/reformulations" element={<RephrasingsPage />} />
               <Route path="/essai" element={<Practice />} />

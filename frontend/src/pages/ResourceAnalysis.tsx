@@ -53,7 +53,7 @@ export default function ResourceAnalysisPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link to={`/cours/${courseCode}/ressources`} className="text-sm text-brand-700 hover:underline">
-            ← Ressources
+            ← Préparer un chapitre
           </Link>
           <h1 className="text-2xl font-semibold text-slate-900">{res.title}</h1>
           <p className="text-sm text-slate-500">
@@ -147,6 +147,7 @@ export default function ResourceAnalysisPage() {
               qc.invalidateQueries({ queryKey: key });
               qc.invalidateQueries({ queryKey: ["referential"] });
               qc.invalidateQueries({ queryKey: ["resources"] });
+              qc.invalidateQueries({ queryKey: ["review-queue"] });
             }}
           />
         </div>

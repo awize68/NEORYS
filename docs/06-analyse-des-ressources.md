@@ -35,6 +35,12 @@ pas de doublon (RG-M2-03)                    rapprochement contrôlé avec le r�
 
 **Décision de l'enseignant.** Écran en deux colonnes : le document à gauche (bloc et citation surlignés), les propositions à droite, groupées par type. Une proposition de l'IA a un cadre pointillé violet et l'étiquette « Proposé par l'IA » ; un élément validé a un cadre vert et l'étiquette « Enseignant · Validé ». Actions : **Valider**, **Modifier** (type, intitulé, contenu, et cible : rattacher à un autre objet ou créer un nouvel objet), **Rejeter**, **Plus tard** (`à réviser`). Chaque décision crée une `Validation` (avant / après) et une entrée du journal d'audit ; la proposition brute est conservée si l'enseignant l'a modifiée.
 
+**File « À valider » et validation en lot.** Toutes les propositions du cours (extractions de tous les documents, reformulations d'indices préparées la nuit) arrivent dans une file unique, `À valider` dans le menu, avec leur nombre. Elles y sont partagées en deux :
+- *prêt à valider en lot* : proposition sourcée (citation retrouvée) qui se rattache à un objet existant du référentiel du bon type, ou annotation de la ressource (méthode, exemple, exercice) ; reformulation passée par le garde-fou et dont l'indice d'origine n'a pas changé. Tout est coché ; l'enseignant relit, décoche ou rejette ce qu'il écarte, puis valide d'un geste ;
+- *à revoir un par un* : nouvel objet du référentiel, élément non sourcé, élément mis de côté (« plus tard »), reformulation dont l'indice a changé. Le lien ouvre l'écran en deux colonnes ci-dessus.
+
+`POST /api/courses/{cours}/review-queue/validate` revérifie chaque élément et refuse le lot entier (409) si l'un d'eux doit être revu un par un. Chaque élément passe par la même fonction que la validation unitaire : même fusion, même `Validation` (commentaire « validation en lot depuis la file « À valider » »), même journal, plus une entrée `review_queue.validate_batch` qui liste le lot. Sur la démo : 49 propositions sur 51 se valident en lot, les 2 nouveaux objets (« Image de la balance », l'objectif de C7) restent à revoir ; préparer le chapitre passe de 58 clics à 5 (`tests/test_review_queue.py`).
+
 **Fusion dans le référentiel.**
 | Type extrait | Effet de la validation |
 |---|---|
