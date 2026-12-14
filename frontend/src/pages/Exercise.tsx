@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
-import { api, type HintOut, type LineCheck, type NextActivity, type NumberLine, type SandboxActivity } from "../lib/api";
+import { api, type AskReply, type HintOut, type LineCheck, type NextActivity, type NumberLine, type SandboxActivity } from "../lib/api";
 import { ROLE } from "../lib/labels";
 
 const newAttempt = () => crypto.randomUUID();
@@ -29,6 +29,8 @@ export default function Exercise() {
   const [hints, setHints] = useState<HintOut[]>([]);
   const [rephrased, setRephrased] = useState<Record<string, Rephrased>>({});
   const [check, setCheck] = useState<LineCheck | null>(null);
+  const [question, setQuestion] = useState("");
+  const [answers, setAnswers] = useState<AskReply[]>([]);
   const [saved, setSaved] = useState<{ correct: boolean } | null>(null);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const act = acts.data?.find((a) => a.code === code);
@@ -41,6 +43,7 @@ export default function Exercise() {
     setHints([]);
     setRephrased({});
     setCheck(null);
+    setAnswers([]);
   };
   useEffect(() => {
     reset();
@@ -74,6 +77,16 @@ export default function Exercise() {
   const hint = useMutation({
     mutationFn: () => api<HintOut>("/api/tutor/hints", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt }) }),
     onSuccess: (h) => setHints((hs) => [...hs, h]),
+  });
+  // Question libre : l'orchestrateur reconnaît l'intention et répond par un indice, une vérification,
+  // un passage du cours ou l'exercice suivant (jamais la solution).
+  const ask = useMutation({
+    mutationFn: (message: string) => api<AskReply>("/api/tutor/ask", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt, message }) }),
+    onSuccess: (r) => {
+      setQuestion("");
+      if (r.hint) setHints((hs) => [...hs, { ...r.hint!, text: r.text }]);
+      else setAnswers((as) => [...as, r]);
+    },
   });
   const rephrase = useMutation({
     mutationFn: (id: string) =>
@@ -237,17 +250,55 @@ export default function Exercise() {
                 Enregistrer ma réponse
               </button>
             </div>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (question.trim()) ask.mutate(question.trim());
+              }}
+            >
+              <input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                maxLength={500}
+                placeholder="Pose ta question au tuteur (par exemple : pourquoi c'est faux ?)"
+                className="flex-1 rounded-md border border-slate-300 px-3 py-1.5"
+              />
+              <button type="submit" disabled={ask.isPending || !question.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                Demander
+              </button>
+            </form>
             {saved && (
               <p className={saved.correct ? "text-emerald-700" : "text-slate-700"}>
                 {saved.correct ? "Bravo, réponse juste ! Ton parcours a été mis à jour." : "Réponse enregistrée. Elle n'est pas encore juste : ton parcours et ton professeur en tiennent compte, et tu peux réessayer."}
               </p>
             )}
-            {(hint.error || submit.error) && <ErrorBox error={hint.error ?? submit.error} />}
+            {(hint.error || submit.error || ask.error) && <ErrorBox error={hint.error ?? submit.error ?? ask.error} />}
           </div>
         </Card>
 
         <Card title="Les indices du tuteur">
-          {hints.length === 0 ? (
+          {answers.length > 0 && (
+            <div className="mb-3 space-y-2">
+              {[...answers].reverse().map((a, i) => (
+                <div key={answers.length - i} className={`rounded-lg border border-slate-200 bg-white p-3 text-sm ${i > 0 ? "opacity-70" : ""}`}>
+                  <p className="text-slate-800">{a.text}</p>
+                  {a.sources.map((src) => (
+                    <blockquote key={`${src.resource}#${src.anchor}`} className="mt-2 border-l-2 border-slate-200 pl-2 text-xs text-slate-600">
+                      <p className="font-medium text-slate-700">§ {src.title}</p>
+                      <p className="whitespace-pre-line">{src.text}</p>
+                    </blockquote>
+                  ))}
+                  {a.next?.activity && a.next.activity !== code && (
+                    <button type="button" onClick={() => setCode(a.next!.activity!)} className="mt-2 text-xs text-brand-700 hover:underline">
+                      Faire cet exercice
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {hints.length === 0 && answers.length === 0 ? (
             <p className="text-sm text-slate-500">
               Pas d'indice pour l'instant. Les indices vont du plus léger (une question pour te relancer) au plus précis (un exercice semblable entièrement résolu). Demande-les un par un.
             </p>

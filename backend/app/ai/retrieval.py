@@ -114,6 +114,13 @@ class Retriever:
         self.resources = {r.id: r for r in scope_resources(db, pack_row, course)}
         self.by_code = {self._doc_name(r): r for r in self.resources.values()}
         self._chunks: list[m.ResourceChunk] | None = None
+        self.hide: str | None = None
+        """Énoncé (forme compacte) de l'exercice en cours : un bloc qui le contient n'est jamais montré."""
+
+    def hide_problem_of(self, activity: Activity | None) -> Retriever:
+        rel = ((activity.math or {}).get("relation") if activity else None)
+        self.hide = _compact(rel) if rel else None
+        return self
 
     def _doc_name(self, r: m.Resource) -> str:
         return "course.md" if r.code == f"{self.pack_row.code}:course" else (r.code or str(r.id))
@@ -156,8 +163,9 @@ class Retriever:
 
     # ------------------------------------------------------------------ recherche
     def for_object(self, kind: Literal["misconception", "competency", "concept"], code: str,
-                   k: int = 2) -> list[Passage]:
-        """Passages du cours pour une erreur type, une compétence ou une notion."""
+                   k: int = 2, fill: bool = True) -> list[Passage]:
+        """Passages du cours pour une erreur type, une compétence ou une notion. Ordre : liens par la
+        première compétence de l'erreur type d'abord, puis similarité ; `fill` complète par la similarité seule."""
         chunks = self.chunks
         if not chunks:
             return []
@@ -173,13 +181,19 @@ class Retriever:
                 linked.setdefault(anchor_of[chunk_id], path)
 
         scores = self._vector_scores(self.query_for(kind, code), chunks)
-        out = [self._passage(key, groups[key], scores.get(key, 0.0), "link", path) for key, path in linked.items()]
-        out.sort(key=lambda p: (-p.score, p.resource_code, p.anchor))
-        if len(out) < k and scores:  # compléter par la similarité seule
+        comps = self.pack.misconceptions[code].competencies if kind == "misconception" else []
+
+        def comp_rank(path: list[str]) -> int:
+            return next((i for i, c in enumerate(comps) if c in path), len(comps))
+
+        out = [p for key, path in linked.items()
+               if (p := self._passage(key, groups[key], scores.get(key, 0.0), "link", path))]
+        out.sort(key=lambda p: (comp_rank(p.via), -p.score, p.resource_code, p.anchor))
+        if fill and len(out) < k and scores:  # compléter par la similarité seule
             seen = set(linked)
             for key, sc in sorted(scores.items(), key=lambda kv: -kv[1]):
-                if key not in seen:
-                    out.append(self._passage(key, groups[key], sc, "vector", []))
+                if key not in seen and (p := self._passage(key, groups[key], sc, "vector", [])):
+                    out.append(p)
                 if len(out) >= k:
                     break
         return out[:k]
@@ -189,8 +203,9 @@ class Retriever:
         chunks = self.chunks
         groups = self._group(chunks)
         scores = self._vector_scores(query, chunks)
-        best = sorted(scores.items(), key=lambda kv: -kv[1])[:k]
-        return [self._passage(key, groups[key], sc, "vector", []) for key, sc in best]
+        out = [p for key, sc in sorted(scores.items(), key=lambda kv: -kv[1])
+               if (p := self._passage(key, groups[key], sc, "vector", []))]
+        return out[:k]
 
     def _vector_scores(self, query: str, chunks: list[m.ResourceChunk]) -> dict[tuple[uuid.UUID, str], float]:
         """Meilleure similarité cosinus par (ressource, ancre), parmi les passages plongés par le modèle
@@ -221,10 +236,13 @@ class Retriever:
             groups.setdefault((c.resource_id, c.anchor or ""), []).append(c)
         return groups
 
-    def _passage(self, key, group: list[m.ResourceChunk], score: float, found_by, via) -> Passage:
+    def _passage(self, key, group: list[m.ResourceChunk], score: float, found_by, via) -> Passage | None:
         res = self.resources[key[0]]
         titles = section_titles([c for c in self.chunks if c.resource_id == res.id])
-        body = clean_markdown("\n\n".join(c.text for c in group if c.kind != "heading").strip())
+        blocks = [c.text for c in group if c.kind != "heading" and not (self.hide and self.hide in _compact(c.text))]
+        if not blocks:
+            return None
+        body = clean_markdown("\n\n".join(blocks).strip())
         heading = next((c.text for c in group if c.kind == "heading"), None) or titles.get(group[0].id, "")
         if len(body) > EXCERPT_CHARS:
             body = body[:EXCERPT_CHARS].rsplit(" ", 1)[0] + " …"
@@ -237,15 +255,17 @@ def _compact(text: str) -> str:
 
 
 def leaks_problem(passage: Passage, activity: Activity) -> bool:
-    """Le passage traite-t-il l'exercice même de l'élève ? (le cours résout « 3x + 5 = 20 » en exemple :
-    le montrer à l'élève qui fait E01 lui donnerait la solution). Le passage est alors écarté."""
+    """Le passage contient-il l'exercice même de l'élève ? (le cours résout « 3x + 5 = 20 » en exemple : le
+    montrer à l'élève qui fait E01 lui donnerait la solution). Le Retriever écarte déjà ces blocs un à un
+    (`hide_problem_of`) ; ce contrôle final reste en dernier filet."""
     rel = (activity.math or {}).get("relation")
     return bool(rel) and _compact(rel) in _compact(passage.text)
 
 
 def sources_for(retriever: Retriever, activity: Activity, misconception: str | None, competency: str | None,
-                k: int = 2) -> list[dict[str, Any]]:
+                k: int = 1) -> list[dict[str, Any]]:
     """Passages du cours à montrer sous un indice : ceux de l'erreur type reconnue, sinon de la compétence."""
+    retriever.hide_problem_of(activity)
     if misconception and misconception in retriever.pack.misconceptions:
         found = retriever.for_object("misconception", misconception, k=k + 2)
     elif competency and competency in retriever.pack.competencies:

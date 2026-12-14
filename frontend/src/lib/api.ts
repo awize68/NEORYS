@@ -196,6 +196,16 @@ export interface NextActivity {
   alternatives?: string[] | null;
 }
 
+/** Réponse de l'orchestrateur à une question libre (POST /api/tutor/ask). */
+export interface AskReply {
+  intent: string;
+  method: string;
+  text: string;
+  hint: HintOut | null;
+  sources: CourseSource[];
+  next: NextActivity | null;
+}
+
 export interface HintOut {
   id: string | null;
   level: number;

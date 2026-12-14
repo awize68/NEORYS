@@ -126,6 +126,11 @@ def attempt_summary(pack: Pack, hints: list[m.HintRequest]) -> dict[str, Any]:
 @router.post("/hints", status_code=201)
 def request_hint(body: HintIn, db: Session = Depends(get_db), user: m.User = Depends(require_roles("student"))):
     """L'élève demande un indice. Chaque indice (niveaux 1 à 4) est une trace qui pèse sur la maîtrise."""
+    return give_hint(db, user, body)
+
+
+def give_hint(db: Session, user: m.User, body: HintIn, agent: dict | None = None) -> dict:
+    """Indice suivant de l'échelle, enregistré comme trace (aussi utilisé par l'orchestrateur, `agent` = sa trace)."""
     student, crs = _resolve(db, user, "me", body.course)
     pack_row = course_pack_row(db, crs)
     pack = load_pack_cached(db, pack_row)
@@ -157,7 +162,7 @@ def request_hint(body: HintIn, db: Session = Depends(get_db), user: m.User = Dep
                                                                                                 hint.ladder),
             misconception_id=obj_id(m.Misconception, hint.misconception),
             competency_id=obj_id(m.Competency, hint.competency), line=hint.line, text=hint.text,
-            details=hint.details or None)
+            details=(hint.details | ({"agent": agent} if agent else {})) or None)
         db.add(row)
         db.flush()
         db.add(m.AuditLog(actor=f"user:{user.username}", action="hint_request.create", object_type="hint_request",
@@ -189,3 +194,66 @@ def rephrase_hint(hint_id: uuid.UUID, course: str | None = Query(None), db: Sess
                                 lambda: LlmService(get_provider(get_settings().llm_provider), db))
     db.commit()
     return out
+
+
+# --------------------------------------------------------------------------- orchestrateur (question libre)
+class AskIn(HintIn):
+    message: str | None = Field(None, max_length=500, description="Question libre de l'élève (non conservée)")
+
+
+@router.post("/ask")
+def ask(body: AskIn, db: Session = Depends(get_db), user: m.User = Depends(require_roles("student"))):
+    """L'élève pose une question libre sur son exercice. L'orchestrateur borné (app/agent/orchestrator.py)
+    reconnaît l'intention et suit un plan fixé : indice, vérification, passage du cours ou exercice suivant.
+    Aucun appel au LLM génératif. Le texte de la question n'est pas enregistré, seulement l'intention."""
+    from app.agent.orchestrator import Tools, TutorAgent
+    from app.api.students import next_activity
+
+    student, crs = _resolve(db, user, "me", body.course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+    act = _activity(pack, body.activity)
+    embedder = get_embedder()
+    tools = Tools(
+        hint=lambda trace: give_hint(db, user, body, agent=trace),
+        check=lambda: line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack),
+        next=lambda: next_activity("me", crs.code, db, user),
+        retriever=Retriever(db, pack, pack_row, crs, embedder))
+    reply = TutorAgent(pack, act, embedder, tools).handle(body.message)
+    db.add(m.AuditLog(actor=f"user:{user.username}", action="tutor.ask", object_type="activity", object_id=None,
+                      details={"activity": act.id, "intent": reply.intent, "method": reply.method,
+                               "trace": [{"tool": t.tool, "summary": t.summary, "ms": t.ms} for t in reply.trace]}))
+    db.commit()
+    return reply.as_dict(with_trace=False)
+
+
+class AskPreviewIn(AskIn):
+    attempt_id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    previous: dict[str, int] = Field(default_factory=dict)
+
+
+@router.post("/ask/preview")
+def ask_preview(body: AskPreviewIn, db: Session = Depends(get_db),
+                user: m.User = Depends(require_roles("teacher", "admin"))):
+    """L'enseignant essaie l'orchestrateur et voit sa trace (outils appelés, durées), sans rien enregistrer."""
+    from app.agent.orchestrator import Tools, TutorAgent
+    from app.core.recommender import next_step
+
+    pack, pack_row, _ = _pack_for(db, user, body)
+    act = _activity(pack, body.activity)
+    engine = get_engine(pack.manifest.domain_engine.id)
+    embedder = get_embedder()
+
+    def hint(trace):
+        h = next_hint(pack, engine, act, body.response(), body.previous)
+        _attach_sources(db, pack, pack_row, None, act, h)
+        return h.as_dict()
+
+    def nxt():
+        s = next_step(pack, {}, {act.id})
+        return {"kind": s.kind, "activity": s.activity, "title": pack.activities[s.activity].title
+                if s.activity else None, "why": s.student_message, "rationale": s.rationale}
+
+    tools = Tools(hint=hint, check=lambda: line_check(engine, act, body.response(), pack), next=nxt,
+                  retriever=Retriever(db, pack, pack_row, None, embedder))
+    return TutorAgent(pack, act, embedder, tools).handle(body.message).as_dict(with_trace=True)

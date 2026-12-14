@@ -275,7 +275,30 @@ Mesure hors ligne (repli lexical) : rappel@3 100 %, MRR 0,96 sur 14 requêtes. C
 - **Servir à chaud** : « Je ne comprends pas » sert d'abord la reformulation validée (instantané, mention « relu par ton professeur ») ; sinon, si un vrai modèle est configuré, appel en direct avec les mêmes garde-fous ; sinon le texte du pack.
 - Si le texte du pack change, son empreinte change : l'ancienne reformulation n'est plus servie.
 
-## 8. La démo
+**Étape 4 (orchestrateur) : faite.**
+
+- `app/agent/router.py` : question libre → intention d'une liste fermée (`pourquoi_faux`, `bloque`, `demande_solution`, `definition`, `exercice_suivant`, `verifier`, `hors_sujet`). Règles d'abord, puis similarité bge-m3 avec des phrases d'exemple, puis « bloqué » par défaut. Pas de LLM génératif.
+- `app/agent/orchestrator.py` : `TutorAgent` et sa table `PLANS` (un plan fixe par intention) ; outils `hint` (SymPy + échelle + cours), `check`, `define` (notion nommée → son passage du cours), `next` (recommandation). Chaque étape est tracée (outil, résumé, durée).
+- `POST /api/tutor/ask` (élève) : l'indice donné est enregistré comme un indice demandé, avec la trace de l'agent ; le texte de la question n'est **pas** conservé (données de mineurs), seule l'intention est journalisée. `POST /api/tutor/ask/preview` (enseignant) : même chose sans rien enregistrer, avec la trace complète.
+- Écran « M'exercer » : champ « Pose ta question au tuteur ».
+- Garde-fou commun au RAG : tout bloc du cours qui contient l'énoncé de l'exercice en cours est retiré avant affichage (le cours résout `3x + 5 = 20` en exemple).
+
+Capture : `tuteur-question-libre.png` dans les fichiers du projet (question « c'est quoi une inconnue ? » puis « pourquoi c'est faux ? » sur E01).
+
+**À mesurer sur ton PC** (rien de tout cela n'a pu tourner ici, faute d'Ollama) :
+
+```bash
+python -m app.cli index-resources --embed ollama      # une à deux minutes
+python -m app.cli eval-retrieval --embed ollama       # compare à la mesure lexicale ci-dessus
+python -m app.cli prepare-rephrasings --provider ollama --limit 2   # d'abord deux, pour mesurer la durée
+```
+
+Les seuils du routeur (`THRESHOLD` dans `router.py`) sont réglés pour le repli lexical ; pour bge-m3, la valeur 0,6 est une estimation à ajuster sur de vraies questions d'élèves.
+
+## 8. La démo (prototype de départ)
+
+*Le prototype ci-dessous a servi à montrer l'articulation ; les étapes 1 à 4 l'ont remplacé par le vrai code. Il reste exécutable sans base.*
+
 
 ```bash
 pip install -r backend/requirements.txt
