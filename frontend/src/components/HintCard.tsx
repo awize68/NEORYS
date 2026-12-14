@@ -57,6 +57,20 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
         </Link>
       )}
       {method && !method.pack && <p className="mt-2 text-xs text-slate-500">Fiche méthode : {method.label}</p>}
+      {h.details.sources && h.details.sources.length > 0 && (
+        <details className="mt-2 text-xs">
+          <summary className="cursor-pointer text-brand-700 hover:underline">
+            Voir le cours : {h.details.sources.map((s) => `§ ${s.title}`).join(" · ")}
+          </summary>
+          {h.details.sources.map((s) => (
+            <blockquote key={`${s.resource}#${s.anchor}`} className="mt-1 border-l-2 border-slate-200 pl-2 text-slate-600">
+              <p className="font-medium text-slate-700">{s.title}</p>
+              <p className="whitespace-pre-line">{s.text}</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">{s.resource_title}</p>
+            </blockquote>
+          ))}
+        </details>
+      )}
       {h.details.example && (
         <div className="mt-2">
           <Example ex={h.details.example} />

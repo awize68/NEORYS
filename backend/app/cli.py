@@ -6,12 +6,17 @@
     python -m app.cli seed-demo --if-empty     idem, seulement si la base est vide (démarrage Docker)
     python -m app.cli eval-extraction [document] [--provider P] [--model M] [--strategy S] [--record] [--truth f.yaml]
                                                mesure l'extraction IA d'un cours par rapport au pack (sans base)
+    python -m app.cli index-resources [--embed E] [--force]
+                                               plongements des passages de cours (recherche RAG)
+    python -m app.cli eval-retrieval [--embed E] [--k 3]
+                                               mesure la recherche dans le cours du pack (sans base)
     python -m app.cli eval-corpus [dossier] [--provider P] [--model M] [--strategy S] [--record] [--json f.json]
                                                lecture + extraction sur le corpus data/corpus (vérité terrain)
 
     P : offline (rejoue les enregistrements), ollama (modèle local), openai_compat, anthropic.
     M : remplace OLLAMA_MODEL / OPENAI_COMPAT_MODEL / le modèle Claude le temps de la commande.
     S : auto (défaut), single (un appel) ou focused (découpé par type et par morceau).
+    E : ollama (bge-m3 sur OLLAMA_BASE_URL) ou lexical (sans modèle) ; défaut EMBED_PROVIDER.
 """
 from __future__ import annotations
 
@@ -88,6 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     _llm_args(ec)
     ec.add_argument("--reading-only", action="store_true", help="mesure seulement la lecture, sans IA")
     ec.add_argument("--json", default=None)
+    ix = sub.add_parser("index-resources")
+    ix.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
+    ix.add_argument("--force", action="store_true", help="recalcule aussi les passages déjà indexés")
+    er = sub.add_parser("eval-retrieval")
+    er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
+    er.add_argument("--k", type=int, default=3)
+    er.add_argument("--pack", default=None)
     args = ap.parse_args(argv)
     if getattr(args, "strategy", None):
         os.environ["EXTRACTION_STRATEGY"] = args.strategy
@@ -136,6 +148,20 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.json).write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
         return 0
 
+    if args.cmd == "eval-retrieval":
+        from app.ai.embeddings import EmbeddingUnavailable, get_embedder
+        from app.packs.yaml_source import read_and_validate
+        from app.services.retrieval_eval import evaluate_retrieval
+
+        try:
+            report = evaluate_retrieval(read_and_validate(Path(args.pack or s.pack_dir)), get_embedder(args.embed),
+                                        args.k)
+        except EmbeddingUnavailable as exc:
+            print(f"Plongements impossibles : {exc}")
+            return 1
+        print(report.render())
+        return 0
+
     if args.cmd == "eval-corpus":
         import json
 
@@ -161,6 +187,19 @@ def main(argv: list[str] | None = None) -> int:
             report = load_pack(db, Path(args.path or s.pack_dir))
             db.commit()
             print(report.summary())
+        elif args.cmd == "index-resources":
+            from app.ai.embeddings import get_embedder
+            from app.services.indexing import index_all
+
+            embedder = get_embedder(args.embed)
+            print(f"Indexation avec {embedder.model_id}…")
+            t0 = time.perf_counter()
+            report = index_all(db, embedder, force=args.force,
+                               on_progress=lambda res, rep: (db.commit(), print(f"  {res.title} : "
+                                                                                f"{rep.embedded} passage(s)")))
+            db.commit()
+            print(report.summary() + f" ({time.perf_counter() - t0:.0f} s)")
+            return 1 if report.error else 0
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 

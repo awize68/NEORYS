@@ -170,6 +170,18 @@ export interface CounterCheck {
   lines: { text: string; left: string; op: string; right: string; holds: boolean }[];
 }
 
+/** Passage du cours validé qui traite la difficulté visée par un indice (recherche « RAG »). */
+export interface CourseSource {
+  resource: string;
+  resource_title: string;
+  anchor: string;
+  title: string;
+  text: string;
+  score: number;
+  found_by: "link" | "vector";
+  via: string[];
+}
+
 export interface HintOut {
   id: string | null;
   level: number;
@@ -189,6 +201,7 @@ export interface HintOut {
     move?: string;
     method?: { code: string; label: string; pack?: string; course?: string };
     example?: WorkedExampleOut | null;
+    sources?: CourseSource[];
   };
   attempt?: { count: number; max_level: number; factor: number; assisted: boolean };
 }

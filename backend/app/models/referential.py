@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -88,7 +88,8 @@ class Resource(Base, Timestamped):
 
 class ResourceChunk(Base):
     __tablename__ = "resource_chunk"
-    __table_args__ = (enum_check("kind", ("heading", "paragraph", "list", "table", "exercise")),)
+    __table_args__ = (enum_check("kind", ("heading", "paragraph", "list", "table", "exercise")),
+                      Index("ix_resource_chunk_embedding_model", "resource_id", "embedding_model"))
     id: Mapped[uuid.UUID] = uuid_pk()
     resource_id: Mapped[uuid.UUID] = fk("resource.id")
     order: Mapped[int] = mapped_column(Integer)
@@ -97,6 +98,9 @@ class ResourceChunk(Base):
     text: Mapped[str] = mapped_column(Text)
     locator: Mapped[dict[str, Any] | None]
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
+    embedding_model: Mapped[str | None] = mapped_column(String(64))
+    """Modèle qui a produit `embedding` (« ollama:bge-m3 », « lexical:v1 ») : on ne compare que des vecteurs
+    du même modèle (app/ai/embeddings.py)."""
 
 
 # --------------------------------------------------------------------------- notions

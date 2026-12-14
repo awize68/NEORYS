@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -345,6 +346,13 @@ def _load_course_resource(db: Session, pack_row: m.ChapterPack, pack: s.Pack) ->
     db.execute(delete(m.ResourceChunk).where(m.ResourceChunk.resource_id == res.id))
     for k, (kind, anchor, chunk) in enumerate(split_markdown(text)):
         db.add(m.ResourceChunk(resource_id=res.id, order=k, kind=kind, anchor=anchor, text=chunk))
+    db.flush()
+    # Plongements pour la recherche dans le cours (RAG). Tolérant : sans modèle, on indexera plus tard
+    # (`python -m app.cli index-resources`).
+    from app.ai.embeddings import get_embedder
+    from app.services.indexing import try_index_resource
+
+    try_index_resource(db, res, get_embedder())
 
 
 def split_markdown(text: str) -> list[tuple[str, str | None, str]]:
@@ -365,7 +373,11 @@ def split_markdown(text: str) -> list[tuple[str, str | None, str]]:
         if line.startswith("#"):
             flush()
             title = line.lstrip("#").strip()
-            anchor = _slug(title)
+            explicit = re.search(r"\s*\{#([^}\s]+)\}\s*$", title)
+            if explicit:  # « ## 2. Transformer une équation {#2-transformations} » : l'ancre est donnée
+                title, anchor = title[:explicit.start()].strip(), explicit.group(1)
+            else:
+                anchor = _slug(title)
             out.append(("heading", anchor, title))
         elif not line.strip():
             flush()

@@ -238,6 +238,27 @@ Chaque étape est utile seule et se teste sans modèle (mode `lexical` / rejeu).
 
 Je propose de commencer par l'étape 1 : elle ne dépend de rien, l'infrastructure (pgvector, colonne, chunks) est déjà là, et elle rend tout le reste traçable.
 
+## 7 bis. État d'avancement
+
+**Étape 1 (RAG) : faite.**
+
+- `app/ai/embeddings.py` : `Embedder`, `OllamaEmbedder` (bge-m3 sur `OLLAMA_BASE_URL`, `/api/embed`, par lots ; après une panne, pas de nouvel essai pendant 5 min pour ne pas ralentir les indices), `LexicalEmbedder` (repli sans modèle, 1024 dimensions).
+- Migration 0005 : `resource_chunk.embedding_model`, pour ne jamais comparer des vecteurs de deux modèles.
+- `app/services/indexing.py` : plongement de chaque passage, précédé du titre de sa section. Appelé au chargement du cours du pack et en tâche de fond après l'import d'une ressource ; jamais bloquant.
+- `app/ai/retrieval.py` : `Retriever.for_object("misconception" | "competency" | "concept", code)`. Liens du référentiel d'abord (erreur type → compétences → notions et fiches méthodes → `document#ancre`, plus `referential_source`), classés puis complétés par pgvector. Périmètre : cours du pack et ressources **validées** du cours. Un passage qui contient l'exercice même de l'élève est écarté (le cours résout `3x + 5 = 20` en exemple : il ne doit pas apparaître sous E01).
+- Indices : `details.sources` dans `POST /api/tutor/hints` et `/hints/preview` ; l'interface affiche « Voir le cours : § … » (repliable). Les sources sont enregistrées avec l'indice : le professeur les voit.
+- Ancres du cours corrigées : `{#2-transformations}` est repris tel quel.
+
+Commandes :
+
+```bash
+python -m app.cli index-resources              # plonge les passages pas encore indexés par le modèle courant
+python -m app.cli index-resources --force      # tout recalculer (après changement de modèle)
+python -m app.cli eval-retrieval --embed ollama   # rappel@3 de la similarité seule, sur le cours du pack
+```
+
+Mesure hors ligne (repli lexical) : rappel@3 100 %, MRR 0,96 sur 14 requêtes. C'est une mesure indulgente (chaque erreur type a 2 à 4 sections attendues) : elle sert surtout à comparer bge-m3 au repli lexical sur ton PC, et à repérer une régression.
+
 ## 8. La démo
 
 ```bash

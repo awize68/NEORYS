@@ -19,6 +19,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.ai.embeddings import get_embedder
+from app.ai.retrieval import Retriever, sources_for
 from app.api.common import course_pack_row, load_pack_cached, pick_session, sessions_of
 from app.api.students import _resolve
 from app.auth.deps import current_user, require_roles
@@ -89,9 +91,23 @@ def check(body: WorkIn, db: Session = Depends(get_db), user: m.User = Depends(cu
 def preview_hint(body: PreviewHintIn, db: Session = Depends(get_db),
                  user: m.User = Depends(require_roles("teacher", "admin"))):
     """L'enseignant parcourt l'échelle d'indices d'une réponse, sans rien enregistrer."""
-    pack, _, _ = _pack_for(db, user, body)
+    pack, pack_row, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    return next_hint(pack, get_engine(pack.manifest.domain_engine.id), act, body.response(), body.previous).as_dict()
+    hint = next_hint(pack, get_engine(pack.manifest.domain_engine.id), act, body.response(), body.previous)
+    _attach_sources(db, pack, pack_row, None, act, hint)
+    return hint.as_dict()
+
+
+def _attach_sources(db: Session, pack: Pack, pack_row: m.ChapterPack, course: m.Course | None, act: Activity,
+                    hint) -> None:
+    """« Voir le cours » : passages du cours validé qui traitent la difficulté visée par l'indice (RAG,
+    app/ai/retrieval.py). Aucun appel au LLM ; un passage qui contient l'exercice même est écarté."""
+    if not hint.counts:
+        return
+    retriever = Retriever(db, pack, pack_row, course, get_embedder())
+    sources = sources_for(retriever, act, hint.misconception, hint.competency)
+    if sources:
+        hint.details["sources"] = sources
 
 
 def _attempt_hints(db: Session, student_id: uuid.UUID, attempt_id: uuid.UUID) -> list[m.HintRequest]:
@@ -122,6 +138,7 @@ def request_hint(body: HintIn, db: Session = Depends(get_db), user: m.User = Dep
         previous[h.focus] = max(previous.get(h.focus, 0), h.level)
     resp = body.response()
     hint = next_hint(pack, engine, act, resp, previous)
+    _attach_sources(db, pack, pack_row, crs, act, hint)
     out = hint.as_dict() | {"id": None}
     if hint.counts:
         sess, _ = pick_session(sessions_of(db, crs), body.session)
