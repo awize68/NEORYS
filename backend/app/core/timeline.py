@@ -30,6 +30,9 @@ class TraceInput:
     response: Response
     occurred_at: Any = None
     via_intervention: str | None = None
+    hint_level: int = 0
+    """Indice le plus précis reçu pendant l'essai (0 = sans aide, 4 = exemple semblable)."""
+    hint_count: int = 0
 
 
 @dataclass
@@ -111,7 +114,7 @@ class StudentTimeline:
         act = pack.activity_or_item(tr.activity)
         res = self.engine.analyze(act, tr.response, pack.misconceptions)
         self.done_activities.add(act.id)
-        evs = evidences_for(tr.id, tr.session, act, res, pack.misconceptions, pack.policy)
+        evs = evidences_for(tr.id, tr.session, act, res, pack.misconceptions, pack.policy, tr.hint_level)
         for e in evs:
             self.evidence[e.competency].append(e)
         self._update_diagnostics(tr, act, res)
@@ -140,7 +143,9 @@ class StudentTimeline:
                 if m in self.diags:
                     self.tried[m].append(via)
                     self.diags[m].interventions.append(via)
-        if res.core_correct and not mis:
+        # Une réussite obtenue avec un indice décisif (la règle, un exemple...) ne suffit ni à écarter une
+        # hypothèse, ni à valider une remédiation (mastery_policy.yaml, section hints).
+        if res.core_correct and not mis and not self.pack.policy.assisted(tr.hint_level):
             targets = list(act.discriminates) + (self.pack.interventions[via].targets if via else [])
             for m in targets:
                 d = self.diags.get(m)

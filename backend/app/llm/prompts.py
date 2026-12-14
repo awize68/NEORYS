@@ -20,6 +20,12 @@ class StudentExplanation(BaseModel):
     source_intervention: str
 
 
+class HintRephrasing(BaseModel):
+    """Reformulation, pour l'élève, d'un indice rédigé et validé dans le pack."""
+
+    text: str = Field(min_length=1, max_length=800)
+
+
 ExtractionKind = Literal["concept", "definition", "competency", "objective", "prerequisite", "misconception",
                          "method", "example", "exercise"]
 
@@ -96,7 +102,30 @@ def _offline_explanation(v: dict[str, Any]) -> dict[str, Any]:
             "source_intervention": v["intervention_code"]}
 
 
+def _offline_hint(v: dict[str, Any]) -> dict[str, Any]:
+    # Hors ligne : le texte de référence du pack, tel quel.
+    return {"text": v["hint"].strip()}
+
+
 PROMPTS: dict[str, Prompt] = {p.id: p for p in [
+    Prompt(
+        id="rephrase_hint",
+        version=1,
+        system=("Tu es le tuteur de NEORYS pour des élèves de collège. Tu reformules un indice déjà validé par "
+                "l'enseignant. Tu ne résous jamais l'exercice et tu ne juges jamais si un calcul est juste."),
+        template=(
+            "Un élève de {level} n'a pas compris l'indice suivant. Reformule-le autrement, en deux ou trois "
+            "phrases courtes et bienveillantes, en tutoyant l'élève.\n"
+            "Règles : garde exactement le même sens ; n'ajoute AUCUN nombre, AUCUN calcul et AUCUNE étape "
+            "qui ne figure pas dans l'indice ; ne donne jamais la solution de l'exercice.\n"
+            "Exercice de l'élève (pour le contexte seulement, ne le résous pas) : {statement}\n"
+            "Indice à reformuler :\n{hint}\n"
+            "Réponds en JSON conforme au schéma fourni."
+        ),
+        output_model=HintRephrasing,
+        offline=_offline_hint,
+        max_output_tokens=400,
+    ),
     Prompt(
         id="explain_intervention_for_student",
         version=1,

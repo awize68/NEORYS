@@ -142,7 +142,101 @@ export interface TraceEvent {
   form_answer: Record<string, string> | null;
   via_recommendation: string | null;
   analysis: Analysis | null;
-  evidence: { competency: string; polarity: number; weight: number; kind: string }[];
+  evidence: { competency: string; polarity: number; weight: number; kind: string; hint_level?: number }[];
+  hints: HintTrace[];
+  hint_level: number;
+}
+
+// ---------------------------------------------------------------- tuteur : indices progressifs
+export interface HintTrace {
+  id: string;
+  attempt: string;
+  activity: string | null;
+  session: string | null;
+  at: string;
+  level: number;
+  level_label: string;
+  situation: string;
+  misconception: string | null;
+  competency: string | null;
+  line: number | null;
+  text: string;
+  rephrased: boolean;
+  steps: string[];
+  reason?: string | null;
+  twin?: string | null;
+}
+
+export interface SolutionState {
+  available: boolean;
+  reason: string | null;
+  shown: boolean;
+}
+
+export interface SolutionOut {
+  solution: {
+    statement: string;
+    lines: { text: string; comment: string | null }[];
+    solution: string | null;
+    number_line: NumberLine | null;
+    context_answer: number | null;
+    check: WorkedExampleOut["check"];
+    verified_by: string;
+  };
+  twin: { code: string; title: string; statement: string } | null;
+  attempt: { count: number; max_level: number; factor: number; assisted: boolean; solution_shown: boolean };
+  message: string;
+}
+
+export interface CounterCheck {
+  value: string;
+  lines: { text: string; left: string; op: string; right: string; holds: boolean }[];
+}
+
+export interface HintOut {
+  id: string | null;
+  level: number;
+  level_label: string;
+  kind: "nudge" | "locate" | "rule" | "example" | "message";
+  situation: string;
+  text: string;
+  ladder: string | null;
+  focus: string | null;
+  misconception: string | null;
+  competency: string | null;
+  line: number | null;
+  max_level: number;
+  exhausted: boolean;
+  details: {
+    counter_check?: CounterCheck;
+    move?: string;
+    method?: { code: string; label: string; pack?: string; course?: string };
+    example?: WorkedExampleOut | null;
+  };
+  attempt?: { count: number; max_level: number; factor: number; assisted: boolean; solution_shown?: boolean };
+  solution?: SolutionState;
+}
+
+export interface LineCheck {
+  lines: { text: string; status: "ok" | "wrong" | "unchecked" | "unreadable" }[];
+  situation: string;
+  solved: boolean;
+  correct: boolean;
+  message: string;
+  hint_available: boolean;
+  progress: { ok: number; total: number; text: string };
+  wrong_line: number | null;
+  solution?: SolutionState;
+  engine: string;
+}
+
+export interface HintSummary {
+  total: number;
+  by_level: Record<string, number>;
+  solutions_shown: number;
+  by_focus: { code: string; kind: string; label: string; count: number; max_level: number; attempts: number }[];
+  unsubmitted: HintTrace[];
+  policy: { positive_factor: Record<string, number>; not_strong_from_level: number };
 }
 
 export interface DiagnosticOut {
@@ -180,6 +274,7 @@ export interface StudentProfile {
   diagnostics: DiagnosticOut[];
   recommendations: Decision[];
   events: TraceEvent[];
+  hints: HintSummary;
 }
 
 export interface WhyOut {

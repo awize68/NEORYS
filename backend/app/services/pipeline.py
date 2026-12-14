@@ -19,14 +19,28 @@ from app.packs.loader import pack_from_db
 from app.packs.schema import Pack
 
 
-def event_to_trace(ev: m.LearningEvent, act_code: str, session_code: str, via: str | None) -> TraceInput:
+def hint_usage(db: Session, student_id: uuid.UUID, course_id: uuid.UUID) -> dict[tuple, tuple[int, int]]:
+    """Indices reçus par essai : (attempt_id, activité) -> (niveau le plus précis, nombre d'indices)."""
+    out: dict[tuple, tuple[int, int]] = {}
+    for h in db.scalars(select(m.HintRequest).where(m.HintRequest.student_id == student_id,
+                                                    m.HintRequest.course_id == course_id)):
+        key = (str(h.attempt_id), h.activity_id)
+        lvl, n = out.get(key, (0, 0))
+        out[key] = (max(lvl, h.level), n + 1)
+    return out
+
+
+def event_to_trace(ev: m.LearningEvent, act_code: str, session_code: str, via: str | None,
+                   hints: dict[tuple, tuple[int, int]] | None = None) -> TraceInput:
     nl = None
     if ev.number_line_bound is not None:
         nl = {"bound": ev.number_line_bound, "closed": ev.number_line_closed, "side": ev.number_line_side}
     resp = Response(steps=list(ev.steps or []), final_answer=ev.final_answer, number_line=nl,
                     context_answer=ev.context_answer, boolean=ev.boolean_answer, fields=ev.form_answer)
+    attempt = (ev.client_meta or {}).get("attempt_id")
+    level, count = (hints or {}).get((str(attempt), ev.activity_id), (0, 0)) if attempt else (0, 0)
     return TraceInput(id=str(ev.id), session=session_code, activity=act_code, response=resp,
-                      occurred_at=ev.occurred_at, via_intervention=via)
+                      occurred_at=ev.occurred_at, via_intervention=via, hint_level=level, hint_count=count)
 
 
 def _clear_derived(db: Session, student_id: uuid.UUID, course_id: uuid.UUID) -> None:
@@ -70,6 +84,7 @@ def recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, 
     db.flush()
 
     tl = StudentTimeline(pack)
+    hints = hint_usage(db, student_id, course_id)
     diag_rows: dict[int, m.Diagnostic] = {}
     recos: list[m.Recommendation] = []
     ev_by_id = {str(e.id): e for e in events}
@@ -85,7 +100,7 @@ def recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, 
             if reco:
                 ev.recommendation_id = reco.id
                 reco.status = "presented"
-            p = tl.process(event_to_trace(ev, act_code, sess.code, via))
+            p = tl.process(event_to_trace(ev, act_code, sess.code, via, hints))
             a = p.analysis
             ana = m.ResponseAnalysis(
                 event_id=ev.id, engine=tl.engine.id, engine_version=tl.engine.version, correct=a.correct,
@@ -103,7 +118,7 @@ def recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, 
                                   competency_id=ids.competency_id[e.competency], polarity=e.polarity,
                                   weight=e.weight, kind=e.kind, misconception_id=ids.misconception_id.get(
                                       e.misconception), policy_version=policy_version, provenance_type="rule",
-                                  sequence=seq, created_at=ev.occurred_at))
+                                  sequence=seq, created_at=ev.occurred_at, hint_level=e.hint_level))
             _sync_diagnostics(db, tl, diag_rows, student_id, course_id, ids, sessions, ev_by_id)
             if reco and reco.action == "discriminating_activity":
                 reco.status, reco.completed_at = "completed", ev.occurred_at

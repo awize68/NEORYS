@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Card, DiagPill, ErrorBox, Loading, MasteryPill, NumberLineView, Pill, SessionPicker, Tag } from "../components/ui";
-import { api, type Decision, type StudentProfile, type TraceEvent, type WhyOut } from "../lib/api";
+import { api, type Decision, type HintSummary, type HintTrace, type StudentProfile, type TraceEvent, type WhyOut } from "../lib/api";
 import { ACTION, CONFIDENCE, DETECTOR, DIAG_STATUS, EVIDENCE_KIND, MASTERY, RECO_STATUS, ROLE, pretty } from "../lib/labels";
 
 export default function StudentPage({ self = false }: { self?: boolean }) {
@@ -125,6 +125,8 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
         </Card>
       </div>
 
+      {p.hints && <HintsCard s={p.hints} self={self} />}
+
       <Card title={`Traces d'apprentissage (${p.events.length})`}>
         <div className="space-y-3">
           {p.events.map((e) => (
@@ -192,6 +194,11 @@ export function TraceItem({ e }: { e: TraceEvent }) {
         <span className="w-14 shrink-0 font-mono text-xs">{e.activity.code}</span>
         <span className="flex-1 truncate text-slate-700">{e.activity.statement}</span>
         {a?.misconception && <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">{a.misconception}</Pill>}
+        {e.hints?.length > 0 && (
+          <Pill cls="bg-amber-50 text-amber-800 ring-amber-200" title="Indices demandés au tuteur pendant cet essai (niveau le plus précis)">
+            {e.hint_level === 5 ? "solution vue" : `${e.hints.length} indice${e.hints.length > 1 ? "s" : ""} · niv. ${e.hint_level}`}
+          </Pill>
+        )}
         <span className="text-xs text-slate-400">{ROLE[e.activity.role] ?? e.activity.role}</span>
       </summary>
       <div className="grid gap-4 border-t border-slate-100 px-3 py-3 md:grid-cols-2">
@@ -249,16 +256,113 @@ export function TraceItem({ e }: { e: TraceEvent }) {
           {e.evidence.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {e.evidence.map((v, i) => (
-                <Pill key={i} cls={v.polarity > 0 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-rose-50 text-rose-700 ring-rose-200"} title={EVIDENCE_KIND[v.kind]}>
+                <Pill
+                  key={i}
+                  cls={v.polarity > 0 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-rose-50 text-rose-700 ring-rose-200"}
+                  title={EVIDENCE_KIND[v.kind] + (v.hint_level ? ` — réussite avec un indice de niveau ${v.hint_level} : poids réduit` : "")}
+                >
                   {v.competency} {v.polarity > 0 ? "+" : "−"}
                   {v.weight}
+                  {v.polarity > 0 && v.hint_level ? " (aidé)" : ""}
                 </Pill>
               ))}
             </div>
           )}
+          {e.hints?.length > 0 && <HintList hints={e.hints} />}
         </div>
       </div>
     </details>
+  );
+}
+
+const HINT_LEVEL_CLS: Record<number, string> = {
+  1: "bg-sky-100 text-sky-800",
+  2: "bg-indigo-100 text-indigo-800",
+  3: "bg-violet-100 text-violet-800",
+  4: "bg-amber-100 text-amber-900",
+  5: "bg-slate-700 text-white",
+};
+
+function HintList({ hints }: { hints: HintTrace[] }) {
+  return (
+    <div className="rounded-md border border-amber-200 bg-amber-50/40 p-2">
+      <p className="mb-1 text-xs font-medium text-amber-900">Indices demandés au tuteur pendant cet essai</p>
+      <ol className="space-y-1">
+        {hints.map((h) => (
+          <li key={h.id} className="flex items-start gap-2 text-xs text-slate-700">
+            <span className={`shrink-0 rounded px-1.5 py-0.5 font-medium ${HINT_LEVEL_CLS[h.level] ?? ""}`}>
+              {h.level} · {h.level_label}
+            </span>
+            <span className="flex-1">
+              {h.misconception && <span className="mr-1 font-mono text-rose-700">{h.misconception}</span>}
+              {h.line !== null && <span className="mr-1 text-slate-500">(ligne {h.line + 1})</span>}
+              {h.level === 5
+                ? `La solution rédigée a été affichée${h.reason ? ` (${h.reason.replace(/^Tu as /, "l'élève a ").replace(/^Tu cherches/, "l'élève cherchait").replace(/\.$/, "")})` : ""}${h.twin ? ` ; exercice semblable proposé : ${h.twin}` : ""}.`
+                : h.text}
+              {h.rephrased && <span className="ml-1 text-slate-400">· reformulé par l'IA à sa demande</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function HintsCard({ s, self }: { s: HintSummary; self: boolean }) {
+  return (
+    <Card title={`Indices demandés au tuteur (${s.total})`} actions={<Tag kind="rule" />}>
+      {s.total === 0 && !s.solutions_shown ? (
+        <p className="text-sm text-slate-500">{self ? "Tu n'as pas encore demandé d'indice." : "Aucun indice demandé."}</p>
+      ) : (
+        <div className="space-y-4 text-sm">
+          <div className="flex flex-wrap gap-2">
+            {[1, 2, 3, 4].map((l) => (
+              <span key={l} className={`rounded px-2 py-0.5 text-xs ${HINT_LEVEL_CLS[l]}`}>
+                niveau {l} : {s.by_level[String(l)] ?? 0}
+              </span>
+            ))}
+            <span className={`rounded px-2 py-0.5 text-xs ${HINT_LEVEL_CLS[5]}`}>solutions affichées : {s.solutions_shown ?? 0}</span>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-slate-500">
+              <tr>
+                <th className="py-1 font-normal">Difficulté</th>
+                <th className="py-1 font-normal">Indices</th>
+                <th className="py-1 font-normal">Exercices</th>
+                <th className="py-1 font-normal">Niveau le plus précis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.by_focus.map((f) => (
+                <tr key={f.code} className="border-t border-slate-100">
+                  <td className="py-1">
+                    <span className="mr-1 font-mono text-xs text-slate-500">{f.code}</span>
+                    {f.label}
+                  </td>
+                  <td className="py-1">{f.count}</td>
+                  <td className="py-1">{f.attempts}</td>
+                  <td className="py-1">{f.max_level}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {s.unsubmitted.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs text-slate-500">Indices demandés sur des exercices non enregistrés (abandonnés ou en cours) :</p>
+              <HintList hints={s.unsubmitted} />
+            </div>
+          )}
+          <p className="text-xs text-slate-400">
+            Une réussite obtenue avec des indices pèse moins dans le profil (facteur{" "}
+            {Object.entries(s.policy.positive_factor)
+              .filter(([k]) => k !== "0" && k !== "5")
+              .map(([k, v]) => `×${v} au niveau ${k}`)
+              .join(", ")}
+            ) ; à partir du niveau {s.policy.not_strong_from_level}, elle ne compte plus comme preuve forte. Après une solution affichée, l'essai ne compte pas comme une réussite.
+          </p>
+        </div>
+      )}
+    </Card>
   );
 }
 

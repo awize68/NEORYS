@@ -205,6 +205,13 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
         up.upsert(m.Method, mt.id, dump, kind=mt.kind, label=mt.label, summary=mt.summary.strip(), order=k,
                   steps=mt.steps, tips=dump.get("tips", []), examples=dump.get("examples", []),
                   **_common(mt, mt.source_ref))
+    for h in pack.hints.values():
+        dump = h.model_dump(exclude_none=True)
+        up.upsert(m.HintLadder, h.id, dump, nudge=h.nudge.strip(), nudge_error=h.nudge_error,
+                  rule=h.rule.strip(), method_code=h.method, example=dump.get("example"),
+                  misconception_id=up.id(m.Misconception, h.misconception) if h.misconception else None,
+                  competency_id=up.id(m.Competency, h.competency) if h.competency else None,
+                  **_common(h, "pack:hints.yaml"))
     for asm in pack.assessments.values():
         dump = asm.model_dump(exclude={"items"}) | {"items": [it.id for it in asm.items]}
         up.upsert(m.Assessment, asm.id, dump, title=asm.title, duration_min=asm.duration_min,
@@ -390,6 +397,7 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
     concepts, comps, pres = rows(m.Concept), rows(m.Competency), rows(m.Prerequisite)
     miscs, intvs, acts, asms = rows(m.Misconception), rows(m.Intervention), rows(m.Activity), rows(m.Assessment)
     methods = sorted(rows(m.Method), key=lambda r: (r.order, r.code))
+    hints = rows(m.HintLadder)
     code = {r.id: r.code for r in [*concepts, *comps, *pres, *miscs, *intvs, *acts, *asms, *methods]}
 
     def links(model, key_col, val_col, order_col=None):
@@ -508,4 +516,10 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
         methods={x.code: s.Method(id=x.code, kind=x.kind, label=x.label, competencies=codes(mt_comp.get(x.id, [])),
                                   summary=x.summary, steps=x.steps or [], tips=x.tips or [],
                                   examples=x.examples or [], source_ref=x.provenance_ref) for x in methods},
+        hints={x.code: s.HintLadder(id=x.code, misconception=code.get(x.misconception_id),
+                                    competency=code.get(x.competency_id), nudge=x.nudge,
+                                    nudge_error=x.nudge_error, rule=x.rule, method=x.method_code,
+                                    example=x.example, validation_status=x.validation_status) for x in hints
+               if (x.misconception_id is None or x.misconception_id in code)
+               and (x.competency_id is None or x.competency_id in code)},
     )

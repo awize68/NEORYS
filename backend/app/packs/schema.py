@@ -181,12 +181,48 @@ class Method(_Base):
         return f"{self.id}-EX{k + 1}"
 
 
+class HintLadder(_Base):
+    """Échelle d'indices progressifs du tuteur, pour une erreur type ou pour une compétence.
+
+    Niveaux : 1 relance (`nudge`, ou `nudge_error` après une erreur non reconnue), 2 où et pourquoi
+    (calculé par le moteur de domaine), 3 la règle (`rule`, avec la fiche méthode `method`),
+    4 un exemple semblable résolu (`example`, vérifié par le moteur, jamais l'énoncé d'une activité).
+    """
+
+    id: str
+    misconception: str | None = None
+    competency: str | None = None
+    nudge: str
+    nudge_error: str | None = None
+    rule: str
+    method: str | None = None
+    example: WorkedExample | None = None
+    validation_status: ValidationStatus = "proposed"
+
+    def example_code(self) -> str:
+        return f"{self.id}-EX"
+
+
 class Assessment(_Base):
     id: str
     title: str
     duration_min: int | None = None
     total_points: float | None = None
     items: list[Activity]
+
+
+class SolutionAccess(_Base):
+    """Quand l'élève peut afficher la solution rédigée (porte de sortie contre le découragement)."""
+
+    after_all_hints: bool = True
+    after_errors_on_same_line: int | None = 3
+    after_minutes_without_progress: float | None = 6
+
+
+class HintPolicy(_Base):
+    positive_factor: dict[int, float] = Field(default_factory=lambda: {0: 1.0})
+    not_strong_from_level: int = 99
+    solution: SolutionAccess = Field(default_factory=SolutionAccess)
 
 
 class MasteryPolicy(_Base):
@@ -198,6 +234,18 @@ class MasteryPolicy(_Base):
     diagnostic_confidence: dict[str, Any] = Field(default_factory=dict)
     diagnostic_status: dict[str, Any] = Field(default_factory=dict)
     tutor_policy: list[dict[str, Any]] = Field(default_factory=list)
+    hints: HintPolicy = Field(default_factory=lambda: HintPolicy())
+
+    def hint_factor(self, level: int) -> float:
+        """Facteur appliqué aux preuves positives d'une réussite obtenue avec un indice de ce niveau."""
+        if level <= 0:
+            return 1.0
+        f = self.hints.positive_factor
+        return float(f.get(level, f[max(f)] if f else 1.0))
+
+    def assisted(self, level: int) -> bool:
+        """La réussite a-t-elle été obtenue avec un indice trop précis pour être une preuve forte ?"""
+        return level >= self.hints.not_strong_from_level
 
 
 class Pack(BaseModel):
@@ -214,6 +262,7 @@ class Pack(BaseModel):
     assessments: dict[str, Assessment]
     policy: MasteryPolicy
     methods: dict[str, Method] = Field(default_factory=dict)
+    hints: dict[str, HintLadder] = Field(default_factory=dict)
     course_markdown: str | None = None
 
     @property

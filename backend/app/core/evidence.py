@@ -4,7 +4,10 @@ Règles (mastery_policy.yaml, décision D8) :
   - une erreur type reconnue produit une preuve négative sur les compétences de l'erreur type ;
   - une réponse juste produit une preuve positive dont le poids dépend de sa nature :
     réponse finale seule (1) < étapes observées (2) < activité discriminante ou de vérification (3) ;
-  - une compétence secondaire de l'activité reçoit le poids multiplié par `secondary_role_factor`.
+  - une compétence secondaire de l'activité reçoit le poids multiplié par `secondary_role_factor` ;
+  - une réussite obtenue avec des indices du tuteur pèse moins : ses preuves positives sont multipliées
+    par `hints.positive_factor[niveau]` (niveau de l'indice le plus précis reçu pendant l'essai), et elle
+    n'est plus une preuve forte à partir de `hints.not_strong_from_level`.
 """
 from __future__ import annotations
 
@@ -25,6 +28,10 @@ class EvidenceItem:
     event: str
     session: str | None = None
     misconception: str | None = None
+    hint_level: int = 0
+    """Indice le plus précis reçu pendant l'essai (0 = sans aide)."""
+    strong: bool = False
+    """Preuve forte : réussite discriminante ou de vérification, sans aide décisive."""
 
 
 def evidences_for(
@@ -34,8 +41,11 @@ def evidences_for(
     res: Analysis,
     misconceptions: dict[str, Misconception],
     policy: MasteryPolicy,
+    hint_level: int = 0,
 ) -> list[EvidenceItem]:
     w = policy.evidence_weights
+    factor = policy.hint_factor(hint_level)
+    assisted = policy.assisted(hint_level)
     sec = policy.secondary_role_factor
     role = activity.role
     out: list[EvidenceItem] = []
@@ -44,7 +54,7 @@ def evidences_for(
     if mis:
         for c in misconceptions[mis].competencies:
             out.append(EvidenceItem(c, -1, w["misconception_detected"], "misconception_detected",
-                                    event_id, session, mis))
+                                    event_id, session, mis, hint_level))
     if res.core_correct:
         if role in ("discriminating", "verification") or (role == "assessment" and activity.discriminates):
             kind = "verification_correct" if role == "verification" else "discriminating_correct"
@@ -53,13 +63,14 @@ def evidences_for(
         else:
             kind = "final_answer_only_correct"
         for link in activity.competencies:
-            if link.id in mis_comps:
+            if link.id in mis_comps or factor == 0:  # solution affichée : pas de réussite comptée
                 continue
             f = 1 if link.role == "main" else sec
-            out.append(EvidenceItem(link.id, 1, w[kind] * f, kind, event_id, session))
+            out.append(EvidenceItem(link.id, 1, round(w[kind] * f * factor, 3), kind, event_id, session,
+                                    hint_level=hint_level, strong=kind in STRONG_KINDS and not assisted))
     elif not mis:
         kind = "unclassified_error" if res.with_steps else "final_answer_only_wrong"
         for link in activity.competencies:
             if link.role == "main":
-                out.append(EvidenceItem(link.id, -1, w[kind], kind, event_id, session))
+                out.append(EvidenceItem(link.id, -1, w[kind], kind, event_id, session, hint_level=hint_level))
     return out

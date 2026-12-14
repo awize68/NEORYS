@@ -1,4 +1,9 @@
-"""Analyse d'une réponse sans l'enregistrer : montre le moteur déterministe en direct."""
+"""Analyse d'une réponse sans l'enregistrer : montre le moteur déterministe en direct (enseignant).
+
+L'analyse complète donne la solution attendue et le nom de l'erreur type : elle est réservée aux
+enseignants. Pendant qu'il s'exerce, l'élève passe par le tuteur (app/api/tutor.py), qui vérifie
+chaque ligne sans donner la solution et propose des indices progressifs.
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -10,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.api.common import load_pack_cached
-from app.auth.deps import current_user
+from app.auth.deps import current_user, require_roles
 from app.config import get_settings
 from app.core.evidence import evidences_for
 from app.db import get_db
@@ -31,7 +36,7 @@ class PreviewIn(BaseModel):
 
 
 @router.post("/preview")
-def preview(body: PreviewIn, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+def preview(body: PreviewIn, db: Session = Depends(get_db), user: m.User = Depends(require_roles("teacher", "admin"))):
     code = body.pack or get_settings().default_pack
     pack_row = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == code))
     if pack_row is None:
@@ -68,7 +73,9 @@ def activities(pack: str | None = None, db: Session = Depends(get_db), user: m.U
     if pack_row is None:
         raise HTTPException(404, f"Pack inconnu : {code}")
     p = load_pack_cached(db, pack_row)
+    teacher = user.role != "student"  # l'élève ne reçoit jamais le corrigé
     return [{"code": a.id, "title": a.title, "statement": a.statement, "type": a.type, "role": a.role,
-             "input_mode": a.input_mode, "relation": a.math.get("relation"), "worked_solution": a.worked_solution,
+             "input_mode": a.input_mode, "relation": a.math.get("relation"),
+             "worked_solution": a.worked_solution if teacher else [],
              "has_number_line": "number_line" in a.expected, "has_context": "context_answer" in a.expected}
             for a in p.activities.values() if a.type in ("equation", "inequation", "problem", "number_line")]

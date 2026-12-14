@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView, Pill, Tag } from "../components/ui";
-import { api, type NumberLine, type PreviewOut, type SandboxActivity } from "../lib/api";
+import { api, type HintOut, type NumberLine, type PreviewOut, type SandboxActivity } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { DETECTOR, ROLE, pretty } from "../lib/labels";
 
@@ -21,6 +22,7 @@ export default function Sandbox() {
   const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
   const [context, setContext] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
+  const [hints, setHints] = useState<HintOut[]>([]);
   const act = acts.data?.find((a) => a.code === code);
 
   useEffect(() => {
@@ -29,6 +31,7 @@ export default function Sandbox() {
     setNl({ bound: "", closed: false, side: "right" });
     setContext("");
     setSaved(null);
+    setHints([]);
   }, [code, act?.relation, act?.has_number_line]);
 
   const body = () => ({
@@ -39,6 +42,15 @@ export default function Sandbox() {
   });
   const preview = useMutation({
     mutationFn: () => api<PreviewOut>("/api/analysis/preview", { method: "POST", body: JSON.stringify(body()) }),
+  });
+  // Aperçu de l'échelle d'indices que verrait l'élève (rien n'est enregistré).
+  const hintPreview = useMutation({
+    mutationFn: () => {
+      const previous: Record<string, number> = {};
+      for (const h of hints) if (h.focus && h.level > 0) previous[h.focus] = Math.max(previous[h.focus] ?? 0, h.level);
+      return api<HintOut>("/api/tutor/hints/preview", { method: "POST", body: JSON.stringify({ ...body(), previous }) });
+    },
+    onSuccess: (h) => setHints((hs) => [...hs, h]),
   });
   const submit = useMutation({
     mutationFn: () => api<{ created_event: string }>("/api/students/me/attempts", { method: "POST", body: JSON.stringify(body()) }),
@@ -185,6 +197,28 @@ export default function Sandbox() {
                 </div>
               )}
               <p className="text-xs text-slate-400">Moteur {res.engine}</p>
+            </div>
+          )}
+          {user?.role !== "student" && (
+            <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-800">Indices que verrait l'élève</p>
+                <div className="flex gap-2">
+                  {hints.length > 0 && (
+                    <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setHints([])}>
+                      Recommencer
+                    </button>
+                  )}
+                  <button type="button" onClick={() => hintPreview.mutate()} className="rounded-md border border-amber-500 px-3 py-1 text-sm text-amber-700 hover:bg-amber-50">
+                    {hints.length ? "Indice suivant" : "Premier indice"}
+                  </button>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500">Échelle du pack (hints.yaml) : relance, où et pourquoi (calculé par SymPy), la règle, un exemple semblable. Aperçu seulement : rien n'est enregistré.</p>
+              {hintPreview.error && <ErrorBox error={hintPreview.error} />}
+              {[...hints].reverse().map((h, i) => (
+                <HintCard key={hints.length - i} h={h} />
+              ))}
             </div>
           )}
         </Card>

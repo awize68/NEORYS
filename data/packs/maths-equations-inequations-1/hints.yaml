@@ -1,0 +1,284 @@
+# Échelles d'indices du tuteur (objet HintLadder).
+#
+# Brouillon rédigé par Claude à la demande de Hafid (13/12/2026). Comme le reste du pack, chaque
+# échelle est au statut « proposed » : un enseignant la relit et la passe à « validated ».
+# Une échelle « rejected » ou « to_review » n'est jamais montrée à l'élève.
+#
+# Principe : quand l'élève se trompe, ou quand il demande de l'aide, le tuteur propose des indices
+# de plus en plus précis, SANS JAMAIS donner la solution de l'exercice :
+#
+#   niveau 1  relance   : une question générale qui invite à se relire (champ `nudge`) ;
+#   niveau 2  où et pourquoi : le moteur SymPy montre la ligne fausse et la contrôle sur une valeur
+#                         (contre-exemple calculé), ou la prochaine opération à faire si l'élève est
+#                         bloqué. Ce niveau est CALCULÉ, il n'est pas rédigé ici ;
+#   niveau 3  la règle  : la règle de cours concernée (champ `rule`), avec la fiche méthode à relire ;
+#   niveau 4  un exemple semblable, entièrement résolu (champ `example`).
+#
+# L'échelle est choisie de façon déterministe :
+#   - erreur type reconnue par le moteur (M01…M08) -> échelle de cette erreur type ;
+#   - erreur non reconnue, ou élève bloqué (lignes justes mais x pas encore isolé) -> échelle de la
+#     compétence principale de l'activité (C1…C6). `nudge_error` sert pour une erreur, `nudge` pour un blocage.
+#
+# Garanties vérifiées au chargement du pack (app/packs/yaml_source.py) :
+#   - chaque exemple est vérifié par le moteur SymPy comme une activité (solution, chaque ligne
+#     équivalente à la précédente, droite graduée, réponse de contexte annoncée dans la conclusion) ;
+#   - aucun exemple ne reprend l'énoncé d'une activité ou d'une question d'évaluation du pack :
+#     l'exemple semblable ne donne donc jamais la réponse d'un exercice que l'élève aura à faire ;
+#   - `method` désigne une fiche méthode du résumé de cours (summary.yaml).
+# Le LLM peut reformuler un texte de niveau 1 ou 3 à la demande de l'élève ; il ne choisit jamais
+# l'indice et ne juge jamais si une ligne est juste.
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+ladders:
+  # --------------------------------------------------------------- erreurs types
+  - id: H-M01
+    misconception: M01
+    nudge: "Relis le passage d'une ligne à la suivante. Pour enlever un nombre d'un côté, quelle opération as-tu faite de l'autre côté ?"
+    rule: "« Faire passer de l'autre côté », c'est faire l'opération INVERSE des deux côtés. Pour enlever « + 7 », on soustrait 7 aux deux membres ; pour enlever « − 7 », on ajoute 7 aux deux membres. Le terme qui « passe » change donc de signe."
+    method: MT1
+    example:
+      title: Enlever un terme ajouté
+      type: equation
+      statement: "Résoudre 2x + 7 = 19."
+      math: { relation: "2*x + 7 = 19" }
+      expected: { solution: "6" }
+      worked_solution: ["2*x + 7 = 19", "2*x + 7 - 7 = 19 - 7", "2*x = 12", "x = 12/2", "x = 6"]
+      comments:
+        - "On veut enlever « + 7 » à gauche."
+        - "On soustrait 7 aux DEUX membres : c'est l'opération inverse de « + 7 »."
+        - "On réduit : le + 7 a disparu à gauche, et 19 − 7 = 12 à droite."
+        - "On divise les deux membres par 2, le coefficient de x."
+        - "On calcule. Vérification : 2 × 6 + 7 = 19."
+
+  - id: H-M02
+    misconception: M02
+    nudge: "Ta ligne est une inégalité. Par quel nombre as-tu divisé (ou multiplié) ? Est-il positif ou négatif ? Qu'est-ce que cela change pour le symbole ?"
+    rule: "Quand on multiplie ou divise les deux membres d'une inégalité par un nombre NÉGATIF, on change le sens de l'inégalité : < devient >, ≤ devient ≥ (et inversement). Avec un nombre positif, le sens ne change pas. Pour t'en convaincre : 2 < 3, mais −2 > −3."
+    method: MT2
+    example:
+      title: Diviser par un nombre négatif
+      type: inequation
+      statement: "Résoudre −3x > 12."
+      math: { relation: "-3*x > 12" }
+      expected: { solution: "x < -4" }
+      worked_solution: ["-3*x > 12", "x < 12/(-3)", "x < -4"]
+      comments:
+        - "Pour isoler x, on divise les deux membres par −3."
+        - "−3 est négatif : on CHANGE le sens, > devient <."
+        - "On calcule 12 ÷ (−3) = −4. Contrôle : x = −5 convient (−3 × (−5) = 15 > 12)."
+
+  - id: H-M03
+    misconception: M03
+    nudge: "Regarde comment x est relié au nombre qui le précède : est-ce une addition ou une multiplication ? L'opération que tu as faite annule-t-elle vraiment celle-là ?"
+    rule: "3x veut dire 3 × x. Pour annuler une multiplication, on divise : on divise les deux membres par le coefficient de x. On ne soustrait pas le coefficient (soustraire sert à annuler une addition)."
+    method: MT1
+    example:
+      title: Enlever un coefficient
+      type: equation
+      statement: "Résoudre 5x = 40."
+      math: { relation: "5*x = 40" }
+      expected: { solution: "8" }
+      worked_solution: ["5*x = 40", "x = 40/5", "x = 8"]
+      comments:
+        - "5x veut dire 5 × x : x est multiplié par 5."
+        - "On annule « × 5 » en divisant les deux membres par 5."
+        - "On calcule. Vérification : 5 × 8 = 40."
+
+  - id: H-M04
+    misconception: M04
+    nudge: "Regarde le signe de ton résultat. Le coefficient de x et l'autre membre ont-ils le même signe ?"
+    rule: "Quand on divise par le coefficient de x, on garde son signe. Le quotient de deux nombres de MÊME signe est positif ; le quotient de deux nombres de signes CONTRAIRES est négatif."
+    method: MT1
+    example:
+      title: Coefficient négatif
+      type: equation
+      statement: "Résoudre −5x = 20."
+      math: { relation: "-5*x = 20" }
+      expected: { solution: "-4" }
+      worked_solution: ["-5*x = 20", "x = 20/(-5)", "x = -4"]
+      comments:
+        - "x est multiplié par −5."
+        - "On divise les deux membres par −5, avec son signe."
+        - "20 et −5 sont de signes contraires : le quotient est négatif. Vérification : −5 × (−4) = 20."
+
+  - id: H-M05
+    misconception: M05
+    nudge: "Tes calculs sont justes. Regarde maintenant ta droite graduée : la borne fait-elle partie des solutions ?"
+    rule: "Pour savoir si la borne est incluse, remplace x par la borne dans l'inégalité. Avec ≤ ou ≥, l'égalité est permise : la borne est incluse (crochet tourné vers les solutions). Avec < ou >, elle ne l'est pas : la borne est exclue (crochet tourné vers l'extérieur)."
+    method: MT3
+    example:
+      title: Borne incluse
+      type: number_line
+      statement: "Représenter sur une droite graduée les nombres x tels que x ≤ 2."
+      math: { relation: "x <= 2" }
+      expected: { solution: "x <= 2", number_line: { bound: "2", closed: true, side: left } }
+      worked_solution: ["x <= 2"]
+      comments:
+        - "2 ≤ 2 est vrai : 2 est une solution, la borne est incluse (crochet tourné vers les solutions). Les solutions sont les nombres plus petits que 2 : on colorie à gauche."
+
+  - id: H-M06
+    misconception: M06
+    nudge: "Regarde la ligne où tu as enlevé les parenthèses. Le nombre devant la parenthèse multiplie-t-il bien tout ce qu'il y a dedans ?"
+    rule: "Pour développer k(a + b), on multiplie k par CHAQUE terme de la parenthèse : k(a + b) = k × a + k × b. Une flèche vers chaque terme aide à n'en oublier aucun."
+    method: MT1
+    example:
+      title: Développer avant de résoudre
+      type: equation
+      statement: "Résoudre 4(x + 2) = 20."
+      math: { relation: "4*(x + 2) = 20" }
+      expected: { solution: "3" }
+      worked_solution: ["4*(x + 2) = 20", "4*x + 4*2 = 20", "4*x + 8 = 20", "4*x = 12", "x = 3"]
+      comments:
+        - "Le 4 multiplie toute la parenthèse."
+        - "On multiplie 4 par x ET 4 par 2."
+        - "On calcule 4 × 2 = 8."
+        - "On soustrait 8 aux deux membres."
+        - "On divise par 4. Vérification : 4 × (3 + 2) = 20."
+
+  - id: H-M07
+    misconception: M07
+    nudge: "Ton inéquation est bien résolue. Relis la question posée : que cherche-t-on exactement, et quel genre de nombre attend-on ?"
+    rule: "Résoudre l'inéquation ne suffit pas : on revient à la question. Si l'on compte des objets (séances, tickets, heures entières), la réponse est un nombre ENTIER : on prend le plus grand entier qui vérifie l'inéquation, on le contrôle dans l'énoncé, puis on conclut par une phrase."
+    method: MT4
+    example:
+      title: Conclure par un nombre entier
+      type: problem
+      statement: "Un cahier coûte 3 €. Avec 25 €, combien de cahiers peut-on acheter au maximum ?"
+      math: { relation: "3*x <= 25" }
+      expected: { solution: "x <= 25/3", context_answer: 8, context_rule: max_integer }
+      worked_solution: ["3*x <= 25", "x <= 25/3"]
+      comments:
+        - "x est le nombre de cahiers : leur prix 3x ne doit pas dépasser 25 €."
+        - "On divise par 3 (positif, le sens ne change pas). 25/3 ≈ 8,33 : on cherche le plus grand ENTIER qui convient. 8 × 3 = 24 ≤ 25, mais 9 × 3 = 27 > 25."
+      conclusion: "On peut acheter au maximum 8 cahiers."
+
+  - id: H-M08
+    misconception: M08
+    nudge: "Regarde ta division : quel nombre est en haut, quel nombre est en bas ? Remplace x par ta valeur dans la ligne précédente pour contrôler."
+    rule: "Dans a × x = b, on divise b par a : x = b / a. Le coefficient de x va au dénominateur. Contrôle toujours en remplaçant x par la valeur trouvée."
+    method: MT1
+    example:
+      title: Le bon sens de la division
+      type: equation
+      statement: "Résoudre 4x = 28."
+      math: { relation: "4*x = 28" }
+      expected: { solution: "7" }
+      worked_solution: ["4*x = 28", "x = 28/4", "x = 7"]
+      comments:
+        - "x est multiplié par 4."
+        - "On divise 28 par 4 (le second membre divisé par le coefficient), et non 4 par 28."
+        - "On calcule. Vérification : 4 × 7 = 28."
+
+  # --------------------------------------------------------------- compétences (blocage ou erreur non reconnue)
+  - id: H-C1
+    competency: C1
+    nudge: "Relis l'énoncé. Que représente l'inconnue x ? Quelle relation (=, <, ≤, >, ≥) traduit la question ?"
+    nudge_error: "Compare ta première ligne à l'énoncé : as-tu bien traduit chaque information ?"
+    rule: "Pour traduire un énoncé : on nomme x la quantité cherchée, on écrit chaque quantité de l'énoncé avec x, puis on choisit le symbole. « Au maximum », « ne pas dépasser » se traduisent par ≤ ; « au moins » par ≥."
+    method: MT4
+    example:
+      title: Traduire puis résoudre
+      type: problem
+      statement: "Une place de cinéma coûte 7 €. Avec 50 €, combien de places peut-on acheter au maximum ?"
+      math: { relation: "7*x <= 50" }
+      expected: { solution: "x <= 50/7", context_answer: 7, context_rule: max_integer }
+      worked_solution: ["7*x <= 50", "x <= 50/7"]
+      comments:
+        - "x est le nombre de places ; elles coûtent 7x euros, et cela ne doit pas dépasser 50 € : 7x ≤ 50."
+        - "On divise par 7 (positif). 50/7 ≈ 7,14 : 7 places coûtent 49 €, 8 places coûteraient 56 €."
+      conclusion: "On peut acheter au maximum 7 places."
+
+  - id: H-C2
+    competency: C2
+    nudge: "Qu'est-ce qui empêche encore x d'être seul ? Choisis UNE opération et fais-la des deux côtés."
+    nudge_error: "Relis tes deux dernières lignes : as-tu fait exactement la même opération des deux côtés ?"
+    rule: "On obtient une équation équivalente (mêmes solutions) en ajoutant ou en soustrayant le même nombre aux deux membres, ou en multipliant ou divisant les deux membres par le même nombre non nul."
+    method: MT1
+    example:
+      title: Une opération des deux côtés
+      type: equation
+      statement: "Résoudre x + 9 = 4."
+      math: { relation: "x + 9 = 4" }
+      expected: { solution: "-5" }
+      worked_solution: ["x + 9 = 4", "x + 9 - 9 = 4 - 9", "x = -5"]
+      comments:
+        - "On veut enlever « + 9 »."
+        - "On soustrait 9 aux deux membres."
+        - "On calcule 4 − 9 = −5. Vérification : −5 + 9 = 4."
+
+  - id: H-C3
+    competency: C3
+    nudge: "Où en es-tu ? Faut-il encore développer, regrouper les x d'un même côté, ou diviser par le coefficient ?"
+    nudge_error: "Une de tes lignes n'a plus les mêmes solutions que la précédente. Relis-la calmement, opération par opération."
+    rule: "Pour résoudre : 1) développer et réduire si besoin ; 2) regrouper les termes en x d'un côté et les nombres de l'autre ; 3) diviser par le coefficient de x ; 4) vérifier en remplaçant x."
+    method: MT1
+    example:
+      title: Inconnue des deux côtés
+      type: equation
+      statement: "Résoudre 6x − 5 = 4x + 3."
+      math: { relation: "6*x - 5 = 4*x + 3" }
+      expected: { solution: "4" }
+      worked_solution: ["6*x - 5 = 4*x + 3", "6*x - 5 - 4*x = 4*x + 3 - 4*x", "2*x - 5 = 3", "2*x = 8", "x = 4"]
+      comments:
+        - "Il y a des x des deux côtés."
+        - "On soustrait 4x aux deux membres."
+        - "On réduit."
+        - "On ajoute 5 aux deux membres."
+        - "On divise par 2. Vérification : 6 × 4 − 5 = 19 et 4 × 4 + 3 = 19."
+
+  - id: H-C4
+    competency: C4
+    nudge: "Avant de calculer, repère le signe de chaque nombre. Quel signe doit avoir le résultat ?"
+    nudge_error: "Contrôle les signes de ta dernière opération : un « − » a-t-il pu se perdre ?"
+    rule: "Pour enlever un terme, on utilise l'opération inverse (soustraire pour annuler + a, ajouter pour annuler − a). Pour enlever un coefficient, on divise par ce coefficient, avec son signe : deux nombres de signes contraires ont un quotient négatif."
+    method: MT1
+    example:
+      title: Signes et opération inverse
+      type: equation
+      statement: "Résoudre −2x + 3 = 11."
+      math: { relation: "-2*x + 3 = 11" }
+      expected: { solution: "-4" }
+      worked_solution: ["-2*x + 3 = 11", "-2*x = 8", "x = 8/(-2)", "x = -4"]
+      comments:
+        - "On veut isoler x."
+        - "On soustrait 3 aux deux membres."
+        - "On divise par −2, avec son signe."
+        - "Signes contraires : le quotient est négatif. Vérification : −2 × (−4) + 3 = 11."
+
+  - id: H-C5
+    competency: C5
+    nudge: "Qu'est-ce qui empêche encore x d'être seul ? Et si tu divises, par quel nombre : positif ou négatif ?"
+    nudge_error: "Relis ta dernière ligne : le symbole d'inégalité est-il resté le bon ?"
+    rule: "On résout une inéquation comme une équation, avec une règle en plus : si l'on multiplie ou divise les deux membres par un nombre négatif, on change le sens de l'inégalité."
+    method: MT2
+    example:
+      title: Inéquation en deux étapes
+      type: inequation
+      statement: "Résoudre −2x + 1 ≥ 9."
+      math: { relation: "-2*x + 1 >= 9" }
+      expected: { solution: "x <= -4" }
+      worked_solution: ["-2*x + 1 >= 9", "-2*x >= 8", "x <= 8/(-2)", "x <= -4"]
+      comments:
+        - "On veut isoler x."
+        - "On soustrait 1 aux deux membres : le sens ne change pas."
+        - "On divise par −2, négatif : on change le sens, ≥ devient ≤."
+        - "On calcule. Contrôle : x = −5 convient (−2 × (−5) + 1 = 11 ≥ 9)."
+
+  - id: H-C6
+    competency: C6
+    nudge: "Les solutions sont-elles plus grandes ou plus petites que la borne ? La borne elle-même est-elle solution ?"
+    nudge_error: "Compare ta réponse à la dernière ligne de tes calculs : disent-elles la même chose ?"
+    rule: "Sur la droite graduée, on colorie les solutions. La borne est incluse pour ≤ et ≥ (crochet tourné vers les solutions), exclue pour < et > (crochet tourné vers l'extérieur). Dans un problème, on termine par une phrase qui répond à la question."
+    method: MT3
+    example:
+      title: Borne exclue
+      type: number_line
+      statement: "Représenter sur une droite graduée les nombres x tels que x > −2."
+      math: { relation: "x > -2" }
+      expected: { solution: "x > -2", number_line: { bound: "-2", closed: false, side: right } }
+      worked_solution: ["x > -2"]
+      comments:
+        - "−2 > −2 est faux : −2 n'est pas solution, la borne est exclue (crochet tourné vers l'extérieur). Les solutions sont plus grandes que −2 : on colorie à droite."

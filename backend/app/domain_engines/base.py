@@ -79,6 +79,24 @@ class DomainEngine(ABC):
     ) -> Analysis:
         """Analyse une réponse d'élève de façon déterministe."""
 
+    # ------------------------------------------------------------------ indices du tuteur
+    def same_problem(self, a: Activity, b: Activity) -> bool:
+        """Deux activités posent-elles le même problème (énoncés mathématiquement identiques) ?"""
+        return a.math == b.math
+
+    def is_solved_form(self, line: str) -> bool:
+        """La ligne donne-t-elle directement les solutions (« x = 5 », « x > -3 ») ?"""
+        return False
+
+    def next_move(self, line: str) -> str | None:
+        """Prochaine opération utile pour avancer à partir d'une ligne juste (code de `MOVES`), ou None."""
+        return None
+
+    def counter_check(self, prev_line: str, line: str) -> dict[str, Any] | None:
+        """Contre-exemple calculé montrant qu'une ligne n'a pas les mêmes solutions que la précédente,
+        choisi parmi les solutions de la ligne FAUSSE (jamais une solution de l'exercice)."""
+        return None
+
     def solution_check(self, activity: Activity) -> dict[str, Any] | None:
         """Contrôle d'une solution calculé par le moteur, à montrer sous un exemple résolu
         (substitution de la solution, valeur test...). None si le moteur ne sait pas le produire."""
