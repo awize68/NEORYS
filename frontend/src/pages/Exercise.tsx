@@ -2,8 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
-import { api, type HintOut, type LineCheck, type NumberLine, type SandboxActivity } from "../lib/api";
-import { ROLE } from "../lib/labels";
+import { api, type AskReply, type HintOut, type LineCheck, type NextActivity, type NumberLine, type SandboxActivity } from "../lib/api";
 
 const newAttempt = () => crypto.randomUUID();
 const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
@@ -13,14 +12,15 @@ const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
   unchecked: { icon: "·", cls: "text-slate-300", title: "Corrige d'abord la ligne marquée ✗" },
 };
 
-type Rephrased = { text: string; ai: boolean; reason?: string };
+type Rephrased = { text: string; ai: boolean; reason?: string; validated?: boolean };
 
 /** « M'exercer » côté élève : SymPy vérifie chaque ligne dès qu'elle est écrite ; en cas d'erreur, ou sur
  * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution. */
 export default function Exercise() {
   const qc = useQueryClient();
   const acts = useQuery({ queryKey: ["sandbox-activities"], queryFn: () => api<SandboxActivity[]>("/api/analysis/activities") });
-  const [code, setCode] = useState("E01");
+  const next = useQuery({ queryKey: ["next"], queryFn: () => api<NextActivity>("/api/students/me/next") });
+  const [code, setCode] = useState("");
   const [lines, setLines] = useState<string[]>([""]);
   const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
   const [context, setContext] = useState("");
@@ -28,9 +28,17 @@ export default function Exercise() {
   const [hints, setHints] = useState<HintOut[]>([]);
   const [rephrased, setRephrased] = useState<Record<string, Rephrased>>({});
   const [check, setCheck] = useState<LineCheck | null>(null);
+  const [question, setQuestion] = useState("");
+  const [answers, setAnswers] = useState<AskReply[]>([]);
   const [saved, setSaved] = useState<{ correct: boolean } | null>(null);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const act = acts.data?.find((a) => a.code === code);
+  // On ouvre directement l'exercice conseillé : l'élève n'a rien à choisir pour commencer.
+  useEffect(() => {
+    if (code || !acts.data || next.isLoading) return;
+    const reco = next.data?.activity;
+    setCode(reco && acts.data.some((a) => a.code === reco) ? reco : (acts.data[0]?.code ?? ""));
+  }, [code, acts.data, next.isLoading, next.data]);
 
   const reset = () => {
     setLines([""]);
@@ -40,6 +48,7 @@ export default function Exercise() {
     setHints([]);
     setRephrased({});
     setCheck(null);
+    setAnswers([]);
   };
   useEffect(() => {
     reset();
@@ -74,9 +83,21 @@ export default function Exercise() {
     mutationFn: () => api<HintOut>("/api/tutor/hints", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt }) }),
     onSuccess: (h) => setHints((hs) => [...hs, h]),
   });
+  // Question libre : l'orchestrateur reconnaît l'intention et répond par un indice, une vérification,
+  // un passage du cours ou l'exercice suivant (jamais la solution).
+  const ask = useMutation({
+    mutationFn: (message: string) => api<AskReply>("/api/tutor/ask", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt, message }) }),
+    onSuccess: (r) => {
+      setQuestion("");
+      if (r.hint) setHints((hs) => [...hs, { ...r.hint!, text: r.text }]);
+      else setAnswers((as) => [...as, r]);
+    },
+  });
   const rephrase = useMutation({
-    mutationFn: (id: string) => api<Rephrased & { rephrased: boolean }>(`/api/tutor/hints/${id}/rephrase`, { method: "POST" }),
-    onSuccess: (r, id) => setRephrased((x) => ({ ...x, [id]: { text: r.text, ai: r.rephrased, reason: r.reason } })),
+    mutationFn: (id: string) =>
+      api<Rephrased & { rephrased: boolean; provenance?: { validated_by_teacher?: boolean } }>(`/api/tutor/hints/${id}/rephrase`, { method: "POST" }),
+    onSuccess: (r, id) =>
+      setRephrased((x) => ({ ...x, [id]: { text: r.text, ai: r.rephrased, reason: r.reason, validated: !!r.provenance?.validated_by_teacher } })),
   });
   const submit = useMutation({
     mutationFn: () =>
@@ -90,6 +111,7 @@ export default function Exercise() {
       reset();
       void qc.invalidateQueries({ queryKey: ["student"] });
       void qc.invalidateQueries({ queryKey: ["progress"] });
+      void qc.invalidateQueries({ queryKey: ["next"] });
     },
   });
 
@@ -125,12 +147,31 @@ export default function Exercise() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Card title="Mon exercice">
           <div className="space-y-4 text-sm">
+            {next.data && (
+              <div className="rounded-md border border-brand-100 bg-brand-50 p-3">
+                {next.data.activity ? (
+                  <>
+                    <p className="font-medium text-slate-800">
+                      {next.data.activity === code ? "Exercice conseillé pour toi" : `Conseillé pour toi : ${next.data.title || next.data.activity}`}
+                      {next.data.activity !== code && (
+                        <button type="button" onClick={() => setCode(next.data!.activity!)} className="ml-2 text-xs text-brand-700 hover:underline">
+                          Revenir à cet exercice
+                        </button>
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">{next.data.why}</p>
+                  </>
+                ) : (
+                  <p className="text-slate-700">{next.data.why}</p>
+                )}
+              </div>
+            )}
             <label className="block">
-              <span className="text-slate-600">Exercice</span>
+              <span className="text-slate-600">Ou choisir un autre exercice</span>
               <select className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={code} onChange={(e) => setCode(e.target.value)}>
                 {acts.data!.map((a) => (
                   <option key={a.code} value={a.code}>
-                    {a.title || a.code} ({ROLE[a.role] ?? a.role})
+                    {a.title || a.code}
                   </option>
                 ))}
               </select>
@@ -214,17 +255,55 @@ export default function Exercise() {
                 Enregistrer ma réponse
               </button>
             </div>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (question.trim()) ask.mutate(question.trim());
+              }}
+            >
+              <input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                maxLength={500}
+                placeholder="Pose ta question au tuteur (par exemple : pourquoi c'est faux ?)"
+                className="flex-1 rounded-md border border-slate-300 px-3 py-1.5"
+              />
+              <button type="submit" disabled={ask.isPending || !question.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                Demander
+              </button>
+            </form>
             {saved && (
               <p className={saved.correct ? "text-emerald-700" : "text-slate-700"}>
                 {saved.correct ? "Bravo, réponse juste ! Ton parcours a été mis à jour." : "Réponse enregistrée. Elle n'est pas encore juste : ton parcours et ton professeur en tiennent compte, et tu peux réessayer."}
               </p>
             )}
-            {(hint.error || submit.error) && <ErrorBox error={hint.error ?? submit.error} />}
+            {(hint.error || submit.error || ask.error) && <ErrorBox error={hint.error ?? submit.error ?? ask.error} />}
           </div>
         </Card>
 
         <Card title="Les indices du tuteur">
-          {hints.length === 0 ? (
+          {answers.length > 0 && (
+            <div className="mb-3 space-y-2">
+              {[...answers].reverse().map((a, i) => (
+                <div key={answers.length - i} className={`rounded-lg border border-slate-200 bg-white p-3 text-sm ${i > 0 ? "opacity-70" : ""}`}>
+                  <p className="text-slate-800">{a.text}</p>
+                  {a.sources.map((src) => (
+                    <blockquote key={`${src.resource}#${src.anchor}`} className="mt-2 border-l-2 border-slate-200 pl-2 text-xs text-slate-600">
+                      <p className="font-medium text-slate-700">§ {src.title}</p>
+                      <p className="whitespace-pre-line">{src.text}</p>
+                    </blockquote>
+                  ))}
+                  {a.next?.activity && a.next.activity !== code && (
+                    <button type="button" onClick={() => setCode(a.next!.activity!)} className="mt-2 text-xs text-brand-700 hover:underline">
+                      Faire cet exercice
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {hints.length === 0 && answers.length === 0 ? (
             <p className="text-sm text-slate-500">
               Pas d'indice pour l'instant. Les indices vont du plus léger (une question pour te relancer) au plus précis (un exercice semblable entièrement résolu). Demande-les un par un.
             </p>

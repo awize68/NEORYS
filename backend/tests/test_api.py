@@ -95,7 +95,16 @@ def test_submit_attempt_updates_profile(client):
     p = r.json()
     last = p["events"][-1]
     assert last["activity"]["code"] == "E13" and not last["analysis"]["correct"]
-    assert last["analysis"]["misconception"] == "M05" and last["analysis"]["detector"] == "notation"
+    # vue élève : ni code d'erreur type, ni solution attendue, ni solutions ligne par ligne
+    assert last["analysis"]["misconception"] is None and "expected_solution" not in last["analysis"]
+    assert "line_solutions" not in last["analysis"]
+    # l'élève ne voit pas les hypothèses brutes ni les décisions du tuteur (cahier des charges §2) ;
+    # l'enseignante, si.
+    assert p["diagnostics"] == [] and p["recommendations"] == []
+    tom_id = client.get("/api/auth/me", headers=h).json()["id"]
+    p = client.get(f"/api/students/{tom_id}", headers=login(client, "martin")).json()
+    seen = p["events"][-1]["analysis"]
+    assert seen["misconception"] == "M05" and seen["detector"] == "notation"
     m05 = next(d for d in p["diagnostics"] if d["misconception"] == "M05")
     assert m05["status"] == "open" and m05["confidence"] == "medium"
     assert p["mastery"]["C6"]["state"] == "fragile"

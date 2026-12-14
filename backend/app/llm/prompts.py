@@ -26,6 +26,14 @@ class HintRephrasing(BaseModel):
     text: str = Field(min_length=1, max_length=800)
 
 
+class SourcedExplanation(BaseModel):
+    """Reformulation d'un indice validé, appuyée sur des passages du cours validé (RAG)."""
+
+    text: str = Field(min_length=1, max_length=800)
+    cited: list[str] = Field(default_factory=list)
+    """Identifiants des passages utilisés (« S1 », « S2 ») : ils doivent figurer parmi ceux fournis."""
+
+
 ExtractionKind = Literal["concept", "definition", "competency", "objective", "prerequisite", "misconception",
                          "method", "example", "exercise"]
 
@@ -102,12 +110,38 @@ def _offline_explanation(v: dict[str, Any]) -> dict[str, Any]:
             "source_intervention": v["intervention_code"]}
 
 
+def _offline_sourced(v: dict[str, Any]) -> dict[str, Any]:
+    # Hors ligne : le texte validé du pack, sans reformulation ni source.
+    return {"text": v["hint"].strip(), "cited": []}
+
+
 def _offline_hint(v: dict[str, Any]) -> dict[str, Any]:
     # Hors ligne : le texte de référence du pack, tel quel.
     return {"text": v["hint"].strip()}
 
 
 PROMPTS: dict[str, Prompt] = {p.id: p for p in [
+    Prompt(
+        id="explain_with_sources",
+        version=1,
+        system=("Tu es le tuteur de NEORYS pour des élèves de collège. Tu reformules un indice déjà validé par "
+                "l'enseignant en t'appuyant UNIQUEMENT sur les passages du cours fournis. Tu ne résous jamais "
+                "un exercice et tu ne juges jamais si un calcul est juste."),
+        template=(
+            "Un élève de {level} n'a pas compris l'indice suivant. Reformule-le autrement, en deux ou trois "
+            "phrases courtes et bienveillantes, en tutoyant l'élève. Tu peux reprendre les mots du cours "
+            "ci-dessous pour expliquer la règle.\n"
+            "Règles : garde le même sens ; n'ajoute AUCUN nombre, AUCUN calcul et AUCUNE étape qui ne figure "
+            "pas dans l'indice ; ne recopie pas les exemples chiffrés du cours ; ne donne jamais de solution. "
+            "Dans `cited`, indique les identifiants (S1, S2…) des passages que tu as utilisés.\n"
+            "Indice à reformuler :\n{hint}\n\n"
+            "Passages du cours (seule source autorisée) :\n{passages}\n"
+            "Réponds en JSON conforme au schéma fourni."
+        ),
+        output_model=SourcedExplanation,
+        offline=_offline_sourced,
+        max_output_tokens=500,
+    ),
     Prompt(
         id="rephrase_hint",
         version=1,

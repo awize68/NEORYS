@@ -10,6 +10,7 @@ import Admin from "./pages/Admin";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
 import Exercise from "./pages/Exercise";
+import RephrasingsPage from "./pages/Rephrasings";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import ReferentialPage from "./pages/Referential";
@@ -55,6 +56,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
               <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
               <Route path="/referentiel" element={<ReferentialPage />} />
+              <Route path="/referentiel/reformulations" element={<RephrasingsPage />} />
               <Route path="/essai" element={<Practice />} />
               <Route path="/admin" element={<Admin />} />
             </Route>

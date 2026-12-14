@@ -57,6 +57,13 @@ class Settings(BaseSettings):
                                 validation_alias=_env("llm_cache_dir"))
     ollama_think: bool = Field(False, validation_alias=_env("ollama_think"))
     """Mode « thinking » de Qwen3 : désactivé pour l'extraction (plus rapide, JSON plus fiable)."""
+    embed_provider: str = Field("lexical", validation_alias=_env("embed_provider"))
+    """Plongements des passages de cours (recherche « RAG ») : `ollama` (bge-m3 sur le même Ollama que le
+    LLM, OLLAMA_BASE_URL) ou `lexical` (repli sans modèle : tests, démo hors ligne)."""
+    embed_model: str = Field("bge-m3", validation_alias=_env("embed_model"))
+    embed_timeout_seconds: int = Field(120, validation_alias=_env("embed_timeout_seconds"))
+    embed_batch: int = Field(16, validation_alias=_env("embed_batch"))
+    """Passages envoyés par appel à /api/embed."""
     llm_repairs: int = Field(2, validation_alias=_env("llm_repairs", "ollama_repairs"))
     """Relances quand la sortie ne respecte pas le schéma (modèles locaux et compatibles OpenAI)."""
     openai_compat_base_url: str = Field("", validation_alias=_env("openai_compat_base_url"))

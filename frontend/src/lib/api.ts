@@ -170,6 +170,42 @@ export interface CounterCheck {
   lines: { text: string; left: string; op: string; right: string; holds: boolean }[];
 }
 
+/** Passage du cours validé qui traite la difficulté visée par un indice (recherche « RAG »). */
+export interface CourseSource {
+  resource: string;
+  resource_title: string;
+  anchor: string;
+  title: string;
+  text: string;
+  score: number;
+  found_by: "link" | "vector";
+  via: string[];
+}
+
+/** Exercice suivant conseillé (recommandation déterministe, app/core/recommender.py). */
+export interface NextActivity {
+  kind: "remediation" | "progress" | "teacher" | "done";
+  activity: string | null;
+  title: string | null;
+  statement: string | null;
+  why: string;
+  competency?: string | null;
+  misconception?: string | null;
+  rule?: string;
+  rationale?: string;
+  alternatives?: string[] | null;
+}
+
+/** Réponse de l'orchestrateur à une question libre (POST /api/tutor/ask). */
+export interface AskReply {
+  intent: string;
+  method: string;
+  text: string;
+  hint: HintOut | null;
+  sources: CourseSource[];
+  next: NextActivity | null;
+}
+
 export interface HintOut {
   id: string | null;
   level: number;
@@ -189,6 +225,7 @@ export interface HintOut {
     move?: string;
     method?: { code: string; label: string; pack?: string; course?: string };
     example?: WorkedExampleOut | null;
+    sources?: CourseSource[];
   };
   attempt?: { count: number; max_level: number; factor: number; assisted: boolean };
 }

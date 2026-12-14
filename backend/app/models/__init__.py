@@ -11,6 +11,7 @@ from app.models.learning import (
     HintRequest,
     LearningEvent,
     LlmCall,
+    PreparedRephrasing,
     Recommendation,
     ResponseAnalysis,
     StudentProfile,

@@ -96,8 +96,9 @@ def list_resources(course_code: str, db: Session = Depends(get_db), user: m.User
 
 
 @router.post("/api/courses/{course_code}/resources", status_code=201)
-async def upload_resource(course_code: str, file: UploadFile = File(...), title: str | None = Form(None),
-                          db: Session = Depends(get_db), user: m.User = Depends(teacher)):
+async def upload_resource(course_code: str, background: BackgroundTasks, file: UploadFile = File(...),
+                          title: str | None = Form(None), db: Session = Depends(get_db),
+                          user: m.User = Depends(teacher)):
     course = _course(db, user, course_code)
     data = await file.read()
     try:
@@ -105,7 +106,22 @@ async def upload_resource(course_code: str, file: UploadFile = File(...), title:
     except DocumentUnreadable as exc:
         raise HTTPException(422, str(exc)) from exc
     db.commit()
+    if result.created and result.resource.processing_status != "failed":
+        background.add_task(_index_job, result.resource.id)
     return {"created": result.created, "resource": _resource_out(db, result.resource)}
+
+
+def _index_job(resource_id: uuid.UUID) -> None:
+    """Tâche de fond : plongements des passages (RAG). Une panne du modèle est journalisée, sans effet sur
+    l'import ; `python -m app.cli index-resources` rattrape plus tard."""
+    from app.ai.embeddings import get_embedder
+    from app.services.indexing import try_index_resource
+
+    with session_factory()() as db:
+        res = db.get(m.Resource, resource_id)
+        if res is not None:
+            try_index_resource(db, res, get_embedder())
+            db.commit()
 
 
 # --------------------------------------------------------------------------- détail

@@ -18,6 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import PROVENANCE_TYPES, Base, Timestamped, enum_check, fk, uuid_pk
@@ -291,3 +292,31 @@ class LlmCall(Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     cost: Mapped[float | None] = mapped_column(Float)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PreparedRephrasing(Base, Timestamped):
+    """Reformulation d'un texte d'indice du pack, PRÉPARÉE À FROID par le LLM (en lot, la nuit), puis validée
+    par l'enseignant. En classe, l'élève reçoit une reformulation validée sans attendre le modèle.
+
+    `field` : texte de l'échelle reformulé (nudge, nudge_error ou rule). `source_hash` : empreinte de ce texte
+    au moment de la préparation ; si le pack change le texte, la reformulation n'est plus servie.
+    """
+
+    __tablename__ = "prepared_rephrasing"
+    __table_args__ = (enum_check("status", ("proposed", "validated", "rejected")),
+                      enum_check("field", ("nudge", "nudge_error", "rule")))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    pack_id: Mapped[uuid.UUID] = fk("chapter_pack.id", ondelete="CASCADE")
+    ladder_id: Mapped[uuid.UUID] = fk("hint_ladder.id", ondelete="CASCADE")
+    field: Mapped[str] = mapped_column(String(16))
+    source_text: Mapped[str] = mapped_column(Text)
+    source_hash: Mapped[str] = mapped_column(String(64), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    sources: Mapped[list[Any] | None] = mapped_column(JSONB)
+    """Passages du cours fournis au modèle, et ceux qu'il dit avoir utilisés (cited)."""
+    status: Mapped[str] = mapped_column(String(16), default="proposed")
+    guard: Mapped[str | None] = mapped_column(Text)
+    """Raison d'un rejet automatique (garde-fou), sinon None."""
+    llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
+    decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

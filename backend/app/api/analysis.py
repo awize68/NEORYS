@@ -18,6 +18,7 @@ from app.api.common import load_pack_cached
 from app.auth.deps import current_user, require_roles
 from app.config import get_settings
 from app.core.evidence import evidences_for
+from app.core.recommender import playable
 from app.db import get_db
 from app.domain_engines import Response, get_engine
 
@@ -78,4 +79,4 @@ def activities(pack: str | None = None, db: Session = Depends(get_db), user: m.U
              "input_mode": a.input_mode, "relation": a.math.get("relation"),
              "worked_solution": a.worked_solution if teacher else [],
              "has_number_line": "number_line" in a.expected, "has_context": "context_answer" in a.expected}
-            for a in p.activities.values() if a.type in ("equation", "inequation", "problem", "number_line")]
+            for a in p.activities.values() if playable(a)]

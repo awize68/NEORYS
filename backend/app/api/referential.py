@@ -1,7 +1,11 @@
 """Module 3 — Référentiel pédagogique vivant."""
 from __future__ import annotations
 
+import uuid
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -112,3 +116,57 @@ def referential(pack_code: str, db: Session = Depends(get_db),
                          "total_points": a.total_points, "items": [it.id for it in a.items]}
                         for a in pack.assessments.values()],
     }
+
+
+# --------------------------------------------------------------------------- reformulations préparées par l'IA
+FIELD_LABEL = {"nudge": "Relance (niveau 1)", "nudge_error": "Relance après une erreur (niveau 1)",
+               "rule": "La règle (niveau 3)"}
+
+
+@router.get("/{pack_code}/rephrasings")
+def list_rephrasings(pack_code: str, status: str | None = None, db: Session = Depends(get_db),
+                     user: m.User = Depends(require_roles("teacher", "admin"))):
+    """Reformulations d'indices préparées à froid par le LLM, à valider par l'enseignant."""
+    pack_row = _pack_row(db, pack_code)
+    q = select(m.PreparedRephrasing, m.HintLadder, m.LlmCall).join(
+        m.HintLadder, m.HintLadder.id == m.PreparedRephrasing.ladder_id).outerjoin(
+        m.LlmCall, m.LlmCall.id == m.PreparedRephrasing.llm_call_id).where(
+        m.PreparedRephrasing.pack_id == pack_row.id).order_by(m.HintLadder.code, m.PreparedRephrasing.field,
+                                                              m.PreparedRephrasing.created_at)
+    if status:
+        q = q.where(m.PreparedRephrasing.status == status)
+    pack = load_pack_cached(db, pack_row)
+    out = []
+    for r, ladder, call in db.execute(q):
+        h = pack.hints.get(ladder.code)
+        target = (h.misconception or h.competency) if h else None
+        out.append({"id": str(r.id), "ladder": ladder.code, "target": target, "field": r.field,
+                    "field_label": FIELD_LABEL[r.field], "source_text": r.source_text, "text": r.text,
+                    "sources": r.sources or [], "status": r.status, "guard": r.guard,
+                    "current": bool(h and (getattr(h, r.field, None) or "").strip() == r.source_text),
+                    "model": call.model if call else None, "created_at": r.created_at,
+                    "decided_at": r.decided_at})
+    counts = {k: sum(1 for x in out if x["status"] == k) for k in ("proposed", "validated", "rejected")}
+    return {"pack": pack_row.code, "counts": counts, "items": out}
+
+
+class RephrasingDecision(BaseModel):
+    decision: Literal["validate", "modify", "reject"]
+    text: str | None = None
+
+
+@router.post("/{pack_code}/rephrasings/{item_id}/decision")
+def decide_rephrasing(pack_code: str, item_id: uuid.UUID, body: RephrasingDecision, db: Session = Depends(get_db),
+                      user: m.User = Depends(require_roles("teacher", "admin"))):
+    from app.services.rephrasing import decide
+
+    pack_row = _pack_row(db, pack_code)
+    row = db.get(m.PreparedRephrasing, item_id)
+    if row is None or row.pack_id != pack_row.id:
+        raise HTTPException(404, "Reformulation inconnue")
+    try:
+        decide(db, row, user, body.decision, body.text)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    db.commit()
+    return {"id": str(row.id), "status": row.status, "text": row.text}

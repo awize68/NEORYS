@@ -59,11 +59,13 @@ def _hint_out(h: m.HintRequest, codes, sess_code: dict) -> dict[str, Any]:
 
 
 def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list[m.Evidence], codes, pack,
-               session_code: str | None, hints: list[dict] | None = None) -> dict[str, Any]:
+               session_code: str | None, hints: list[dict] | None = None, student_view: bool = False) -> dict[str, Any]:
+    """`student_view` : vue de l'élève lui-même. Ni solution attendue, ni ensemble de solutions de chaque ligne
+    (la première ligne recopie l'énoncé : son ensemble de solutions EST la réponse), ni code d'erreur type."""
     act_code = codes["activity"][ev.activity_id]
     act = pack.activity_or_item(act_code)
     mc = codes["misconception"].get(a.misconception_id) if a and a.misconception_id else None
-    return {
+    out = {
         "id": str(ev.id), "code": ev.code, "session": session_code, "occurred_at": ev.occurred_at,
         "activity": {"code": act_code, "title": act.title, "statement": act.statement, "role": act.role,
                      "type": act.type},
@@ -82,6 +84,11 @@ def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list
         "hints": hints or [],
         "hint_level": max((h["level"] for h in hints or []), default=0),
     }
+    if student_view and out["analysis"]:
+        for k in ("expected_solution", "line_solutions"):
+            out["analysis"].pop(k, None)
+        out["analysis"] |= {"misconception": None, "misconception_label": None, "detector": None}
+    return out
 
 
 def _student_and_courses(db: Session, user: m.User, student_id: str) -> tuple[m.User, list[m.Course]]:
@@ -210,10 +217,12 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
         "competencies": [{"code": c.id, "label": c.label} for c in pack.competencies.values()],
         "mastery": mastery,
         "history": history,
-        "diagnostics": diags,
-        "recommendations": recos,
+        # L'élève ne voit pas les hypothèses de diagnostic brutes (cahier des charges §2, rôle élève).
+        "diagnostics": diags if user.role != "student" else [],
+        "recommendations": recos if user.role != "student" else [],
         "events": [_event_out(e, analyses.get(e.id), evid.get(e.id, []), codes, pack, sess_code.get(e.session_id),
-                              hints_by_attempt.get(str((e.client_meta or {}).get("attempt_id"))))
+                              hints_by_attempt.get(str((e.client_meta or {}).get("attempt_id"))),
+                              student_view=user.role == "student")
                    for e in events],
         "hints": {
             "total": len(hint_rows),
@@ -277,7 +286,9 @@ def competency_evidence(student_id: str, competency: str, course: str | None = Q
                    "rules": pack.policy.states},
         "evidence": [{"event": ev.code, "session": sess_code.get(ev.session_id),
                       "activity": codes["activity"][ev.activity_id], "kind": e.kind, "polarity": e.polarity,
-                      "weight": e.weight, "misconception": codes["misconception"].get(e.misconception_id),
+                      "weight": e.weight,
+                      "misconception": (None if user.role == "student"
+                                        else codes["misconception"].get(e.misconception_id)),
                       "hint_level": e.hint_level,
                       "in_window": i >= len(rows) - window, "at": ev.occurred_at}
                      for i, (e, ev) in enumerate(rows)],
@@ -354,3 +365,42 @@ def recommendation_explanation(student_id: str, reco_id: str, course: str | None
             "provenance": {"type": "ai", "provider": call.provider, "model": call.model,
                            "prompt": f"{call.prompt_id}@v{call.prompt_version}", "llm_call": str(call.id),
                            "replayed": call.provider == "offline"}}
+
+
+@router.get("/{student_id}/next")
+def next_activity(student_id: str, course: str | None = Query(None), db: Session = Depends(get_db),
+                  user: m.User = Depends(current_user)):
+    """Exercice suivant conseillé et « Pourquoi cet exercice ? » (app/core/recommender.py). Calculé à partir du
+    profil recalculé ; aucun appel au LLM. L'élève reçoit seulement la justification qui lui est destinée."""
+    from app.core.recommender import OpenRemediation, next_step
+
+    student, crs = _resolve(db, user, student_id, course)
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+
+    def code(model, oid):
+        return db.scalar(select(model.code).where(model.id == oid)) if oid else None
+
+    prof = db.scalar(select(m.StudentProfile).where(m.StudentProfile.student_id == student.id,
+                                                    m.StudentProfile.course_id == crs.id))
+    mastery = {} if prof is None else {
+        code(m.Competency, cm.competency_id): cm.state
+        for cm in db.scalars(select(m.CompetencyMastery).where(m.CompetencyMastery.profile_id == prof.id))}
+    done = {code(m.Activity, a) for a in db.scalars(select(m.LearningEvent.activity_id).where(
+        m.LearningEvent.student_id == student.id, m.LearningEvent.course_id == crs.id))}
+    recos = []
+    for r in db.scalars(select(m.Recommendation).where(m.Recommendation.student_id == student.id,
+                                                       m.Recommendation.status.in_(("proposed", "presented")))
+                        .order_by(m.Recommendation.created_at)):
+        diag = db.get(m.Diagnostic, r.diagnostic_id) if r.diagnostic_id else None
+        recos.append(OpenRemediation(r.action, code(m.Misconception, diag.misconception_id) if diag else None,
+                                     code(m.Activity, r.activity_id), code(m.Intervention, r.intervention_id),
+                                     r.rationale or ""))
+    step = next_step(pack, mastery, done, recos)
+    act = pack.activities.get(step.activity) if step.activity else None
+    out = {"kind": step.kind, "activity": step.activity, "title": act.title if act else None,
+           "statement": act.statement if act else None, "why": step.student_message}
+    if user.role != "student":
+        out |= {"competency": step.competency, "misconception": step.misconception, "rule": step.rule,
+                "rationale": step.rationale, "alternatives": step.alternatives}
+    return out
