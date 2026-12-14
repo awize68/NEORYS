@@ -16,6 +16,7 @@ export default function Layout() {
     if (course) links.push({ to: `/cours/${course}`, label: "Tableau de bord" });
     if (course) links.push({ to: `/cours/${course}/ressources`, label: "Ressources" });
     links.push({ to: "/referentiel", label: "Référentiel" });
+    links.push({ to: "/referentiel/reformulations", label: "Reformulations IA" });
     links.push({ to: "/essai", label: "Analyser une réponse" });
     if (user.role === "admin") links.push({ to: "/admin", label: "Administration" });
   }

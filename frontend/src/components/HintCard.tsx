@@ -17,7 +17,7 @@ const REL: Record<string, string> = { "=": "=", "<": "<", ">": ">", "<=": "⩽",
 /** Un indice du tuteur : texte du pack (niveaux 1 et 3), contrôle calculé par SymPy (2), exemple semblable (4). */
 export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
   h: HintOut;
-  rephrased?: { text: string; ai: boolean; reason?: string } | null;
+  rephrased?: { text: string; ai: boolean; reason?: string; validated?: boolean } | null;
   onRephrase?: () => void;
   rephrasing?: boolean;
 }) {
@@ -34,7 +34,7 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
       <p className="whitespace-pre-line text-slate-800">{rephrased?.ai ? rephrased.text : h.text}</p>
       {rephrased?.ai && (
         <p className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-          <Tag kind="ai" /> reformulé ; l'indice d'origine : « {h.text} »
+          <Tag kind="ai" /> reformulé{rephrased.validated ? ", relu par ton professeur" : ""} ; l'indice d'origine : « {h.text} »
         </p>
       )}
       {rephrased && !rephrased.ai && rephrased.reason && <p className="mt-1 text-xs text-slate-500">{rephrased.reason}</p>}
@@ -78,7 +78,7 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
       )}
       {onRephrase && h.id && h.level >= 1 && h.level <= 3 && !rephrased && (
         <button type="button" disabled={rephrasing} onClick={onRephrase} className="mt-2 text-xs text-brand-700 hover:underline disabled:text-slate-400">
-          {rephrasing ? "Reformulation en cours (cela peut prendre une minute)…" : "Je ne comprends pas : reformuler"}
+          {rephrasing ? "Reformulation en cours…" : "Je ne comprends pas : reformuler"}
         </button>
       )}
     </div>

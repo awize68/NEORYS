@@ -8,6 +8,8 @@
                                                mesure l'extraction IA d'un cours par rapport au pack (sans base)
     python -m app.cli index-resources [--embed E] [--force]
                                                plongements des passages de cours (recherche RAG)
+    python -m app.cli prepare-rephrasings [--provider P] [--model M] [--limit N]
+                                               reformulations d'indices préparées par le LLM (à valider)
     python -m app.cli eval-retrieval [--embed E] [--k 3]
                                                mesure la recherche dans le cours du pack (sans base)
     python -m app.cli eval-corpus [dossier] [--provider P] [--model M] [--strategy S] [--record] [--json f.json]
@@ -96,6 +98,10 @@ def main(argv: list[str] | None = None) -> int:
     ix = sub.add_parser("index-resources")
     ix.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     ix.add_argument("--force", action="store_true", help="recalcule aussi les passages déjà indexés")
+    pr = sub.add_parser("prepare-rephrasings")
+    _llm_args(pr)
+    pr.add_argument("--limit", type=int, default=None, help="nombre maximal de reformulations à produire")
+    pr.add_argument("--pack", default=None, help="code du pack (défaut : NEORYS_DEFAULT_PACK)")
     er = sub.add_parser("eval-retrieval")
     er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     er.add_argument("--k", type=int, default=3)
@@ -200,6 +206,30 @@ def main(argv: list[str] | None = None) -> int:
             db.commit()
             print(report.summary() + f" ({time.perf_counter() - t0:.0f} s)")
             return 1 if report.error else 0
+        elif args.cmd == "prepare-rephrasings":
+            from sqlalchemy import select
+
+            from app import models as m
+            from app.ai.embeddings import get_embedder
+            from app.llm.provider import LlmService, get_provider
+            from app.packs.loader import pack_from_db
+            from app.services.rephrasing import prepare_rephrasings
+
+            code = args.pack or s.default_pack
+            pack_row = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == code))
+            if pack_row is None:
+                print(f"Pack inconnu en base : {code} (python -m app.cli load-pack)")
+                return 1
+            svc = LlmService(get_provider(args.provider, record=args.record, model=args.model), db)
+            print(f"Préparation avec {svc.provider.name}. Sur CPU, compter plusieurs minutes par reformulation.")
+            t0 = time.perf_counter()
+            report = prepare_rephrasings(
+                db, pack_from_db(db, code), pack_row, svc, get_embedder(), limit=args.limit,
+                on_progress=lambda h, f, row, rep: print(
+                    f"  {h.id} {f} : {'écartée (' + row.guard + ')' if row.guard else 'à valider'} "
+                    f"[{time.perf_counter() - t0:.0f} s]"))
+            print(report.summary())
+            print(_usage_line([svc.usage]))
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 

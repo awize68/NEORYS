@@ -13,7 +13,7 @@ const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
   unchecked: { icon: "·", cls: "text-slate-300", title: "Corrige d'abord la ligne marquée ✗" },
 };
 
-type Rephrased = { text: string; ai: boolean; reason?: string };
+type Rephrased = { text: string; ai: boolean; reason?: string; validated?: boolean };
 
 /** « M'exercer » côté élève : SymPy vérifie chaque ligne dès qu'elle est écrite ; en cas d'erreur, ou sur
  * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution. */
@@ -76,8 +76,10 @@ export default function Exercise() {
     onSuccess: (h) => setHints((hs) => [...hs, h]),
   });
   const rephrase = useMutation({
-    mutationFn: (id: string) => api<Rephrased & { rephrased: boolean }>(`/api/tutor/hints/${id}/rephrase`, { method: "POST" }),
-    onSuccess: (r, id) => setRephrased((x) => ({ ...x, [id]: { text: r.text, ai: r.rephrased, reason: r.reason } })),
+    mutationFn: (id: string) =>
+      api<Rephrased & { rephrased: boolean; provenance?: { validated_by_teacher?: boolean } }>(`/api/tutor/hints/${id}/rephrase`, { method: "POST" }),
+    onSuccess: (r, id) =>
+      setRephrased((x) => ({ ...x, [id]: { text: r.text, ai: r.rephrased, reason: r.reason, validated: !!r.provenance?.validated_by_teacher } })),
   });
   const submit = useMutation({
     mutationFn: () =>

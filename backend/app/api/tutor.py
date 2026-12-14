@@ -25,11 +25,12 @@ from app.api.common import course_pack_row, load_pack_cached, pick_session, sess
 from app.api.students import _resolve
 from app.auth.deps import current_user, require_roles
 from app.config import get_settings
-from app.core.hints import REPHRASABLE_LEVELS, line_check, next_hint, rephrasing_is_safe
+from app.core.hints import REPHRASABLE_LEVELS, line_check, next_hint
 from app.db import get_db
 from app.domain_engines import Response, get_engine
-from app.llm.provider import LlmService, LlmUnavailable, get_provider
+from app.llm.provider import LlmService, get_provider
 from app.packs.schema import Activity, Pack
+from app.services.rephrasing import rephrase_hint_request
 
 router = APIRouter(prefix="/api/tutor", tags=["tuteur"])
 
@@ -173,43 +174,18 @@ def request_hint(body: HintIn, db: Session = Depends(get_db), user: m.User = Dep
 @router.post("/hints/{hint_id}/rephrase")
 def rephrase_hint(hint_id: uuid.UUID, course: str | None = Query(None), db: Session = Depends(get_db),
                   user: m.User = Depends(require_roles("student"))):
-    """Reformulation de l'indice par le LLM (optionnelle, plus lente). Le texte du pack reste la référence :
-    une reformulation qui ajoute un nombre est refusée et l'élève garde le texte d'origine."""
-    student, crs = _resolve(db, user, "me", course)
+    """« Je ne comprends pas » : reformulation validée par l'enseignant si elle existe (instantané), sinon LLM
+    en direct appuyé sur le cours, sous garde-fous (app/services/rephrasing.py). Le texte du pack reste la
+    référence : une reformulation refusée laisse à l'élève le texte d'origine."""
+    student, _ = _resolve(db, user, "me", course)
     row = db.get(m.HintRequest, hint_id)
     if row is None or row.student_id != student.id:
         raise HTTPException(404, "Indice inconnu")
     if row.level not in REPHRASABLE_LEVELS:
         raise HTTPException(409, "Cet indice ne se reformule pas (exemple résolu)")
-    if row.rephrased_text:
-        return {"id": str(row.id), "text": row.rephrased_text, "rephrased": True}
     act = db.get(m.Activity, row.activity_id)
-    pack_row = db.get(m.ChapterPack, act.pack_id)
-    pack = load_pack_cached(db, pack_row)
-    svc = LlmService(get_provider(get_settings().llm_provider), db)
-    try:
-        out, call = svc.run("rephrase_hint", {"hint": row.text, "statement": pack.activity_or_item(act.code).statement,
-                                              "level": (pack.manifest.level or {}).get("target", "collège")})
-    except LlmUnavailable:
-        db.commit()
-        return {"id": str(row.id), "text": row.text, "rephrased": False,
-                "reason": "Reformulation indisponible pour le moment : voici l'indice d'origine."}
-    except Exception:  # noqa: BLE001 - sortie non conforme : l'élève garde le texte du pack
-        db.commit()
-        return {"id": str(row.id), "text": row.text, "rephrased": False,
-                "reason": "Reformulation refusée : voici l'indice d'origine."}
-    text = out.text.strip()
-    if text == row.text.strip():  # fournisseur hors ligne : il renvoie le texte du pack
-        db.commit()
-        return {"id": str(row.id), "text": row.text, "rephrased": False,
-                "reason": "Aucun modèle de langage n'est configuré : voici l'indice d'origine."}
-    safe = rephrasing_is_safe(row.text, text)
-    if safe:
-        row.rephrased_text, row.llm_call_id = text, call.id if call else None
+    pack = load_pack_cached(db, db.get(m.ChapterPack, act.pack_id))
+    out = rephrase_hint_request(db, row, pack, act.code,
+                                lambda: LlmService(get_provider(get_settings().llm_provider), db))
     db.commit()
-    if not safe:
-        return {"id": str(row.id), "text": row.text, "rephrased": False,
-                "reason": "La reformulation n'a pas été retenue : voici l'indice d'origine."}
-    return {"id": str(row.id), "text": text, "rephrased": True,
-            "provenance": {"type": "ai", "provider": call.provider if call else None,
-                           "model": call.model if call else None}}
+    return out

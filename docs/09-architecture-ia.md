@@ -266,6 +266,15 @@ Mesure hors ligne (repli lexical) : rappel@3 100 %, MRR 0,96 sur 14 requêtes. C
 - `GET /api/students/{id|me}/next` ; l'écran « M'exercer » affiche « Conseillé pour toi » et « Pourquoi cet exercice ? ».
 - Calculée à la demande à partir du profil recalculé : rien de nouveau n'est stocké, le rejeu du scénario de démonstration est inchangé.
 
+**Étape 3 (rédaction sourcée) : faite.**
+
+- Prompt `explain_with_sources` v1 : reformuler un indice validé en s'appuyant **uniquement** sur les passages du cours fournis (`[S1] § …`) ; sortie `{text, cited}`.
+- Garde-fous (`app/services/rephrasing.py`, `guard`) : aucun nombre absent de l'indice ; passages cités parmi ceux fournis ; solution de l'exercice absente (`x = 5`, `x > -3`…) ; pas de copie identique. Une sortie refusée n'est jamais montrée.
+- **Préparer à froid** : `python -m app.cli prepare-rephrasings --provider ollama` reformule chaque texte d'indice du pack (relance, relance après erreur, règle : 30 textes environ, donc quelques heures sur CPU, à lancer le soir). Chaque résultat est enregistré dès qu'il arrive (`prepared_rephrasing`, migration 0006) ; relancer la commande reprend où elle s'était arrêtée. Une proposition écartée par un garde-fou est gardée, avec sa raison, pour l'audit.
+- **Valider** : écran « Reformulations IA » (`/referentiel/reformulations`) : l'enseignant valide, corrige ou rejette ; décisions journalisées.
+- **Servir à chaud** : « Je ne comprends pas » sert d'abord la reformulation validée (instantané, mention « relu par ton professeur ») ; sinon, si un vrai modèle est configuré, appel en direct avec les mêmes garde-fous ; sinon le texte du pack.
+- Si le texte du pack change, son empreinte change : l'ancienne reformulation n'est plus servie.
+
 ## 8. La démo
 
 ```bash
