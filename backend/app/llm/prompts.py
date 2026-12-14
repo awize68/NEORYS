@@ -217,7 +217,7 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
     ),
     *[Prompt(
         id=f"extract_focused_{group}",
-        version=4,
+        version=5,
         # Tout ce qui précède « Types demandés » est IDENTIQUE pour les trois groupes d'un morceau (et la consigne
         # et le référentiel le sont pour tous les morceaux d'un chapitre) : Ollama réutilise le calcul déjà fait
         # sur ce préfixe et ne lit que la courte fin propre au groupe.
@@ -246,12 +246,15 @@ FOCUS_HELP = {
                    "(« Résoudre 4x ≥ −12 »), PAS un titre (« Objectifs du chapitre »), PAS une propriété "
                    "(« Conservation du sens de l'inégalité »), PAS une étape de méthode. Donne de préférence le code "
                    "d'une compétence existante. Une compétence peut être implicite : un point de vigilance sur les "
-                   "signes ou sur l'opération inverse relève de la compétence qui en parle"),
+                   "signes ou sur l'opération inverse relève de la compétence qui en parle. Une erreur à éviter "
+                   "n'est PAS une compétence"),
     "prerequisite": ("prerequisite = connaissance d'une classe antérieure, supposée acquise "
                      "(« rappels », « ce qu'il faut savoir avant »)"),
     "definition": "definition = phrase qui définit un mot du cours (« Une inéquation est... »)",
-    "concept": ("concept = notion, propriété ou règle du chapitre (inconnue, solution, équations équivalentes, "
-                "conservation du sens de l'inégalité, droite graduée...)"),
+    "concept": ("concept = notion, propriété ou règle du chapitre, y compris le vocabulaire (membre, terme, "
+                "coefficient), les types d'objets (équation du premier degré) et les procédés (vérification par "
+                "substitution) : un élément par notion, même si plusieurs sont dans le même bloc. Une erreur "
+                "d'élève n'est PAS une notion"),
     "misconception": ("misconception = ERREUR d'élève que le document signale ou laisse deviner. Cherche dans "
                       "« Point de vigilance », « Attention », « Remarque », « Astuce », « Pourquoi ? », « ne pas "
                       "confondre », « il ne faut pas », « n'est qu'un raccourci », et dans les règles qui changent "
@@ -268,7 +271,8 @@ FOCUS_EXAMPLE = {
                    '"match_code": "C3"}]}',
     "notions": '{"elements": [{"kind": "definition", "label": "Inéquation", "content": "Une inéquation est une '
                'inégalité qui contient une inconnue.", "source_block": "b031", "source_quote": "Une inéquation est", '
-               '"match_code": "K09"}]}',
+               '"match_code": "K09"}, {"kind": "concept", "label": "Opposé d\'un nombre", "content": "", '
+               '"source_block": "b014", "source_quote": "l\'opposé de", "match_code": null}]}',
     "erreurs": '{"elements": [{"kind": "misconception", "label": "Faire passer un terme sans changer son signe", '
                '"content": "", "source_block": "b016", "source_quote": "Faire passer un terme", '
                '"match_code": "M01"}]}',

@@ -382,3 +382,40 @@ def test_long_groups_cut_at_the_cap_no_longer_lose_competencies():
     assert kinds == ["exercise", "objective", "prerequisite"]
     assert not result.skipped and len(result.truncated) == 2
     assert set(caps) == {3072}
+
+
+# Troisième essai réel (qwen3.5:9b, après correction des réponses coupées) : rappel 100 % sur compétences et
+# prérequis, mais des erreurs types rangées en compétences ou en notions. Intitulés tels que produits.
+QWEN35_RUN3 = [
+    ("competency", "Transposer un terme sans changement de signe", "M01"),
+    ("competency", "Diviser par un nombre négatif sans changer le sens de l'inégalité (erreur à éviter)", "M02"),
+    ("concept", "Soustraction du coefficient au lieu d'une division (erreur à éviter)", "M03"),
+    ("concept", "Erreur de signe lors de la division par un coefficient négatif", "M04"),
+    ("concept", "Solution non interprétée dans le contexte (problème)", "M07"),
+    ("concept", "Inversion du quotient (division par négatif)", "M08"),
+    ("misconception", "Oubli du changement de signe en transposant", "M01"),  # doublon de M01 : regroupé
+    ("competency", "Utiliser une équation ou une inéquation pour résoudre un problème", None),
+    ("concept", "Règles de conservation de l'inégalité", None),
+    ("concept", "Nombre non nul", None),
+]
+
+
+def test_errors_described_as_skills_or_notions_become_misconceptions(pack):
+    from app.llm.prompts import ExtractedElement
+    from app.services.extraction import group_misconceptions, normalize_small_model_element, resolve_match
+    from app.services.extraction_eval import catalog_from_pack
+
+    catalog = catalog_from_pack(pack)
+    els = []
+    for kind, label, _ in QWEN35_RUN3:
+        d = normalize_small_model_element({"kind": kind, "label": label, "content": "", "source_block": "b001",
+                                           "source_quote": "x", "match_code": None, "rationale": ""}, {})
+        els.append(ExtractedElement.model_validate(d))
+    grouped = group_misconceptions(els, catalog)
+    mis = {resolve_match(e.kind, e.label, e.content, None, catalog)[0] for e in grouped if e.kind == "misconception"}
+    assert mis == {code for _, _, code in QWEN35_RUN3 if code}
+    assert sum(e.kind == "misconception" for e in grouped) == 6  # le doublon de M01 est regroupé
+    assert "(erreur à éviter)" not in " ".join(e.label for e in grouped)
+    others = {e.label: e.kind for e in grouped if e.kind != "misconception"}
+    assert others == {"Utiliser une équation ou une inéquation pour résoudre un problème": "competency",
+                      "Règles de conservation de l'inégalité": "concept", "Nombre non nul": "concept"}

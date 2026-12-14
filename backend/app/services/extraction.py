@@ -205,6 +205,7 @@ class ExtractionPlan:
     steps: list[ExtractionStep] = field(default_factory=list)
     blocks: dict[str, tuple[str, str]] = field(default_factory=dict)
     """Ancre -> (type de bloc, texte) : sert au post-traitement des réponses d'un petit modèle."""
+    catalog: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def choose_strategy(provider: LlmProvider) -> str:
@@ -253,7 +254,7 @@ def plan_extraction(provider: LlmProvider, title: str, level: str, chunks: Seque
                 "example": FOCUS_EXAMPLE[group],
                 "_replay_key": f"{checksum}-{group}-w{i}" if checksum else None,
             }, f"morceau {i}/{len(windows)}, {group}"))
-    return ExtractionPlan("focused", FOCUSED_ID, version, steps, {c.anchor: (c.kind, c.text) for c in chunks})
+    return ExtractionPlan("focused", FOCUSED_ID, version, steps, {c.anchor: (c.kind, c.text) for c in chunks}, catalog)
 
 
 # --------------------------------------------------------------------------- post-traitement (petits modèles)
@@ -265,6 +266,12 @@ _SECTION_WORDS = {"objectif", "objectifs", "competence", "competences", "chapitr
                   "sommaire", "introduction", "bilan"}
 _MATH = re.compile(r"\d|[=<>≤≥≠]")
 _INFINITIVE = re.compile(r"^(?:savoir\s+)?(\w+(?:er|ir|re|oir))\b", re.I)
+# Un intitulé qui décrit une ERREUR est une erreur type, quel que soit le groupe qui l'a produit
+# (essai réel n° 3 : « Transposer un terme sans changement de signe » rangé en compétence,
+# « Erreur de signe lors de la division… » en notion). Testé sur le texte sans accents.
+_ERROR_CUES = re.compile(r"\b(erreur|oubli|oublier|sans chang\w*|au lieu d\w*|a eviter|inversion|confond\w*|"
+                         r"piege|mauvais\w*|mal|non \w+ee?s?)\b")
+_TRAILING_PAREN = re.compile(r"\s*\([^)]*\)\s*$")
 
 
 def _plain(text: str) -> str:
@@ -274,6 +281,12 @@ def _plain(text: str) -> str:
 
 def normalize_small_model_element(data: dict[str, Any], blocks: dict[str, tuple[str, str]]) -> dict[str, Any] | None:
     """Reclasse ou écarte une compétence / un objectif mal formé. Renvoie None pour écarter."""
+    # 0. une erreur décrite comme telle est une erreur type (compétence, objectif, notion ou définition)
+    if data["kind"] in ("competency", "objective", "concept", "definition") and _ERROR_CUES.search(
+            _plain(data["label"])):
+        code = data.get("match_code")
+        return {**data, "kind": "misconception", "label": _TRAILING_PAREN.sub("", data["label"]).strip(),
+                "match_code": code if code and code.upper().startswith("M") else None}
     if data["kind"] not in ("competency", "objective"):
         return data
     label = data["label"].strip()
@@ -310,6 +323,22 @@ def group_competencies(elements: list[ExtractedElement], threshold: float = 0.75
             elif any(similarity(e.label, other) >= threshold for other in labels):
                 continue
             labels.append(e.label)
+        out.append(e)
+    return out
+
+
+def group_misconceptions(elements: list[ExtractedElement],
+                         catalog: dict[str, dict[str, Any]]) -> list[ExtractedElement]:
+    """Une seule erreur type proposée par code du référentiel (code de l'IA contrôlé, sinon lexical)."""
+    out: list[ExtractedElement] = []
+    codes: set[str] = set()
+    for e in elements:
+        if e.kind == "misconception":
+            code, _, _ = resolve_match(e.kind, e.label, e.content, e.match_code, catalog)
+            if code:
+                if code in codes:
+                    continue
+                codes.add(code)
         out.append(e)
     return out
 
@@ -366,6 +395,7 @@ def run_plan(llm: LlmService, plan: ExtractionPlan,
         on_step(total, total)
     if plan.strategy == "focused":
         elements = group_competencies(elements)
+        elements = group_misconceptions(elements, plan.catalog)
     if plan.strategy == "focused" and len(skipped) == total:
         raise LlmOutputInvalid("aucun appel n'a produit de sortie valide : " + skipped[0])
     return PlanResult(DocumentExtraction(elements=elements), last_call, model, skipped, truncated)
