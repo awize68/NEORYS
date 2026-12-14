@@ -287,7 +287,8 @@ def competency_evidence(student_id: str, competency: str, course: str | None = Q
         "evidence": [{"event": ev.code, "session": sess_code.get(ev.session_id),
                       "activity": codes["activity"][ev.activity_id], "kind": e.kind, "polarity": e.polarity,
                       "weight": e.weight,
-                      "misconception": None if user.role == "student" else codes["misconception"].get(e.misconception_id),
+                      "misconception": (None if user.role == "student"
+                                        else codes["misconception"].get(e.misconception_id)),
                       "hint_level": e.hint_level,
                       "in_window": i >= len(rows) - window, "at": ev.occurred_at}
                      for i, (e, ev) in enumerate(rows)],

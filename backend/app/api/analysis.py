@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.api.common import load_pack_cached
-from app.core.recommender import playable
 from app.auth.deps import current_user, require_roles
 from app.config import get_settings
 from app.core.evidence import evidences_for
+from app.core.recommender import playable
 from app.db import get_db
 from app.domain_engines import Response, get_engine
 

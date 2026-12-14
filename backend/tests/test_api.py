@@ -103,7 +103,8 @@ def test_submit_attempt_updates_profile(client):
     assert p["diagnostics"] == [] and p["recommendations"] == []
     tom_id = client.get("/api/auth/me", headers=h).json()["id"]
     p = client.get(f"/api/students/{tom_id}", headers=login(client, "martin")).json()
-    assert p["events"][-1]["analysis"]["misconception"] == "M05" and p["events"][-1]["analysis"]["detector"] == "notation"
+    seen = p["events"][-1]["analysis"]
+    assert seen["misconception"] == "M05" and seen["detector"] == "notation"
     m05 = next(d for d in p["diagnostics"] if d["misconception"] == "M05")
     assert m05["status"] == "open" and m05["confidence"] == "medium"
     assert p["mastery"]["C6"]["state"] == "fragile"
