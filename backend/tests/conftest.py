@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,12 @@ TEST_DB_URL = os.environ.get("NEORYS_TEST_DATABASE_URL",
                              "postgresql+psycopg://neorys:neorys@localhost:5432/neorys_test")
 os.environ["NEORYS_DATABASE_URL"] = TEST_DB_URL
 os.environ.setdefault("NEORYS_DEMO_MODE", "true")
+os.environ["NEORYS_LLM_PROVIDER"] = "offline"  # les tests n'appellent jamais d'API externe
+os.environ["LLM_PROVIDER"] = "offline"  # la forme sans préfixe l'emporte : on la neutralise aussi
+os.environ.pop("EXTRACTION_STRATEGY", None)
+os.environ["LLM_CACHE"] = "false"  # le cache des réponses est testé explicitement (test_llm_local.py)
+os.environ.pop("NEORYS_EXTRACTION_STRATEGY", None)
+os.environ.setdefault("NEORYS_STORAGE_DIR", tempfile.mkdtemp(prefix="neorys-test-storage-"))
 
 from app.packs.yaml_source import read_and_validate
 from app.services.demo_data import read_demo, read_expected_states

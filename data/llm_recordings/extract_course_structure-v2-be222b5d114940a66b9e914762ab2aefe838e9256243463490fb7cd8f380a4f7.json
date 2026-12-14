@@ -1,0 +1,471 @@
+{
+  "prompt_id": "extract_course_structure",
+  "prompt_version": 2,
+  "provider": "manuel",
+  "model": "enregistrement-de-reference-manuel",
+  "note": "Enregistrement de référence rédigé à la main pour la démonstration hors ligne et les tests. Ce n'est PAS une sortie de l'API Claude : pour mesurer le modèle, lancer `python -m app.cli eval-extraction --provider anthropic --record`, qui remplace ce fichier.",
+  "recorded_at": "2026-12-13T15:00:00+00:00",
+  "output": {
+    "elements": [
+      {
+        "kind": "objective",
+        "label": "Reconnaître une équation ou une inéquation et nommer ses éléments",
+        "content": "reconnaître une équation ou une inéquation et nommer ses éléments ;",
+        "source_block": "b003",
+        "source_quote": "reconnaître une équation ou une inéquation et nommer ses éléments ;",
+        "match_code": "C1",
+        "rationale": "Objectif annoncé ; correspond à C1 (identifier les éléments)."
+      },
+      {
+        "kind": "objective",
+        "label": "Transformer une équation en une équation équivalente",
+        "content": "transformer une équation en une équation équivalente ;",
+        "source_block": "b003",
+        "source_quote": "transformer une équation en une équation équivalente ;",
+        "match_code": "C2",
+        "rationale": "Objectif annoncé ; correspond à C2 (opérations équivalentes)."
+      },
+      {
+        "kind": "objective",
+        "label": "Résoudre une équation du premier degré et vérifier la solution",
+        "content": "résoudre une équation du premier degré et vérifier la solution ;",
+        "source_block": "b003",
+        "source_quote": "résoudre une équation du premier degré et vérifier la solution ;",
+        "match_code": "C3",
+        "rationale": "Objectif annoncé ; correspond à C3."
+      },
+      {
+        "kind": "objective",
+        "label": "Résoudre une inéquation du premier degré en respectant le sens de l'inégalité",
+        "content": "résoudre une inéquation du premier degré en faisant attention au sens de l’inégalité ;",
+        "source_block": "b003",
+        "source_quote": "résoudre une inéquation du premier degré en faisant attention au sens de l’inégalité ;",
+        "match_code": "C5",
+        "rationale": "Objectif annoncé ; correspond à C5."
+      },
+      {
+        "kind": "objective",
+        "label": "Représenter les solutions d'une inéquation sur une droite graduée",
+        "content": "représenter les solutions d’une inéquation sur une droite graduée ;",
+        "source_block": "b003",
+        "source_quote": "représenter les solutions d’une inéquation sur une droite graduée ;",
+        "match_code": "C6",
+        "rationale": "Objectif annoncé ; correspond à C6 (représenter sur une droite graduée)."
+      },
+      {
+        "kind": "objective",
+        "label": "Utiliser une équation ou une inéquation pour résoudre un problème",
+        "content": "utiliser une équation ou une inéquation pour résoudre un problème.",
+        "source_block": "b003",
+        "source_quote": "utiliser une équation ou une inéquation pour résoudre un problème.",
+        "match_code": null,
+        "rationale": "Objectif de modélisation ; recouvre C1 (traduire) et C6 (interpréter) sans correspondre exactement à l'un d'eux."
+      },
+      {
+        "kind": "competency",
+        "label": "Gérer les signes lors de l'opération inverse et de la division par un nombre négatif",
+        "content": "Appliquer l'opération inverse aux deux membres (soustraire 5 pour annuler + 5) et obtenir le bon signe quand on divise par un coefficient négatif.",
+        "source_block": "b026",
+        "source_quote": "Attention au signe : le quotient de deux nombres de signes contraires est négatif.",
+        "match_code": "C4",
+        "rationale": "Compétence non annoncée dans les objectifs mais travaillée explicitement (points de vigilance sur l'opération inverse et le signe) ; correspond à C4."
+      },
+      {
+        "kind": "prerequisite",
+        "label": "Calculer avec les nombres relatifs",
+        "content": "Règle des signes.",
+        "source_block": "b004",
+        "source_quote": "Calculer avec les nombres relatifs (règle des signes)",
+        "match_code": "P1",
+        "rationale": "Annoncé comme « à savoir avant »."
+      },
+      {
+        "kind": "prerequisite",
+        "label": "Développer une expression simple",
+        "content": "Par exemple 2(x + 3).",
+        "source_block": "b004",
+        "source_quote": "développer une expression simple comme 2(x + 3)",
+        "match_code": "P2",
+        "rationale": "Annoncé comme « à savoir avant »."
+      },
+      {
+        "kind": "prerequisite",
+        "label": "Respecter les priorités opératoires",
+        "content": "",
+        "source_block": "b004",
+        "source_quote": "respecter les priorités opératoires",
+        "match_code": "P3",
+        "rationale": "Annoncé comme « à savoir avant »."
+      },
+      {
+        "kind": "prerequisite",
+        "label": "Comparer des nombres et les placer sur une droite graduée",
+        "content": "",
+        "source_block": "b004",
+        "source_quote": "comparer des nombres et les placer sur une droite graduée",
+        "match_code": "P4",
+        "rationale": "Annoncé comme « à savoir avant »."
+      },
+      {
+        "kind": "definition",
+        "label": "Équation",
+        "content": "Une égalité dans laquelle figure un nombre inconnu, désigné par une lettre appelée inconnue.",
+        "source_block": "b006",
+        "source_quote": "Une équation est une égalité dans laquelle figure un nombre inconnu, désigné par une lettre appelée inconnue.",
+        "match_code": "K01",
+        "rationale": "Définition explicite."
+      },
+      {
+        "kind": "concept",
+        "label": "Inconnue",
+        "content": "Lettre qui désigne le nombre inconnu d'une équation.",
+        "source_block": "b006",
+        "source_quote": "désigné par une lettre appelée inconnue",
+        "match_code": "K02",
+        "rationale": "Notion définie dans la même phrase."
+      },
+      {
+        "kind": "concept",
+        "label": "Membres d'une équation",
+        "content": "Expressions situées de part et d'autre du signe =.",
+        "source_block": "b008",
+        "source_quote": "le premier membre est 3x + 5, le second membre est 20",
+        "match_code": "K03",
+        "rationale": "Notion illustrée sur un exemple."
+      },
+      {
+        "kind": "concept",
+        "label": "Terme et coefficient",
+        "content": "Les termes d'un membre ; le coefficient est le nombre qui multiplie l'inconnue.",
+        "source_block": "b008",
+        "source_quote": "le nombre 3 est le coefficient de x",
+        "match_code": "K04",
+        "rationale": "Notion illustrée sur un exemple."
+      },
+      {
+        "kind": "definition",
+        "label": "Solution d'une équation",
+        "content": "Une valeur de x pour laquelle l'égalité est vraie. Résoudre l'équation, c'est trouver toutes ses solutions.",
+        "source_block": "b009",
+        "source_quote": "Une solution de l’équation est une valeur de x pour laquelle l’égalité est vraie.",
+        "match_code": "K05",
+        "rationale": "Définition explicite."
+      },
+      {
+        "kind": "definition",
+        "label": "Équations équivalentes",
+        "content": "Deux équations qui ont exactement les mêmes solutions.",
+        "source_block": "b012",
+        "source_quote": "Deux équations sont équivalentes lorsqu’elles ont exactement les mêmes solutions.",
+        "match_code": "K06",
+        "rationale": "Définition explicite."
+      },
+      {
+        "kind": "concept",
+        "label": "Règles de conservation de l'égalité",
+        "content": "On obtient une équation équivalente en ajoutant ou soustrayant un même nombre aux deux membres, ou en multipliant ou divisant les deux membres par un même nombre non nul.",
+        "source_block": "b013",
+        "source_quote": "Propriété (règles de conservation de l’égalité).",
+        "match_code": "K07",
+        "rationale": "Propriété nommée dans le cours."
+      },
+      {
+        "kind": "concept",
+        "label": "Image de la balance",
+        "content": "Une équation est une balance en équilibre : on garde l'équilibre en faisant la même opération des deux côtés.",
+        "source_block": "b015",
+        "source_quote": "Une équation est une balance en équilibre",
+        "match_code": null,
+        "rationale": "Représentation didactique utilisée par le cours ; pas d'équivalent dans le référentiel (on pourrait la rattacher à l'intervention I01)."
+      },
+      {
+        "kind": "definition",
+        "label": "Équation du premier degré",
+        "content": "Une équation qui peut s'écrire ax + b = 0 avec a ≠ 0 ; elle a une unique solution.",
+        "source_block": "b018",
+        "source_quote": "Une équation du premier degré à une inconnue peut s’écrire sous la forme ax + b = 0, avec a ≠ 0.",
+        "match_code": "K08",
+        "rationale": "Définition explicite."
+      },
+      {
+        "kind": "definition",
+        "label": "Inéquation",
+        "content": "Une inégalité (<, >, ≤, ≥) dans laquelle figure une inconnue.",
+        "source_block": "b031",
+        "source_quote": "Une inéquation est une inégalité (<, >, ≤, ≥) dans laquelle figure une inconnue.",
+        "match_code": "K09",
+        "rationale": "Définition explicite."
+      },
+      {
+        "kind": "concept",
+        "label": "Ensemble des solutions d'une inéquation",
+        "content": "Les solutions d'une inéquation forment en général une infinité de nombres.",
+        "source_block": "b031",
+        "source_quote": "Ses solutions forment en général une infinité de nombres.",
+        "match_code": "K11",
+        "rationale": "Notion énoncée avec la définition."
+      },
+      {
+        "kind": "concept",
+        "label": "Règles de conservation de l'inégalité",
+        "content": "Ajouter ou soustraire conserve le sens ; multiplier ou diviser par un nombre strictement positif conserve le sens ; par un nombre strictement négatif, le sens change.",
+        "source_block": "b032",
+        "source_quote": "Propriété (règles de conservation de l’inégalité).",
+        "match_code": "K10",
+        "rationale": "Propriété nommée dans le cours."
+      },
+      {
+        "kind": "concept",
+        "label": "Représentation des solutions sur une droite graduée",
+        "content": "On colorie la partie de la droite graduée qui contient les solutions ; le crochet indique si la borne est solution.",
+        "source_block": "b039",
+        "source_quote": "On colorie (ou on hachure) la partie de la droite graduée qui contient les solutions.",
+        "match_code": "K12",
+        "rationale": "Section dédiée du cours."
+      },
+      {
+        "kind": "concept",
+        "label": "Vérification par substitution",
+        "content": "Remplacer x par la valeur trouvée et comparer les deux membres.",
+        "source_block": "b028",
+        "source_quote": "On remplace x par la valeur trouvée et on calcule séparément chaque membre.",
+        "match_code": "K13",
+        "rationale": "Méthode nommée dans le cours."
+      },
+      {
+        "kind": "misconception",
+        "label": "Transposer un terme sans changer son signe",
+        "content": "« Faire passer un terme de l'autre côté » sans appliquer l'opération inverse : écrire 3x = 20 + 5 au lieu de 3x = 20 − 5.",
+        "source_block": "b016",
+        "source_quote": "Écrire 3x = 20 + 5 est une erreur.",
+        "match_code": "M01",
+        "rationale": "Point de vigilance explicite ; correspond à M01."
+      },
+      {
+        "kind": "misconception",
+        "label": "Erreur de signe en divisant par un nombre négatif",
+        "content": "Oublier que le quotient de deux nombres de signes contraires est négatif (−3x = 6 donne x = −2).",
+        "source_block": "b026",
+        "source_quote": "le quotient de deux nombres de signes contraires est négatif",
+        "match_code": "M04",
+        "rationale": "Avertissement explicite sur le signe ; correspond à M04."
+      },
+      {
+        "kind": "method",
+        "label": "Résoudre une équation du premier degré",
+        "content": "1. Développer et réduire chaque membre si nécessaire. 2. Regrouper les termes en x dans un membre, les nombres dans l'autre. 3. Diviser par le coefficient de x. 4. Vérifier.",
+        "source_block": "b020",
+        "source_quote": "Regrouper les termes en x dans un membre, les nombres dans l’autre (additions et soustractions).",
+        "match_code": null,
+        "rationale": "Méthode en quatre étapes."
+      },
+      {
+        "kind": "method",
+        "label": "Vérifier une solution",
+        "content": "On remplace x par la valeur trouvée et on calcule séparément chaque membre ; si les deux résultats sont égaux, la valeur est solution.",
+        "source_block": "b028",
+        "source_quote": "Si les deux résultats sont égaux, la valeur est solution.",
+        "match_code": null,
+        "rationale": "Méthode explicite."
+      },
+      {
+        "kind": "method",
+        "label": "Choisir le côté à colorier sur la droite graduée",
+        "content": "Tester une valeur : pour x > 3, 5 convient, donc on colorie du côté de 5.",
+        "source_block": "b041",
+        "source_quote": "Pour savoir de quel côté colorier, on teste une valeur",
+        "match_code": null,
+        "rationale": "Astuce de méthode."
+      },
+      {
+        "kind": "method",
+        "label": "Résoudre un problème",
+        "content": "1) Choisir l'inconnue. 2) Traduire l'énoncé par une équation ou une inéquation. 3) Résoudre. 4) Interpréter la solution dans le contexte et conclure par une phrase.",
+        "source_block": "b043",
+        "source_quote": "Traduire l’énoncé par une équation ou une inéquation.",
+        "match_code": null,
+        "rationale": "Méthode en quatre étapes."
+      },
+      {
+        "kind": "example",
+        "label": "Résoudre 3x + 5 = 20",
+        "content": "3x + 5 − 5 = 20 − 5, donc 3x = 15, donc x = 15 / 3 = 5. La solution est 5.",
+        "source_block": "b022",
+        "source_quote": "3x + 5 − 5 = 20 − 5, donc 3x = 15",
+        "match_code": null,
+        "rationale": "Exemple résolu."
+      },
+      {
+        "kind": "example",
+        "label": "Résoudre 5x − 3 = 2x + 9",
+        "content": "5x − 2x − 3 = 9, donc 3x − 3 = 9, donc 3x = 12, donc x = 4.",
+        "source_block": "b024",
+        "source_quote": "donc 3x = 12, donc x = 4.",
+        "match_code": null,
+        "rationale": "Exemple résolu (inconnue dans les deux membres)."
+      },
+      {
+        "kind": "example",
+        "label": "Résoudre −3x + 4 = 10",
+        "content": "−3x = 10 − 4, donc −3x = 6, donc x = 6 / (−3) = −2.",
+        "source_block": "b026",
+        "source_quote": "−3x = 10 − 4, donc −3x = 6",
+        "match_code": null,
+        "rationale": "Exemple résolu (coefficient négatif)."
+      },
+      {
+        "kind": "example",
+        "label": "Résoudre −2x < 6",
+        "content": "On divise par −2 < 0 : le sens change. x > 6 / (−2), donc x > −3.",
+        "source_block": "b036",
+        "source_quote": "On divise par −2 < 0 : le sens change.",
+        "match_code": null,
+        "rationale": "Exemple résolu (changement de sens)."
+      },
+      {
+        "kind": "example",
+        "label": "Nombre maximal de séances de cinéma",
+        "content": "8x ≤ 50, donc x ≤ 6,25 ; x est entier : au maximum 6 séances.",
+        "source_block": "b044",
+        "source_quote": "on peut voir au maximum 6 séances",
+        "match_code": null,
+        "rationale": "Exemple de problème avec interprétation."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre 3x + 5 = 20",
+        "content": "Résoudre 3x + 5 = 20.",
+        "source_block": "b046",
+        "source_quote": "Résoudre 3x + 5 = 20.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre x − 7 = 12",
+        "content": "Résoudre x − 7 = 12.",
+        "source_block": "b047",
+        "source_quote": "Résoudre x − 7 = 12.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre 4x = −12",
+        "content": "Résoudre 4x = −12.",
+        "source_block": "b048",
+        "source_quote": "Résoudre 4x = −12.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre 5x − 3 = 2x + 9",
+        "content": "Résoudre 5x − 3 = 2x + 9.",
+        "source_block": "b049",
+        "source_quote": "Résoudre 5x − 3 = 2x + 9.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre 2(x + 3) = 14",
+        "content": "Résoudre 2(x + 3) = 14.",
+        "source_block": "b050",
+        "source_quote": "Résoudre 2(x + 3) = 14.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre −3x + 4 = 10",
+        "content": "Résoudre −3x + 4 = 10.",
+        "source_block": "b051",
+        "source_quote": "Résoudre −3x + 4 = 10.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre x/2 + 1 = 4",
+        "content": "Résoudre x/2 + 1 = 4.",
+        "source_block": "b052",
+        "source_quote": "Résoudre x/2 + 1 = 4.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Dans 7x − 2 = 3x + 10, nommer l’inconnue, les membres et le coefficient de x dans le premier membre",
+        "content": "Dans 7x − 2 = 3x + 10, nommer l’inconnue, les membres et le coefficient de x dans le premier membre.",
+        "source_block": "b053",
+        "source_quote": "Dans 7x − 2 = 3x + 10, nommer l’inconnue, les membres et le coefficient de x dans le premier membre.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Le nombre 3 est-il solution de 2x + 1 = x + 4",
+        "content": "Le nombre 3 est-il solution de 2x + 1 = x + 4 ?",
+        "source_block": "b054",
+        "source_quote": "Le nombre 3 est-il solution de 2x + 1 = x + 4 ?",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre −2x < 6",
+        "content": "Résoudre −2x < 6.",
+        "source_block": "b055",
+        "source_quote": "Résoudre −2x < 6.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre 4x ≥ −12 et représenter les solutions sur une droite graduée",
+        "content": "Résoudre 4x ≥ −12 et représenter les solutions sur une droite graduée.",
+        "source_block": "b056",
+        "source_quote": "Résoudre 4x ≥ −12 et représenter les solutions sur une droite graduée.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre −x ≤ 5",
+        "content": "Résoudre −x ≤ 5.",
+        "source_block": "b057",
+        "source_quote": "Résoudre −x ≤ 5.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Résoudre 3x > 9 et représenter les solutions sur une droite graduée",
+        "content": "Résoudre 3x > 9 et représenter les solutions sur une droite graduée.",
+        "source_block": "b058",
+        "source_quote": "Résoudre 3x > 9 et représenter les solutions sur une droite graduée.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Une salle de sport facture 3 € la séance. Léo dispose de 20 €. Combien de séances au maximum peut-il faire",
+        "content": "Une salle de sport facture 3 € la séance. Léo dispose de 20 €. Combien de séances au maximum peut-il faire ?",
+        "source_block": "b059",
+        "source_quote": "Une salle de sport facture 3 € la séance. Léo dispose de 20 €. Combien de séances au maximum peut-il faire ?",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      },
+      {
+        "kind": "exercise",
+        "label": "Vrai ou faux : si −4x > 8 alors x > −2",
+        "content": "Vrai ou faux : si −4x > 8 alors x > −2.",
+        "source_block": "b060",
+        "source_quote": "Vrai ou faux : si −4x > 8 alors x > −2.",
+        "match_code": null,
+        "rationale": "Exercice de la liste finale."
+      }
+    ]
+  }
+}

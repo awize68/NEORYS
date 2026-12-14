@@ -1,0 +1,183 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Card, ErrorBox, Loading, Pill } from "../components/ui";
+import { api, type ResourceList, type ResourceOut } from "../lib/api";
+import { RESOURCE_STATUS } from "../lib/labels";
+
+/** Module 2 — liste des ressources du cours et import d'un document (PDF, DOCX). */
+export default function ResourcesPage() {
+  const { courseCode = "" } = useParams();
+  const qc = useQueryClient();
+  const key = ["resources", courseCode];
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => api<ResourceList>(`/api/courses/${courseCode}/resources`),
+    refetchInterval: (query) =>
+      query.state.data?.resources.some((r) => r.status === "extracting") ? 2000 : false,
+  });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return api<{ created: boolean; resource: ResourceOut }>(`/api/courses/${courseCode}/resources`, {
+        method: "POST",
+        body: fd,
+      });
+    },
+    onSuccess: (r) => {
+      setNotice(
+        r.created
+          ? r.resource.version > 1
+            ? `Nouvelle version (v${r.resource.version}) de « ${r.resource.title} » importée.`
+            : `« ${r.resource.title} » importé.`
+          : `Ce fichier a déjà été importé (« ${r.resource.title} », v${r.resource.version}) : aucun doublon créé.`,
+      );
+      qc.invalidateQueries({ queryKey: key });
+    },
+  });
+
+  const extract = useMutation({
+    mutationFn: (r: ResourceOut) =>
+      api(`/api/courses/${courseCode}/resources/${r.id}/extract`, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+  });
+
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const d = q.data!;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-slate-500">{d.course.label}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">Ressources pédagogiques</h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-600">
+            Importez un cours ou une évaluation tel quel. L'IA propose les notions, compétences, prérequis, méthodes et
+            exercices qu'elle y repère ; rien n'entre dans le référentiel sans votre validation.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Pill
+            cls="bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200"
+            title="Fournisseur du modèle de langage utilisé pour l'extraction"
+          >
+            IA : {d.llm.provider === "offline" ? "hors ligne (enregistrements)" : d.llm.model ?? d.llm.provider}
+            {d.llm.local && " (local)"}
+          </Pill>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf,.docx,.pptx,.md"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) upload.mutate(f);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={upload.isPending}
+            onClick={() => fileRef.current?.click()}
+            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {upload.isPending ? "Import…" : "Importer un document"}
+          </button>
+        </div>
+      </div>
+
+      {notice && <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-800">{notice}</p>}
+      {upload.error && <ErrorBox error={upload.error} />}
+      {extract.error && <ErrorBox error={extract.error} />}
+
+      <Card title={`Documents (${d.resources.length})`}>
+        {d.resources.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            Aucun document. Pour la démonstration, importez <code>data/demo/documents/cours-equations.docx</code>.
+          </p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+              <tr>
+                <th className="pb-2">Document</th>
+                <th className="pb-2">Version</th>
+                <th className="pb-2">Importé le</th>
+                <th className="pb-2">État</th>
+                <th className="pb-2">Propositions</th>
+                <th className="pb-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {d.resources.map((r) => {
+                const st = RESOURCE_STATUS[r.status];
+                const pending = (r.items.proposed ?? 0) + (r.items.to_review ?? 0);
+                return (
+                  <tr key={r.id} className="align-top">
+                    <td className="py-2">
+                      <Link to={`/cours/${courseCode}/ressources/${r.id}`} className="font-medium text-brand-700 hover:underline">
+                        {r.title}
+                      </Link>
+                      <div className="text-xs text-slate-400">
+                        {r.filename} · {r.mime_type.includes("pdf") ? "PDF" : r.mime_type.includes("word") ? "Word" : r.mime_type.includes("presentation") ? "PowerPoint" : "Markdown"}
+                        {r.size_bytes ? ` · ${Math.round(r.size_bytes / 1024)} ko` : ""}
+                      </div>
+                      {r.error && <div className="mt-1 text-xs text-rose-600">{r.error}</div>}
+                    </td>
+                    <td className="py-2">v{r.version}</td>
+                    <td className="py-2 text-slate-600">{new Date(r.uploaded_at).toLocaleString("fr-FR")}</td>
+                    <td className="py-2">
+                      <Pill cls={st.cls}>{st.label}</Pill>
+                    </td>
+                    <td className="py-2 text-slate-600">
+                      {r.last_run?.status === "succeeded" ? (
+                        <>
+                          {pending > 0 && <span className="font-medium text-amber-700">{pending} à valider</span>}
+                          {pending > 0 && " · "}
+                          {r.items.validated ?? 0} validées · {r.items.rejected ?? 0} rejetées
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="py-2 text-right">
+                      {(r.status === "pending" || r.status === "failed") && (
+                        <button
+                          type="button"
+                          disabled={extract.isPending}
+                          onClick={() => extract.mutate(r)}
+                          className="rounded-md border border-fuchsia-200 bg-fuchsia-50 px-3 py-1 text-xs font-medium text-fuchsia-700 hover:bg-fuchsia-100"
+                        >
+                          {r.status === "failed" ? "Relancer l'analyse IA" : "Lancer l'analyse IA"}
+                        </button>
+                      )}
+                      {r.status === "extracting" && (
+                        <span className="text-xs text-sky-700">
+                          analyse en cours…
+                          {r.last_run && r.last_run.status === "running" && r.last_run.steps_total > 1 &&
+                            ` ${r.last_run.steps_done}/${r.last_run.steps_total} appels`}
+                        </span>
+                      )}
+                      {(r.status === "extracted" || r.status === "validated") && (
+                        <Link
+                          to={`/cours/${courseCode}/ressources/${r.id}`}
+                          className="rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                        >
+                          {r.status === "extracted" ? "Valider les propositions" : "Consulter"}
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </div>
+  );
+}

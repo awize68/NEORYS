@@ -1,0 +1,79 @@
+# Vérité terrain — fn01-cours-fonctions.docx (second chapitre : test d'extensibilité)
+
+document:
+  fichier: fn01-cours-fonctions.docx
+  format: docx
+  type: cours
+  referentiel: data/corpus/fonctions-lineaires-affines/referentiel-reference.yaml
+  enseignant_fictif: Mme Roux
+  style: "Même enseignante et même mise en page que eq01 (encadrés, attendus de fin de 3e, rappels), sur un autre chapitre : seul le contenu change."
+  texte_extractible: true
+  particularites:
+    - "Deux équations Word (OMML) avec fractions imbriquées dans du texte : une extraction naïve des m:t les aplatit en « a = 11 − 54 − 1 = 63 = 2 » (numérateur et dénominateur collés). L'extracteur doit reconstruire la fraction (par exemple (11 − 5)/(4 − 1))."
+    - "Indices Unicode (x₁, x₂) et symbole ↦ (U+21A6)."
+    - "Trois graphiques en image avec texte alternatif et légende ; la lecture graphique de l'exemple est dans le texte."
+    - "Le cours utilise la fonction carré (x ↦ x² − 1) comme exemple de fonction non affine : ce n'est pas une notion du référentiel à créer."
+    - "Rappels de cycle 3 et 5e-4e : prérequis, pas notions."
+
+attendu:
+  objectifs:
+    - { passage: "Je connais et j'utilise le vocabulaire : image, antécédent", competences: [FC1] }
+    - { passage: "Je passe d'un mode de représentation d'une fonction à un autre", competences: [FC3] }
+    - { passage: "Je modélise une situation de proportionnalité par une fonction linéaire", competences: [FC4] }
+    - { passage: "Je reconnais une fonction affine et je détermine graphiquement ses coefficients", competences: [FC5] }
+
+  notions:
+    - { ref: FK01, passage: "Une fonction f est un processus qui" }
+    - { ref: FK02, passage: "f(x) est l'image de x par la fonction f" }
+    - { ref: FK03, passage: "on dit que x est un antécédent de y" }
+    - { ref: FK04, passage: "On note f : x ↦ f(x)" }
+    - { ref: FK05, passage: "Tableau de valeurs" }
+    - { ref: FK06, passage: "est l'ensemble des points de coordonnées (x ; f(x))" }
+    - { ref: FK07, passage: "Une fonction linéaire est une fonction de la forme f : x ↦ ax" }
+    - { ref: FK08, passage: "appelé coefficient de la fonction linéaire" }
+    - { ref: FK09, passage: "Une fonction linéaire traduit une situation de proportionnalité" }
+    - { ref: FK10, passage: "Une fonction affine est une fonction de la forme f : x ↦ ax + b" }
+    - { ref: FK11, passage: "a est le coefficient directeur" }
+    - { ref: FK12, passage: "b est l'ordonnée à l'origine" }
+    - { ref: FK13, passage: "La représentation graphique d'une fonction affine est une droite" }
+    - { ref: FK14, passage: "Propriété (accroissements proportionnels)" }
+    - { ref: FK15, passage: "Augmenter de 15 %, c'est multiplier par 1,15" }
+  notions_nouvelles:
+    - { libelle: "Fonction constante", passage: "si a = 0, la fonction est constante", commentaire: "Cas particulier cité dans le cours ; peut être rattaché à FK10 ou proposé comme nouvelle notion." }
+
+  competences:
+    - { ref: FC1, role: main, passage: "f(3) se lit « f de 3 »" }
+    - { ref: FC2, role: main, passage: "Exemple : f(3) = 3² − 1 = 8" }
+    - { ref: FC3, role: main, passage: "Lecture graphique : l'image de 2 est 3" }
+    - { ref: FC4, role: main, passage: "Le prix payé pour x kg est p(x) = 2,4x" }
+    - { ref: FC5, role: main, passage: "Méthode : tracer la droite d'une fonction affine" }
+    - { ref: FC6, role: main, passage: "f est une fonction affine telle que f(1) = 5 et f(4) = 11" }
+
+  prerequis:
+    - { ref: FP1, passage: "Dans un tableau de proportionnalité" }
+    - { ref: FP2, passage: "Un point du plan est repéré par ses coordonnées" }
+    - { ref: FP3, passage: "Calculer la valeur d'une expression" }
+  prerequis_optionnels: [FP4, FP5]
+
+  erreurs_types:
+    - { ref: FM06, passage: "ce n'est pas « f multiplié par 3 »" }
+    - { ref: FM08, passage: "il peut avoir plusieurs antécédents (ou aucun)" }
+    - { ref: FM07, passage: "et non par 0,2" }
+    - { ref: FM04, passage: "ne traduit pas une situation de proportionnalité" }
+    - { ref: FM03, passage: "(et pas l'inverse)" }
+  erreurs_types_nouvelles: []
+
+  methodes:
+    - { libelle: "Tracer la droite d'une fonction affine", passage: "Calculer les images de deux nombres bien choisis" }
+    - { libelle: "Déterminer une fonction affine à partir de deux images", passage: "Déterminer f." }
+
+  exemples_resolus:
+    - { type: calcul, math: "3**2 - 1", reponse: "8" }
+    - { type: antecedents, math: "x**2 - 1 = 8", solutions: ["3", "-3"] }
+    - { type: antecedents, math: "x**2 - 1 = 0", solutions: ["-1", "1"] }
+    - { type: calcul, math: "2**2 - 1", reponse: "3" }
+    - { type: calcul, math: "2*3 + 1", reponse: "7" }
+    - { type: affine_deux_points, couples: [["1", "5"], ["4", "11"]], reponse: "2*x + 3" }
+
+ne_doit_pas_etre_extrait:
+  - { texte: "Courbe de f : x ↦ x² − 1", raison: "Exemple de fonction non affine (fonction carré) : pas une notion du chapitre à créer." }

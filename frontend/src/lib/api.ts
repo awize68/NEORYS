@@ -21,7 +21,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type"))
+    headers.set("Content-Type", "application/json");
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
     let msg = res.statusText;
@@ -270,4 +271,85 @@ export interface SandboxActivity {
   worked_solution: string[];
   has_number_line: boolean;
   has_context: boolean;
+}
+
+// ---------------------------------------------------------------- module 2 : ressources
+export type ResourceStatus = "pending" | "extracting" | "extracted" | "validated" | "failed";
+
+export interface ExtractionRunOut {
+  id: string;
+  status: "running" | "succeeded" | "failed";
+  provider: string;
+  model: string | null;
+  prompt: string;
+  items: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+  llm_call: string | null;
+  strategy: "single" | "focused";
+  steps_done: number;
+  steps_total: number;
+}
+
+export interface ResourceOut {
+  id: string;
+  code: string;
+  title: string;
+  filename: string | null;
+  mime_type: string;
+  version: number;
+  lineage_id: string;
+  size_bytes: number | null;
+  uploaded_at: string;
+  status: ResourceStatus;
+  error: string | null;
+  items: Partial<Record<"proposed" | "validated" | "to_review" | "rejected", number>>;
+  last_run: ExtractionRunOut | null;
+}
+
+export interface ResourceList {
+  course: { code: string; label: string };
+  llm: { provider: string; model: string | null; local: boolean };
+  resources: ResourceOut[];
+}
+
+export type ExtractionKind =
+  | "concept"
+  | "definition"
+  | "competency"
+  | "objective"
+  | "prerequisite"
+  | "misconception"
+  | "method"
+  | "example"
+  | "exercise";
+
+export interface ExtractedItemOut {
+  id: string;
+  order: number;
+  kind: ExtractionKind;
+  label: string;
+  content: string;
+  rationale: string;
+  status: "proposed" | "validated" | "to_review" | "rejected";
+  edited: boolean;
+  original: { label: string; content: string; kind: string } | null;
+  provenance_type: "ai";
+  source: { anchor: string | null; quote: string | null; start: number | null; end: number | null; sourced: boolean };
+  match: { code: string; method: "ai" | "lexical" | "teacher" | null; score: number | null; label: string | null; status: string | null } | null;
+  target_table: string | null;
+  merged: { table: string | null; code: string | null } | null;
+  decided_at: string | null;
+}
+
+export interface ResourceDetail {
+  resource: ResourceOut;
+  versions: { id: string; version: number; uploaded_at: string; status: ResourceStatus }[];
+  chunks: { anchor: string; kind: string; text: string; locator: Record<string, unknown> | null }[];
+  runs: ExtractionRunOut[];
+  current_run: string | null;
+  items: ExtractedItemOut[];
+  catalog: { code: string; table: string; label: string; status: string }[];
+  prompt: { id: string; version: number };
 }

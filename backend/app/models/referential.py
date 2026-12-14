@@ -79,6 +79,10 @@ class Resource(Base, Timestamped):
     uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     processing_status: Mapped[str] = mapped_column(String(16), default="pending")
     error_message: Mapped[str | None] = mapped_column(Text)
+    lineage_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    """Toutes les versions d'un même document partagent cet identifiant (versionnement, F2.1)."""
+    original_filename: Mapped[str | None] = mapped_column(String(300))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
 
 
 class ResourceChunk(Base):
@@ -355,3 +359,90 @@ class RubricCriterion(Base):
     order: Mapped[int] = mapped_column(Integer, default=0)
     points: Mapped[float] = mapped_column(Float)
     text: Mapped[str] = mapped_column(Text)
+
+
+# --------------------------------------------------------------------------- extraction (module 2)
+EXTRACTION_KINDS = ("concept", "definition", "competency", "objective", "prerequisite", "misconception", "method",
+                    "example", "exercise")
+
+
+class ExtractionRun(Base, Timestamped):
+    """Une exécution de l'extraction pédagogique sur une version de ressource (F2.3)."""
+
+    __tablename__ = "extraction_run"
+    __table_args__ = (enum_check("status", ("running", "succeeded", "failed")),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    resource_id: Mapped[uuid.UUID] = fk("resource.id")
+    llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
+    prompt_id: Mapped[str] = mapped_column(String(100))
+    prompt_version: Mapped[int] = mapped_column(Integer)
+    provider: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(16), default="running")
+    error: Mapped[str | None] = mapped_column(Text)
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    steps_done: Mapped[int] = mapped_column(Integer, default=0)
+    steps_total: Mapped[int] = mapped_column(Integer, default=1)
+    """Progression : nombre d'appels au modèle faits / prévus (plusieurs en extraction découpée)."""
+    requested_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExtractedItem(Base, Timestamped):
+    """Élément proposé par l'IA, en attente de décision de l'enseignant.
+
+    Zone de PROPOSITION, distincte du référentiel : rien ici n'est lu par le tuteur ni par l'analyse
+    des réponses (RG-T03). Un élément validé est fusionné dans le référentiel (objet existant ou
+    nouvel objet), avec sa provenance ; l'élément lui-même est conservé pour l'audit.
+    """
+
+    __tablename__ = "extracted_item"
+    __table_args__ = (
+        enum_check("kind", EXTRACTION_KINDS),
+        enum_check("status", VALIDATION_STATUSES),
+        enum_check("match_method", ("ai", "lexical", "teacher")),
+    )
+    id: Mapped[uuid.UUID] = uuid_pk()
+    run_id: Mapped[uuid.UUID] = fk("extraction_run.id")
+    resource_id: Mapped[uuid.UUID] = fk("resource.id")
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(16))
+    label: Mapped[str] = mapped_column(String(300))
+    content: Mapped[str] = mapped_column(Text, default="")
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    # source (F2.4) : bloc + citation vérifiée par le code, avec décalages dans le texte du bloc
+    source_chunk_id: Mapped[uuid.UUID | None] = fk("resource_chunk.id", nullable=True, ondelete="SET NULL")
+    source_anchor: Mapped[str | None] = mapped_column(String(200))
+    source_quote: Mapped[str | None] = mapped_column(Text)
+    source_start: Mapped[int | None] = mapped_column(Integer)
+    source_end: Mapped[int | None] = mapped_column(Integer)
+    sourced: Mapped[bool] = mapped_column(Boolean, default=False)
+    # rapprochement avec le référentiel (F2.5)
+    match_code: Mapped[str | None] = mapped_column(String(64))
+    match_method: Mapped[str | None] = mapped_column(String(16))
+    match_score: Mapped[float | None] = mapped_column(Float)
+    # décision
+    status: Mapped[str] = mapped_column(String(16), default="proposed")
+    edited: Mapped[bool] = mapped_column(Boolean, default=False)
+    original: Mapped[dict[str, Any] | None]
+    """Proposition brute de l'IA, conservée quand l'enseignant modifie l'élément."""
+    merged_object_type: Mapped[str | None] = mapped_column(String(64))
+    merged_object_id: Mapped[uuid.UUID | None]
+    merged_code: Mapped[str | None] = mapped_column(String(64))
+    decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReferentialSource(Base, Timestamped):
+    """Lien entre un objet du référentiel et un passage de ressource qui le traite (module 3 : « chaque
+    compétence est reliée aux ressources »). Créé quand l'enseignant valide un élément extrait."""
+
+    __tablename__ = "referential_source"
+    __table_args__ = (UniqueConstraint("object_type", "object_id", "chunk_id", name="uq_referential_source_link"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    object_type: Mapped[str] = mapped_column(String(64))
+    object_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    resource_id: Mapped[uuid.UUID] = fk("resource.id")
+    chunk_id: Mapped[uuid.UUID | None] = fk("resource_chunk.id", nullable=True, ondelete="SET NULL")
+    extracted_item_id: Mapped[uuid.UUID | None] = fk("extracted_item.id", nullable=True, ondelete="SET NULL")
+    quote: Mapped[str | None] = mapped_column(Text)

@@ -27,13 +27,36 @@ services:
       NEORYS_DATA_DIR: /data
       NEORYS_JWT_SECRET: ${NEORYS_JWT_SECRET:-dev-only-secret-change-me-in-production-please}
       NEORYS_DEMO_MODE: "true"
-      NEORYS_LLM_PROVIDER: offline
+      # Modèle de langage (valeurs lues dans le fichier .env à la racine, voir .env.example) :
+      # replay : rejoue data/llm_recordings, sans réseau ; ollama : Qwen local lancé sous Windows ;
+      # openai_compat : API compatible OpenAI ; anthropic : API Claude.
+      LLM_PROVIDER: ${LLM_PROVIDER:-${NEORYS_LLM_PROVIDER:-replay}}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-1800}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+      OLLAMA_ENDPOINT: ${OLLAMA_ENDPOINT:-generate}
+      OLLAMA_NUM_PREDICT: ${OLLAMA_NUM_PREDICT:-0}
+      LLM_CACHE: ${LLM_CACHE:-true}
+      LLM_CACHE_DIR: /var/neorys/resources/llm_cache
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+      OLLAMA_THINK: ${OLLAMA_THINK:-false}
+      EXTRACTION_STRATEGY: ${EXTRACTION_STRATEGY:-auto}
+      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+      OPENAI_COMPAT_MODEL: ${OPENAI_COMPAT_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      NEORYS_STORAGE_DIR: /var/neorys/resources
       WATCHFILES_FORCE_POLLING: ${WATCHFILES_FORCE_POLLING:-false}
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
       - ./data:/data:ro
+      - ./data/llm_recordings:/data/llm_recordings  # inscriptible : eval-extraction --record
+      - resources:/var/neorys/resources
+    # Linux : rend host.docker.internal disponible (Docker Desktop sous Windows le fournit déjà)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
@@ -53,4 +76,5 @@ services:
 
 volumes:
   pgdata:
+  resources:
   frontend_node_modules:

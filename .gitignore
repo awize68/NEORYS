@@ -9,3 +9,5 @@ dist/
 !.env.example
 .pytest_cache/
 .ruff_cache/
+backend/var/
+tools/corpus/.build/

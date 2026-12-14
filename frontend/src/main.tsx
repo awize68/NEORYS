@@ -10,6 +10,8 @@ import Admin from "./pages/Admin";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import ReferentialPage from "./pages/Referential";
+import ResourceAnalysisPage from "./pages/ResourceAnalysis";
+import ResourcesPage from "./pages/Resources";
 import Sandbox from "./pages/Sandbox";
 import StudentPage from "./pages/StudentPage";
 
@@ -39,6 +41,8 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/cours/:courseCode" element={<Dashboard />} />
               <Route path="/cours/:courseCode/eleves/:studentId" element={<StudentPage />} />
               <Route path="/moi" element={<StudentPage self />} />
+              <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
+              <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
               <Route path="/referentiel" element={<ReferentialPage />} />
               <Route path="/essai" element={<Sandbox />} />
               <Route path="/admin" element={<Admin />} />

@@ -21,6 +21,10 @@
 | D13 | La maquette est construite **directement en React** avec les données de `expected_states.yaml`. | Elle devient la phase 1 de l'application unique. |
 | D14 | Statuts de validation : `proposé`, `validé`, `à réviser`, **`rejeté`** (ajouté). | Le cahier v1 (F04) prévoit le rejet ; un objet rejeté est conservé pour l'audit. |
 | D15 | Niveau : **3e (collège, cycle 4)**. Inéquations du type ax ⩾ b, solutions représentées sur une **droite graduée** (pas de notation en intervalles). C6 devient « représenter sur une droite graduée, vérifier, interpréter » ; M05 devient « borne mal représentée ». Équations : attendus de 4e (ax + b = cx + d, parenthèses) en révision. | Choix de Hafid ; programme de mathématiques du cycle 4 (3e : « résoudre analytiquement et graphiquement une inéquation du premier degré du type ax ⩾ b »). |
+| D16 | Les éléments extraits par l'IA vivent dans une **zone de proposition** (`extracted_item`), distincte du référentiel. Valider = fusionner (rattacher à un objet existant ou créer un nouvel objet au statut `validé`, provenance `ai` + passage source). | Garantit RG-T03 par construction : rien de non validé ne peut alimenter le tuteur. Le référentiel ne contient pas de bruit IA en attente. |
+| D17 | Les citations et les rapprochements proposés par l'IA sont **contrôlés par le code** : la citation doit être retrouvée dans le document (sinon « non sourcé »), le code proposé doit exister et désigner le bon type d'objet (sinon rapprochement lexical ou nouvel objet). | L'IA peut inventer une citation ou un code ; l'enseignant ne doit voir que des liens vérifiés. |
+| D18 | Fournisseur LLM interchangeable : **Qwen local via Ollama** (`qwen3.5:9b`, repli `qwen3:4b`, extraction découpée par type d'élément et par morceau), **API compatible OpenAI** (offre gratuite) ou **API Claude** (`claude-opus-5-5`) ; mode **rejeu** par défaut, sans réseau. | Pas de crédit API au départ : le local est gratuit et garde les documents sur le poste. Démo et tests sans modèle ; mesure du vrai modèle sur demande (`eval-corpus --provider ollama`). Tranche O4. |
+| D19 | Méthodes, exemples et exercices validés restent **rattachés à la ressource** ; ils ne créent pas encore d'objet du référentiel. | Pas d'objet « méthode » dans le modèle ; un exercice deviendra une activité quand le moteur de domaine pourra en calculer la solution (F05). |
 
 ## Points ouverts (à trancher avec l'enseignant partenaire)
 
@@ -28,6 +32,6 @@
 |---|---|---|
 | O2 | Le cours et le contrôle fournis sont-ils remplacés par de vrais supports anonymisés ? | Oui si possible : le pack actuel sert alors de référence pour mesurer l'extraction. |
 | O3 | Le tuteur agit-il seul ou chaque recommandation est-elle validée par l'enseignant ? | Seul pour la démo, avec une option « validation enseignant » (F5.6). |
-| O4 | Fournisseur LLM initial. | API d'un fournisseur commercial pendant le PoC, interface prête pour un modèle local. |
+| O4 | Fournisseur LLM initial. | Tranché par D18 : Qwen local par défaut, API compatible OpenAI ou Claude en option. |
 | O5 | Seuils de la politique de maîtrise (poids, fenêtre, seuil de 6). | Valeurs de `mastery_policy.yaml` v1, à ajuster après relecture par un enseignant. |
 | O6 | Analyse des justifications rédigées (« Justifier ») et des droites graduées dessinées à main levée. | Hors PoC (extension IA ultérieure) ; la droite graduée est saisie sous forme structurée. |
