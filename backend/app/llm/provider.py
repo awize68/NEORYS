@@ -76,6 +76,10 @@ class LlmOutputRejected(LlmUnavailable):
     """Levée par un fournisseur dont la sortie reste invalide après réparation ; `LlmService` la
     traduit en `LlmOutputInvalid` (le modèle a répondu, mais rien d'utilisable)."""
 
+    def __init__(self, message: str, usage: dict[str, int] | None = None):
+        super().__init__(message)
+        self.usage = usage or {}
+
 
 # --------------------------------------------------------------------------- enregistrements
 def replay_key(prompt: Prompt, variables: dict[str, Any]) -> str | None:
@@ -147,6 +151,8 @@ class LlmService:
         s = get_settings()
         self.provider, self.db = provider, db
         self.last_model: str | None = None
+        self.last_truncated = False
+        """Vrai si la dernière réponse était coupée et n'a été que partiellement récupérée."""
         self.use_cache = s.llm_cache if use_cache is None else use_cache
         self.cache_dir = Path(cache_dir or s.llm_cache_dir)
         self.usage = {"calls": 0, "cache_hits": 0, "model_calls": 0, "attempts": 0, "tokens_in": 0, "tokens_out": 0,
@@ -192,6 +198,8 @@ class LlmService:
                 error = f"sortie non conforme au schéma : {exc.error_count()} erreur(s)"
             except LlmOutputRejected as exc:
                 error = str(exc)
+                for k in ("attempts", "tokens_in", "tokens_out", "thinking_chars"):
+                    self.usage[k] += int(exc.usage.get(k, 0))
             except LlmUnavailable as exc:
                 error, unavailable = str(exc), True
             if raw is not None and raw.usage:
@@ -203,6 +211,7 @@ class LlmService:
                                                   "model": raw.model, "output": raw.output}, ensure_ascii=False),
                                       encoding="utf-8")
         self.usage["seconds"] += time.perf_counter() - t0
+        self.last_truncated = bool(raw and raw.usage and raw.usage.get("truncated"))
         self.last_model = raw.model if raw else None
         latency = raw.latency_ms if raw and raw.latency_ms else int((time.perf_counter() - t0) * 1000)
         call = None

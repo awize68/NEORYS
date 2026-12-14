@@ -234,7 +234,7 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
             "Types demandés :\n{kinds_help}\nExemple : {example}"
         ),
         output_model=FOCUSED_MODELS[group],
-        max_output_tokens=1536,
+        max_output_tokens=3072,
     ) for group in FOCUS_GROUPS],
 ]}
 

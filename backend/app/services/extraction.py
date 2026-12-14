@@ -320,6 +320,8 @@ class PlanResult:
     last_call: m.LlmCall | None
     model: str | None
     skipped: list[str]
+    truncated: list[str] = field(default_factory=list)
+    """Appels dont la réponse a été coupée : seuls leurs éléments complets ont été gardés."""
 
 
 def run_plan(llm: LlmService, plan: ExtractionPlan,
@@ -329,6 +331,7 @@ def run_plan(llm: LlmService, plan: ExtractionPlan,
     elements: list[ExtractedElement] = []
     seen: set[tuple[str, str]] = set()
     skipped: list[str] = []
+    truncated: list[str] = []
     last_call, model = None, None
     total = len(plan.steps)
     for k, step in enumerate(plan.steps):
@@ -342,6 +345,8 @@ def run_plan(llm: LlmService, plan: ExtractionPlan,
             skipped.append(f"{step.label} : {exc}")
             continue
         last_call, model = call or last_call, llm.last_model or model
+        if llm.last_truncated:
+            truncated.append(f"{step.label} : réponse coupée, {len(out.elements)} élément(s) gardé(s)")  # type: ignore[attr-defined]
         group = step.prompt_id.removeprefix(f"{FOCUSED_ID}_")
         for e in out.elements:  # type: ignore[attr-defined]
             data = e.model_dump()
@@ -363,7 +368,7 @@ def run_plan(llm: LlmService, plan: ExtractionPlan,
         elements = group_competencies(elements)
     if plan.strategy == "focused" and len(skipped) == total:
         raise LlmOutputInvalid("aucun appel n'a produit de sortie valide : " + skipped[0])
-    return PlanResult(DocumentExtraction(elements=elements), last_call, model, skipped)
+    return PlanResult(DocumentExtraction(elements=elements), last_call, model, skipped, truncated)
 
 
 def latest_run(db: Session, res: m.Resource) -> m.ExtractionRun | None:
@@ -418,9 +423,15 @@ def extract_resource(db: Session, res: m.Resource, llm: LlmService, user: m.User
         _supersede_pending(db, res, run)
     run.llm_call_id = result.last_call.id if result.last_call else None
     run.model = result.model
+    notes = []
     if result.skipped:
-        run.error = (f"{len(result.skipped)} appel(s) sur {len(plan.steps)} sans sortie valide, ignoré(s) : "
-                     + " | ".join(result.skipped))[:4000]
+        notes.append(f"{len(result.skipped)} appel(s) sur {len(plan.steps)} sans sortie valide, ignoré(s) : "
+                     + " | ".join(result.skipped))
+    if result.truncated:
+        notes.append(f"{len(result.truncated)} réponse(s) coupée(s) au plafond de jetons : "
+                     + " | ".join(result.truncated))
+    if notes:
+        run.error = " ; ".join(notes)[:4000]
     items = build_items(result.extraction, chunks, catalog)
     for k, it in enumerate(items):
         it.run_id, it.resource_id, it.order = run.id, res.id, k

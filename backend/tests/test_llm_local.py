@@ -42,7 +42,7 @@ def test_ollama_sends_schema_in_format_without_thinking(endpoint):
     assert out.elements == []
     assert seen["url"] == f"http://192.168.1.19:11434/api/{endpoint}"
     assert seen["model"] == "qwen3.5:9b" and seen["think"] is False and seen["stream"] is False
-    assert seen["options"]["num_ctx"] == 8192 and seen["options"]["num_predict"] == 1536
+    assert seen["options"]["num_ctx"] == 8192 and seen["options"]["num_predict"] == 3072
     fmt = seen["format"]
     assert "$defs" not in json.dumps(fmt)  # références incorporées
     assert fmt["properties"]["elements"]["items"]["properties"]["kind"]["enum"] == list(FOCUS_GROUPS["notions"])
@@ -318,3 +318,67 @@ def test_misconceptions_have_their_own_call_with_explicit_cues():
     help_ = plan.steps[2].variables["kinds_help"]
     assert "Point de vigilance" in help_ and "Attention" in help_ and "le sens change" in help_
     assert "PAS un exercice" in plan.steps[0].variables["kinds_help"]
+
+
+# --------------------------------------------------------------------------- réponses coupées (essai réel n° 2)
+# Deuxième essai réel (qwen3.5:9b, prompt v4, plafond 1 536 jetons) : 12 éléments, AUCUNE compétence ni aucun
+# prérequis ni exercice. Les appels « référentiel » et « activités », les plus longs, étaient coupés au plafond,
+# puis rejetés en bloc. Désormais : plafond 3 072 et récupération des éléments complets d'une réponse coupée.
+def _el_json(kind, label, block, quote, code=None):
+    return {"kind": kind, "label": label, "content": "", "source_block": block, "source_quote": quote,
+            "match_code": code}
+
+
+def test_truncated_answer_keeps_complete_elements():
+    els = [_el_json("concept", "Inconnue", "b001", "inconnue"), _el_json("definition", "Équation", "b002", "Une")]
+    cut = json.dumps({"elements": els})[:-2] + ', {"kind": "concept", "label": "Sol'  # coupée dans le 3e
+
+    def handler(req):
+        return httpx.Response(200, json={"response": cut, "done_reason": "length",
+                                         "prompt_eval_count": 900, "eval_count": 3072})
+
+    svc = LlmService(_ollama(handler))
+    out, _ = svc.run("extract_focused_notions", VARS)
+    assert [e.label for e in out.elements] == ["Inconnue", "Équation"] and svc.last_truncated
+    assert svc.usage["tokens_out"] == 3072
+
+
+def test_rejected_calls_still_count_their_tokens():
+    def handler(req):
+        return httpx.Response(200, json={"response": "pas du JSON", "done_reason": "stop",
+                                         "prompt_eval_count": 100, "eval_count": 7})
+
+    svc = LlmService(_ollama(handler, repairs=1))
+    with pytest.raises(LlmOutputInvalid):
+        svc.run("extract_focused_notions", VARS)
+    assert svc.usage["attempts"] == 2 and svc.usage["tokens_in"] == 200 and svc.usage["tokens_out"] == 14
+
+
+def test_long_groups_cut_at_the_cap_no_longer_lose_competencies():
+    from app.services.extraction import plan_extraction, run_plan
+
+    chunks = parse_document((DATA_DIR / "demo" / "documents" / "cours-equations.docx").read_bytes(), ".docx")
+    caps = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        caps.append(body["options"]["num_predict"])
+        kp = body["format"]["properties"]["elements"]["items"]["properties"]["kind"]
+        kinds = kp.get("enum") or [kp["const"]]
+        if "competency" in kinds:  # réponse longue, coupée au plafond après 2 éléments complets
+            els = [_el_json("objective", "Résoudre une équation du premier degré", "b003", "résoudre une équation",
+                            "C3"),
+                   _el_json("prerequisite", "Calculer avec les nombres relatifs", "b004", "Calculer avec les", "P1")]
+            text = json.dumps({"elements": els})[:-2] + ', {"kind": "competency", "label": "Rés'
+            return httpx.Response(200, json={"response": text, "done_reason": "length"})
+        if "exercise" in kinds:
+            text = json.dumps({"elements": [_el_json("exercise", "Résoudre x − 7 = 12", "b047", "x − 7 = 12")]})
+            return httpx.Response(200, json={"response": text[:-2] + ", {", "done_reason": "length"})
+        return httpx.Response(200, json={"response": json.dumps({"elements": []}), "done_reason": "stop"})
+
+    plan = plan_extraction(_ollama(handler), "Cours", "3e", chunks, {}, None)
+    result = run_plan(LlmService(_ollama(handler)), plan)
+    kinds = sorted(e.kind for e in result.extraction.elements)
+    assert kinds == ["exercise", "objective", "prerequisite"]
+    assert not result.skipped and len(result.truncated) == 2
+    assert set(caps) == {3072}

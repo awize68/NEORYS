@@ -58,6 +58,36 @@ class ChatReply:
     """Longueur d'un éventuel raisonnement renvoyé malgré `think: false` (doit rester 0)."""
 
 
+def salvage_elements(text: str, prompt: Prompt) -> list[dict[str, Any]]:
+    """Réponse coupée au plafond de jetons : récupère les éléments COMPLETS et valides de la liste `elements`.
+
+    Un petit modèle qui énumère vingt exercices dépasse parfois le plafond ; plutôt que de tout perdre,
+    on garde ce qui précède la coupure. Chaque élément est revalidé individuellement."""
+    text = clean_json_text(text)
+    start = text.find('"elements"')
+    start = text.find("[", start) if start >= 0 else -1
+    if start < 0:
+        return []
+    decoder = json.JSONDecoder()
+    out: list[dict[str, Any]] = []
+    i = start + 1
+    while i < len(text):
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text) or text[i] != "{":
+            break
+        try:
+            obj, i = decoder.raw_decode(text, i)
+        except json.JSONDecodeError:
+            break  # l'élément coupé
+        try:
+            prompt.output_model.model_validate({"elements": [obj]})
+        except ValidationError:
+            continue
+        out.append(obj)
+    return out
+
+
 class RepairingJsonProvider(LlmProvider):
     model: str
     repairs: int = 2
@@ -93,10 +123,17 @@ class RepairingJsonProvider(LlmProvider):
                                     latency_ms=int((time.perf_counter() - t0) * 1000), cost=0.0, usage=usage)
             except json.JSONDecodeError as exc:
                 if reply.truncated:
-                    # une nouvelle tentative serait aussi longue : on abandonne cet appel tout de suite
+                    # une nouvelle tentative serait aussi longue : on garde les éléments complets déjà écrits
+                    salvaged = salvage_elements(content, prompt) if "elements" in prompt.output_model.model_fields \
+                        else []
+                    if salvaged:
+                        usage["truncated"] = 1
+                        return LlmRawResult(output={"elements": salvaged}, model=self._model_label(),
+                                            latency_ms=int((time.perf_counter() - t0) * 1000), cost=0.0,
+                                            usage=usage)
                     raise LlmOutputRejected(
                         f"réponse du {self.label} tronquée (plafond de {prompt.max_output_tokens} jetons "
-                        "ou contexte atteint)") from exc
+                        "ou contexte atteint), aucun élément complet", usage) from exc
                 last_error = f"JSON invalide : {exc.msg} (position {exc.pos})"
             except ValidationError as exc:
                 last_error = "; ".join(
@@ -107,4 +144,5 @@ class RepairingJsonProvider(LlmProvider):
                                  "Ta réponse ne respecte pas le schéma demandé. Erreurs : " + last_error
                                  + ". Renvoie UNIQUEMENT le JSON complet et corrigé, conforme au schéma, "
                                    "sans texte autour.")}]
-        raise LlmOutputRejected(f"Sortie du {self.label} invalide après {self.repairs + 1} essai(s) : {last_error}")
+        raise LlmOutputRejected(f"Sortie du {self.label} invalide après {self.repairs + 1} essai(s) : {last_error}",
+                                usage)
