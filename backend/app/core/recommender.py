@@ -134,6 +134,30 @@ def _progression(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextSte
     return None
 
 
+def _practice_more(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextStep | None:
+    """Plus rien de nouveau pour les compétences à travailler : on propose quand même un exercice faisable, pas
+    encore fait, en commençant par la compétence la moins assurée et la plus en amont. L'élève n'est jamais
+    devant « plus d'exercice » alors que la liste en contient."""
+    rank = topo_rank(pack)
+    order = {"fragile": 0, "in_progress": 1, "not_observed": 2, "mastered": 3}
+    cands = [a for a in pack.activities.values()
+             if a.id not in done and a.role in PROGRESS_ROLES and playable(a) and _main(a)]
+    if not cands:
+        return None
+
+    def key(a: Activity):
+        c = min(_main(a), key=lambda k: (order[mastery.get(k, "not_observed")], rank.get(k, 99), k))
+        return (order[mastery.get(c, "not_observed")], rank.get(c, 99), a.difficulty or 1, a.id), c
+
+    act = min(cands, key=lambda a: key(a)[0])
+    c = key(act)[1]
+    label = _label(pack, c).rstrip(" .")
+    return NextStep("progress", act.id, c, "progress#more",
+                    f"Plus d'activité nouvelle pour les compétences à travailler : entraînement sur {c} "
+                    f"({STATE_FR[mastery.get(c, 'not_observed')]}) avec {act.id}.",
+                    f"Pour garder la main : « {label} ».")
+
+
 def next_step(pack: Pack, mastery: dict[str, str], done: set[str],
               recos: list[OpenRemediation] | None = None) -> NextStep:
     """Exercice suivant pour un élève. `mastery` : état par compétence ; `done` : activités déjà faites."""
@@ -147,7 +171,10 @@ def next_step(pack: Pack, mastery: dict[str, str], done: set[str],
                         "Ton professeur va te proposer la suite.")
     if pack.competencies and all(mastery.get(c) == "mastered" for c in pack.competencies):
         return NextStep("done", None, None, "progress#done", "Toutes les compétences du chapitre sont maîtrisées.",
-                        "Bravo : tu maîtrises tout le chapitre.")
+                        "Bravo : tu maîtrises tout le chapitre. Tu peux continuer à t'entraîner avec la liste.")
+    step = _practice_more(pack, mastery, done)
+    if step:
+        return step
     return NextStep("teacher", None, None, "progress#none",
                     "Plus d'activité non faite pour les compétences à travailler : à compléter par le professeur.",
-                    "Tu as fait tous les exercices disponibles : ton professeur va t'en proposer d'autres.")
+                    "Tu as fait tous les exercices conseillés : choisis-en un dans la liste pour t'entraîner encore.")

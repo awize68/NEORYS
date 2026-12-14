@@ -87,3 +87,13 @@ def test_next_activity_api(seeded_db):
     sid = client.get("/api/auth/me", headers=login("tom")).json()["id"]
     prof = client.get(f"/api/students/{sid}/next", headers=login("martin")).json()
     assert prof["activity"] == out["activity"] and prof["rule"].startswith(("progress", "tutor_policy"))
+
+
+def test_nothing_new_to_work_on_still_offers_a_playable_exercise(pack):
+    from app.core.recommender import playable
+
+    # cas d'Inès : C6 en cours mais ses exercices faisables sont faits ; on ne la laisse pas sans exercice
+    mastery = {c: "mastered" for c in pack.competencies} | {"C6": "in_progress", "C7": "not_observed"}
+    step = next_step(pack, mastery, {"E13", "E14", "E16", "E09"})
+    assert step.activity and playable(pack.activities[step.activity])
+    assert step.rule in ("progress#1", "progress#more") and "C" not in step.student_message.split("«")[0]
