@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     """`offline` (ou `replay`) : réponses enregistrées, aucun appel réseau (plan B de la démo) ;
     `ollama` : modèle local (Qwen) ; `openai_compat` : toute API compatible OpenAI ;
     `anthropic` : API Claude (clé dans ANTHROPIC_API_KEY, jamais dans le dépôt)."""
-    llm_timeout_seconds: float = Field(600.0, validation_alias=_env("llm_timeout_seconds"))
+    llm_timeout_seconds: float = Field(1800.0, validation_alias=_env("llm_timeout_seconds"))
     """Délai maximal d'UN appel au modèle. Sur CPU, un petit Qwen met une à plusieurs minutes par appel."""
     ollama_base_url: str = Field("http://localhost:11434", validation_alias=_env("ollama_base_url", "ollama_url"))
     """Depuis le conteneur backend : http://host.docker.internal:11434 (Ollama lancé sous Windows)."""
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     """`generate` (défaut) : respecte le schéma JSON même sans réflexion ; `chat` pour les versions corrigées."""
     ollama_num_ctx: int = Field(8192, validation_alias=_env("ollama_num_ctx"))
     ollama_num_predict: int = Field(0, validation_alias=_env("ollama_num_predict"))
-    """Plafond de jetons d'une réponse ; 0 = celui du prompt (1 536 par appel découpé, 8 192 en un seul appel)."""
+    """Plafond de jetons d'une réponse ; 0 = celui du prompt (3 072 par appel découpé, 8 192 en un seul appel)."""
     llm_cache: bool = Field(True, validation_alias=_env("llm_cache"))
     """Réutilise une réponse déjà obtenue pour le même prompt, le même texte et le même modèle (sans rappel)."""
     llm_cache_dir: Path = Field(Path(__file__).resolve().parents[1] / "var" / "llm_cache",

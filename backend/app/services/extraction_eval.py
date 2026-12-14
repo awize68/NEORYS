@@ -79,9 +79,12 @@ class EvalReport:
     by_kind: dict[str, int]
     tables: dict[str, TableScore]
     usage: dict[str, Any] = field(default_factory=dict)
+    skipped: list[str] = field(default_factory=list)
+    truncated: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"document": self.document, "provider": self.provider, "model": self.model, "usage": self.usage,
+                "skipped": self.skipped, "truncated": self.truncated,
                 "elements": self.elements, "sourced": self.sourced, "by_kind": self.by_kind,
                 "tables": {t: {"expected": s.expected, "found": s.found, "missing": s.missing,
                                "recall": round(s.recall, 3), "recall_lexical_only": round(s.recall_lexical, 3),
@@ -99,6 +102,10 @@ class EvalReport:
             lines.append(f"{t:<15}{s.recall:>9.0%} {s.recall_lexical:>13.0%} {s.precision:>10.0%}  "
                          f"manquants : {', '.join(s.missing) or 'aucun'}"
                          + (f" ; nouveaux : {'; '.join(s.new_elements)}" if s.new_elements else ""))
+        for note in self.skipped:
+            lines.append(f"APPEL SAUTÉ — {note}")
+        for note in self.truncated:
+            lines.append(f"Réponse coupée — {note}")
         return "\n".join(lines)
 
 
@@ -150,4 +157,4 @@ def evaluate_extraction(document: Path, pack: Pack, provider: LlmProvider,
         by_kind[it.kind] = by_kind.get(it.kind, 0) + 1
     return EvalReport(document=Path(document).name, provider=provider.name, model=result.model or "?",
                       elements=len(items), sourced=sum(1 for i in items if i.sourced), by_kind=by_kind, tables=tables,
-                      usage=dict(svc.usage))
+                      usage=dict(svc.usage), skipped=result.skipped, truncated=result.truncated)
