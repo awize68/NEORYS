@@ -19,6 +19,18 @@ L'élève résout un exercice ligne par ligne. SymPy vérifie chaque ligne dès 
 - La vérification ligne par ligne montrée à l'élève (`POST /api/tutor/check`) ne contient ni la solution attendue ni le nom de l'erreur type. L'analyse complète (`/api/analysis/preview`) est désormais réservée à l'enseignant, et la liste des activités n'envoie plus le corrigé à l'élève.
 - Une échelle `rejected` ou `to_review` n'est jamais utilisée. Les échelles du pack sont un brouillon rédigé par Claude, au statut `proposed` : à relire par un enseignant.
 
+## Contre le décrochage : progrès visibles et porte de sortie
+
+Un tuteur « socratique pur », qui ne donne jamais la réponse, peut décourager des adolescents au point qu'ils abandonnent. NEORYS garde l'échelle d'indices, mais ajoute :
+
+- **Des marques de progrès concrètes** : la vérification affiche « 2 lignes justes sur 3 » et un message encourageant qui dit ce qui va bien avant ce qui coince (« Tes 2 premières lignes sont justes : bon début. La ligne 3 change les solutions… »). Après l'envoi, le message distingue une réussite sans indice, avec indices, ou après la solution.
+- **Une porte de sortie** : l'élève peut afficher la solution rédigée de l'exercice quand il a vu tous les indices de la difficulté en cours, après 3 essais faux d'affilée sur la même ligne, ou après 6 minutes sans nouvelle ligne juste (`mastery_policy.yaml`, `hints.solution`, réglable par le professeur). Il confirme d'abord, avec un message qui dédramatise et qui annonce les conséquences.
+- **La solution vient du corrigé validé** (`worked_solution` de l'activité), revérifié par SymPy avec le contrôle par substitution. Rien n'est inventé par l'IA. Un exercice sans corrigé ligne à ligne n'offre pas cette porte.
+- **Un exercice jumeau** est proposé juste après, à refaire seul : même type, même compétence principale, même erreur type visée si possible, difficulté la plus proche, jamais le même énoncé, un exercice d'entraînement de préférence (une activité de vérification seulement en dernier recours, jamais une question d'évaluation).
+- **La solution affichée est une trace** (`hint_request` de niveau 5) : l'essai ne compte pas comme une réussite (aucune preuve positive, facteur 0) et n'écarte aucune hypothèse de difficulté. Le professeur la voit dans la fiche élève, avec la raison et l'exercice jumeau proposé.
+
+`POST /api/tutor/solution` (élève) renvoie la solution et l'exercice jumeau ; `POST /api/tutor/check` et `POST /api/tutor/hints` indiquent si la solution est accessible (`solution.available`, `solution.reason`). Les signes de blocage (essais sur la même ligne, temps sans progrès) sont mesurés par l'interface ; le serveur applique la règle du pack. Migration `0005`.
+
 ## Traces et maîtrise
 
 Chaque indice demandé (niveaux 1 à 4) est une trace immuable (`hint_request`), rattachée à l'essai par un identifiant `attempt_id`, repris dans la réponse enregistrée (`learning_event.client_meta`). Au recalcul du profil, l'indice le plus précis reçu pendant l'essai pondère la réussite (`mastery_policy.yaml`, section `hints`, politique v2) :

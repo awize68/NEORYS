@@ -211,9 +211,18 @@ class Assessment(_Base):
     items: list[Activity]
 
 
+class SolutionAccess(_Base):
+    """Quand l'élève peut afficher la solution rédigée (porte de sortie contre le découragement)."""
+
+    after_all_hints: bool = True
+    after_errors_on_same_line: int | None = 3
+    after_minutes_without_progress: float | None = 6
+
+
 class HintPolicy(_Base):
     positive_factor: dict[int, float] = Field(default_factory=lambda: {0: 1.0})
     not_strong_from_level: int = 99
+    solution: SolutionAccess = Field(default_factory=SolutionAccess)
 
 
 class MasteryPolicy(_Base):

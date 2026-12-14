@@ -6,7 +6,14 @@ import uuid
 import pytest
 
 from app.core.evidence import evidences_for
-from app.core.hints import line_check, next_hint, rephrasing_is_safe
+from app.core.hints import (
+    line_check,
+    next_hint,
+    rephrasing_is_safe,
+    solution_out,
+    solution_unlock,
+    twin_activity,
+)
 from app.core.timeline import StudentTimeline, TraceInput
 from app.domain_engines import Response, get_engine
 from app.domain_engines.algebra_linear.engine import mutations, parse_rel, solset
@@ -67,7 +74,7 @@ def test_ladder_for_a_recognised_misconception(pack, engine):
     assert hints[1].line == 1 and hints[1].details["counter_check"]["value"] == "25/3"
     assert hints[2].text == pack.hints["H-M01"].rule and hints[2].details["method"]["code"] == "MT1"
     assert hints[3].details["example"]["statement"] == "Résoudre 2x + 7 = 19."
-    assert hints[4].exhausted and "professeur" in hints[4].text
+    assert hints[4].exhausted and "afficher la solution" in hints[4].text
 
 
 def test_stuck_student_gets_the_next_move(pack, engine):
@@ -195,7 +202,7 @@ def test_hints_are_traces_seen_by_the_teacher(client):
         levels.append(r.json()["level"])
     assert levels == [1, 2, 3]
     assert r.json()["ladder"] == "H-M03" and r.json()["attempt"] == {
-        "count": 3, "max_level": 3, "factor": 0.5, "assisted": True}
+        "count": 3, "max_level": 3, "factor": 0.5, "assisted": True, "solution_shown": False}
 
     r = client.post("/api/students/me/attempts", headers=ines,
                     json={"activity": "V05", "steps": ["6x = 18", "x = 18/6", "x = 3"], "attempt_id": attempt})
@@ -233,3 +240,69 @@ def test_rephrasing_offline_keeps_the_pack_text(client):
         "activity": "E01", "steps": ["3x + 5 = 20", "3x = 20 + 5"], "attempt_id": str(uuid.uuid4())}).json()
     out = client.post(f"/api/tutor/hints/{r['id']}/rephrase", headers=ines).json()
     assert out["rephrased"] is False and out["text"] == r["text"]
+
+
+# --------------------------------------------------------------------------- porte de sortie contre le découragement
+def test_progress_and_encouragement_in_the_line_check(pack, engine):
+    out = line_check(engine, pack.activities["E01"], Response(steps=["3x + 5 = 20", "3x = 15", "3x = 16"]), pack)
+    assert out["progress"] == {"ok": 2, "total": 3, "text": "2 lignes justes sur 3"}
+    assert "bon début" in out["message"] and "ligne 3" in out["message"]
+
+
+def test_solution_unlock_rules(pack):
+    assert solution_unlock(pack, hints_exhausted=False) is None
+    assert solution_unlock(pack, hints_exhausted=True)
+    assert solution_unlock(pack, False, same_line_errors=2) is None
+    assert solution_unlock(pack, False, same_line_errors=3)
+    assert solution_unlock(pack, False, minutes_without_progress=6)
+
+
+def test_solution_is_the_validated_worked_solution(pack, engine):
+    act = pack.activities["E01"]
+    sol = solution_out(engine, act)
+    assert [x["text"] for x in sol["lines"]] == act.worked_solution
+    assert sol["check"]["kind"] == "substitution"
+
+
+def test_twin_exercise(pack, engine):
+    for code in ("E01", "E04", "E10", "E13", "E14"):
+        act = pack.activities[code]
+        twin = twin_activity(pack, engine, act)
+        assert twin is not None and twin.id != code and twin.type == act.type, code
+        assert twin.role != "assessment" and not engine.same_problem(twin, act)
+        assert twin.role != "verification" or code == "E14"  # seul problème d'entraînement du pack
+    assert twin_activity(pack, engine, pack.activities["E10"], "M02").id == "E12"  # même erreur type visée
+
+
+def test_a_shown_solution_never_counts_as_a_success(pack):
+    act = pack.activities["E01"]
+    res = get_engine(pack.manifest.domain_engine.id).analyze(
+        act, Response(steps=["3x + 5 = 20", "3x = 15", "x = 5"]), pack.misconceptions)
+    assert evidences_for("e", "S1", act, res, pack.misconceptions, pack.policy, 5) == []
+
+
+def test_solution_api_and_teacher_view(client):
+    ines = login(client, "ines")
+    attempt = str(uuid.uuid4())
+    work = {"activity": "E01", "steps": ["3x + 5 = 20", "3x = 20 + 5"], "attempt_id": attempt}
+    assert client.post("/api/tutor/solution", json=work, headers=ines).status_code == 403
+    c = client.post("/api/tutor/check", json=work | {"same_line_errors": 3}, headers=ines).json()
+    assert c["solution"] == {"available": True, "reason": "Tu as essayé 3 fois la même ligne.", "shown": False}
+    r = client.post("/api/tutor/solution", json=work | {"same_line_errors": 3}, headers=ines)
+    assert r.status_code == 201, r.text
+    out = r.json()
+    assert out["solution"]["lines"][-1]["text"] == "x = 5" and out["attempt"]["solution_shown"]
+    assert out["twin"]["code"] != "E01"
+    # une fois affichée, elle reste accessible pour cet essai, sans nouvelle trace
+    again = client.post("/api/tutor/solution", json=work, headers=ines)
+    assert again.status_code == 201 and again.json()["attempt"]["count"] == 0
+
+    r = client.post("/api/students/me/attempts", headers=ines, json={
+        "activity": "E01", "steps": ["3x + 5 = 20", "3x = 15", "x = 5"], "attempt_id": attempt})
+    ev = next(e for e in r.json()["events"] if e["id"] == r.json()["created_event"])
+    assert ev["analysis"]["correct"] and ev["evidence"] == [] and ev["hint_level"] == 5
+
+    sid = client.get("/api/auth/me", headers=ines).json()["id"]
+    prof = client.get(f"/api/students/{sid}", headers=login(client, "martin")).json()
+    assert prof["hints"]["solutions_shown"] == 1 and prof["hints"]["total"] == 0
+    assert ev["hints"][0]["reason"] == "Tu as essayé 3 fois la même ligne."

@@ -163,6 +163,29 @@ export interface HintTrace {
   text: string;
   rephrased: boolean;
   steps: string[];
+  reason?: string | null;
+  twin?: string | null;
+}
+
+export interface SolutionState {
+  available: boolean;
+  reason: string | null;
+  shown: boolean;
+}
+
+export interface SolutionOut {
+  solution: {
+    statement: string;
+    lines: { text: string; comment: string | null }[];
+    solution: string | null;
+    number_line: NumberLine | null;
+    context_answer: number | null;
+    check: WorkedExampleOut["check"];
+    verified_by: string;
+  };
+  twin: { code: string; title: string; statement: string } | null;
+  attempt: { count: number; max_level: number; factor: number; assisted: boolean; solution_shown: boolean };
+  message: string;
 }
 
 export interface CounterCheck {
@@ -227,7 +250,8 @@ export interface HintOut {
     example?: WorkedExampleOut | null;
     sources?: CourseSource[];
   };
-  attempt?: { count: number; max_level: number; factor: number; assisted: boolean };
+  attempt?: { count: number; max_level: number; factor: number; assisted: boolean; solution_shown?: boolean };
+  solution?: SolutionState;
 }
 
 export interface LineCheck {
@@ -237,12 +261,16 @@ export interface LineCheck {
   correct: boolean;
   message: string;
   hint_available: boolean;
+  progress: { ok: number; total: number; text: string };
+  wrong_line: number | null;
+  solution?: SolutionState;
   engine: string;
 }
 
 export interface HintSummary {
   total: number;
   by_level: Record<string, number>;
+  solutions_shown: number;
   by_focus: { code: string; kind: string; label: string; count: number; max_level: number; attempts: number }[];
   unsubmitted: HintTrace[];
   policy: { positive_factor: Record<string, number>; not_strong_from_level: number };
