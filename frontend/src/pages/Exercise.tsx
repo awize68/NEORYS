@@ -13,9 +13,10 @@ import {
   type SolutionOut,
   type SolutionState,
 } from "../lib/api";
+import { uuid } from "../lib/uuid";
 import { Example } from "./ChapterSummaryPage";
 
-const newAttempt = () => crypto.randomUUID();
+const newAttempt = () => uuid();
 const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
   ok: { icon: "✓", cls: "text-emerald-600", title: "Cette ligne a les mêmes solutions que la précédente" },
   wrong: { icon: "✗", cls: "text-rose-600", title: "Cette ligne n'a plus les mêmes solutions que la précédente" },

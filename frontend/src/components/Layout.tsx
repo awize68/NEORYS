@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { useAuth } from "../lib/auth";
 import { reviewQueueKey, type ReviewQueue } from "../pages/ReviewQueue";
 
@@ -33,6 +34,7 @@ function ToolsMenu({ links }: { links: { to: string; label: string }[] }) {
 export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
+  const { pathname } = useLocation();
   const course = user?.courses[0]?.code;
   const isTeacher = !!user && user.role !== "student";
   const queue = useQuery({
@@ -99,7 +101,9 @@ export default function Layout() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );
