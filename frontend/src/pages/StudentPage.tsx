@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Card, DiagPill, ErrorBox, Loading, MasteryPill, NumberLineView, Pill, SessionPicker, Tag } from "../components/ui";
 import { api, type Decision, type HintSummary, type HintTrace, type StudentProfile, type TraceEvent, type WhyOut } from "../lib/api";
+import { StudentStatePill } from "./MyProgress";
 import { ACTION, CONFIDENCE, DETECTOR, DIAG_STATUS, EVIDENCE_KIND, MASTERY, RECO_STATUS, ROLE, pretty } from "../lib/labels";
 
 export default function StudentPage({ self = false }: { self?: boolean }) {
@@ -38,12 +39,14 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
             </Link>
           )}
           <h1 className="text-2xl font-semibold text-slate-900">{self ? "Le détail de mes exercices" : `Fiche élève : ${name}`}</h1>
-          <p className="text-sm text-slate-500">Profil recalculé à partir des traces ; aucune note globale.</p>
+          <p className="text-sm text-slate-500">
+            {self ? "Ce que tes exercices montrent, compétence par compétence. Pas de note." : "Profil recalculé à partir des traces ; aucune note globale."}
+          </p>
         </div>
         <SessionPicker sessions={p.sessions} value={p.session} onChange={(s) => setParams({ seance: s })} />
       </div>
 
-      <Card title="Profil de compétences" actions={<Tag kind="rule" />}>
+      <Card title={self ? "Mes compétences" : "Profil de compétences"} actions={self ? undefined : <Tag kind="rule" />}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {p.competencies.map((c) => {
             const m = p.mastery[c.code];
@@ -51,10 +54,10 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
               <div key={c.code} className={`rounded-lg border p-3 ${why === c.code ? "border-brand-500 ring-2 ring-brand-100" : "border-slate-200"}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="font-mono text-xs text-slate-500">{c.code}</span>
+                    {!self && <span className="font-mono text-xs text-slate-500">{c.code}</span>}
                     <p className="text-sm font-medium text-slate-800">{c.label}</p>
                   </div>
-                  <MasteryPill state={m.state} />
+                  {self ? <StudentStatePill state={m.state} /> : <MasteryPill state={m.state} />}
                 </div>
                 <div className="mt-2 flex items-center gap-1">
                   {p.history[c.code]?.map((h) => (
@@ -63,11 +66,15 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                   <span>
-                    {m.evidence_count} preuve{m.evidence_count > 1 ? "s" : ""} · poids positif {m.positive_weight}
+                    {self
+                      ? `${m.evidence_count} exercice${m.evidence_count > 1 ? "s" : ""} pris en compte`
+                      : `${m.evidence_count} preuve${m.evidence_count > 1 ? "s" : ""} · poids positif ${m.positive_weight}`}
                   </span>
-                  <button type="button" className="text-brand-700 hover:underline" onClick={() => setWhy(why === c.code ? null : c.code)}>
-                    Pourquoi ?
-                  </button>
+                  {!self && (
+                    <button type="button" className="text-brand-700 hover:underline" onClick={() => setWhy(why === c.code ? null : c.code)}>
+                      Pourquoi ?
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -76,6 +83,8 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
         {why && <WhyPanel studentId={sid} course={p.course.code} session={p.session} competency={why} onClose={() => setWhy(null)} />}
       </Card>
 
+      {/* L'élève ne voit ni les hypothèses de diagnostic brutes ni les décisions du tuteur (cahier des charges §2). */}
+      {!self && (
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Hypothèses de difficulté">
           {p.diagnostics.length === 0 ? (
@@ -124,13 +133,14 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
           )}
         </Card>
       </div>
+      )}
 
-      {p.hints && <HintsCard s={p.hints} self={self} />}
+      {p.hints && !self && <HintsCard s={p.hints} self={self} />}
 
-      <Card title={`Traces d'apprentissage (${p.events.length})`}>
+      <Card title={self ? `Mes exercices (${p.events.length})` : `Traces d'apprentissage (${p.events.length})`}>
         <div className="space-y-3">
           {p.events.map((e) => (
-            <TraceItem key={e.id} e={e} />
+            <TraceItem key={e.id} e={e} self={self} />
           ))}
         </div>
       </Card>
@@ -182,24 +192,24 @@ function RecoItem({ r, studentId, course }: { r: Decision; studentId: string; co
   );
 }
 
-export function TraceItem({ e }: { e: TraceEvent }) {
+export function TraceItem({ e, self = false }: { e: TraceEvent; self?: boolean }) {
   const a = e.analysis;
   const ok = a?.correct;
   return (
     <details className="group rounded-lg border border-slate-200 open:bg-slate-50/50">
       <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2 text-sm">
         <span className={`h-2 w-2 shrink-0 rounded-full ${ok ? "bg-emerald-500" : "bg-rose-500"}`} />
-        <span className="w-20 shrink-0 font-mono text-xs text-slate-500">{e.code ?? "nouvelle"}</span>
+        {!self && <span className="w-20 shrink-0 font-mono text-xs text-slate-500">{e.code ?? "nouvelle"}</span>}
         <span className="w-10 shrink-0 text-xs text-slate-400">{e.session}</span>
-        <span className="w-14 shrink-0 font-mono text-xs">{e.activity.code}</span>
+        {!self && <span className="w-14 shrink-0 font-mono text-xs">{e.activity.code}</span>}
         <span className="flex-1 truncate text-slate-700">{e.activity.statement}</span>
-        {a?.misconception && <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">{a.misconception}</Pill>}
+        {!self && a?.misconception && <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">{a.misconception}</Pill>}
         {e.hints?.length > 0 && (
           <Pill cls="bg-amber-50 text-amber-800 ring-amber-200" title="Indices demandés au tuteur pendant cet essai (niveau le plus précis)">
             {e.hints.length} indice{e.hints.length > 1 ? "s" : ""} · niv. {e.hint_level}
           </Pill>
         )}
-        <span className="text-xs text-slate-400">{ROLE[e.activity.role] ?? e.activity.role}</span>
+        {!self && <span className="text-xs text-slate-400">{ROLE[e.activity.role] ?? e.activity.role}</span>}
       </summary>
       <div className="grid gap-4 border-t border-slate-100 px-3 py-3 md:grid-cols-2">
         <div>
@@ -213,7 +223,7 @@ export function TraceItem({ e }: { e: TraceEvent }) {
                     <span className="w-4 text-xs text-slate-400">{i + 1}</span>
                     <span className="flex-1">{pretty(line)}</span>
                     {a?.line_solutions?.[i] && <span className="text-xs text-slate-500">{a.line_solutions[i]}</span>}
-                    {bad && <span className="text-xs">← rupture</span>}
+                    {bad && <span className="text-xs">{self ? "← ici" : "← rupture"}</span>}
                   </li>
                 );
               })}
@@ -236,24 +246,26 @@ export function TraceItem({ e }: { e: TraceEvent }) {
           {a && (
             <>
               <p>
-                <Tag kind="rule" /> <span className="ml-1 font-medium">{a.correct ? "Réponse juste" : "Réponse à revoir"}</span>
+                {!self && <Tag kind="rule" />} <span className="ml-1 font-medium">{a.correct ? "Réponse juste" : "Réponse à revoir"}</span>
                 {a.expected_solution && <span className="ml-2 text-xs text-slate-500">attendu : {a.expected_solution}</span>}
               </p>
               {a.rupture_line !== null && (
                 <p className="text-xs text-slate-600">
-                  L'ensemble des solutions change à la ligne {a.rupture_line + 1} : l'équivalence est rompue.
+                  {self
+                    ? `L'erreur est à la ligne ${a.rupture_line + 1} : elle n'a plus les mêmes solutions que la ligne d'avant.`
+                    : `L'ensemble des solutions change à la ligne ${a.rupture_line + 1} : l'équivalence est rompue.`}
                 </p>
               )}
-              {a.misconception && (
+              {!self && a.misconception && (
                 <p className="text-xs text-slate-600">
                   Erreur type <strong>{a.misconception}</strong> {a.misconception_label} — {DETECTOR[a.detector ?? ""] ?? a.detector}.
                 </p>
               )}
               {a.message && <p className="text-xs text-amber-700">{a.message}</p>}
-              <p className="text-xs text-slate-400">Moteur {a.engine}</p>
+              {!self && <p className="text-xs text-slate-400">Moteur {a.engine}</p>}
             </>
           )}
-          {e.evidence.length > 0 && (
+          {!self && e.evidence.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {e.evidence.map((v, i) => (
                 <Pill
@@ -268,7 +280,7 @@ export function TraceItem({ e }: { e: TraceEvent }) {
               ))}
             </div>
           )}
-          {e.hints?.length > 0 && <HintList hints={e.hints} />}
+          {e.hints?.length > 0 && <HintList hints={e.hints} self={self} />}
         </div>
       </div>
     </details>
@@ -282,10 +294,10 @@ const HINT_LEVEL_CLS: Record<number, string> = {
   4: "bg-amber-100 text-amber-900",
 };
 
-function HintList({ hints }: { hints: HintTrace[] }) {
+function HintList({ hints, self = false }: { hints: HintTrace[]; self?: boolean }) {
   return (
     <div className="rounded-md border border-amber-200 bg-amber-50/40 p-2">
-      <p className="mb-1 text-xs font-medium text-amber-900">Indices demandés au tuteur pendant cet essai</p>
+      <p className="mb-1 text-xs font-medium text-amber-900">{self ? "Les indices que tu as demandés" : "Indices demandés au tuteur pendant cet essai"}</p>
       <ol className="space-y-1">
         {hints.map((h) => (
           <li key={h.id} className="flex items-start gap-2 text-xs text-slate-700">
@@ -293,7 +305,7 @@ function HintList({ hints }: { hints: HintTrace[] }) {
               {h.level} · {h.level_label}
             </span>
             <span className="flex-1">
-              {h.misconception && <span className="mr-1 font-mono text-rose-700">{h.misconception}</span>}
+              {!self && h.misconception && <span className="mr-1 font-mono text-rose-700">{h.misconception}</span>}
               {h.line !== null && <span className="mr-1 text-slate-500">(ligne {h.line + 1})</span>}
               {h.text}
               {h.rephrased && <span className="ml-1 text-slate-400">· reformulé par l'IA à sa demande</span>}

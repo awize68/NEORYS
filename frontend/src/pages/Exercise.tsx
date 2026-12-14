@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
 import { api, type AskReply, type HintOut, type LineCheck, type NextActivity, type NumberLine, type SandboxActivity } from "../lib/api";
-import { ROLE } from "../lib/labels";
 
 const newAttempt = () => crypto.randomUUID();
 const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
@@ -21,7 +20,7 @@ export default function Exercise() {
   const qc = useQueryClient();
   const acts = useQuery({ queryKey: ["sandbox-activities"], queryFn: () => api<SandboxActivity[]>("/api/analysis/activities") });
   const next = useQuery({ queryKey: ["next"], queryFn: () => api<NextActivity>("/api/students/me/next") });
-  const [code, setCode] = useState("E01");
+  const [code, setCode] = useState("");
   const [lines, setLines] = useState<string[]>([""]);
   const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
   const [context, setContext] = useState("");
@@ -34,6 +33,12 @@ export default function Exercise() {
   const [saved, setSaved] = useState<{ correct: boolean } | null>(null);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const act = acts.data?.find((a) => a.code === code);
+  // On ouvre directement l'exercice conseillé : l'élève n'a rien à choisir pour commencer.
+  useEffect(() => {
+    if (code || !acts.data || next.isLoading) return;
+    const reco = next.data?.activity;
+    setCode(reco && acts.data.some((a) => a.code === reco) ? reco : (acts.data[0]?.code ?? ""));
+  }, [code, acts.data, next.isLoading, next.data]);
 
   const reset = () => {
     setLines([""]);
@@ -147,14 +152,14 @@ export default function Exercise() {
                 {next.data.activity ? (
                   <>
                     <p className="font-medium text-slate-800">
-                      Conseillé pour toi : {next.data.title || next.data.activity}
+                      {next.data.activity === code ? "Exercice conseillé pour toi" : `Conseillé pour toi : ${next.data.title || next.data.activity}`}
                       {next.data.activity !== code && (
                         <button type="button" onClick={() => setCode(next.data!.activity!)} className="ml-2 text-xs text-brand-700 hover:underline">
-                          Faire cet exercice
+                          Revenir à cet exercice
                         </button>
                       )}
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">Pourquoi cet exercice ? {next.data.why}</p>
+                    <p className="mt-1 text-xs text-slate-600">{next.data.why}</p>
                   </>
                 ) : (
                   <p className="text-slate-700">{next.data.why}</p>
@@ -162,11 +167,11 @@ export default function Exercise() {
               </div>
             )}
             <label className="block">
-              <span className="text-slate-600">Exercice</span>
+              <span className="text-slate-600">Ou choisir un autre exercice</span>
               <select className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={code} onChange={(e) => setCode(e.target.value)}>
                 {acts.data!.map((a) => (
                   <option key={a.code} value={a.code}>
-                    {a.title || a.code} ({ROLE[a.role] ?? a.role})
+                    {a.title || a.code}
                   </option>
                 ))}
               </select>

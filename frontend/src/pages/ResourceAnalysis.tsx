@@ -146,6 +146,7 @@ export default function ResourceAnalysisPage() {
             onDecided={() => {
               qc.invalidateQueries({ queryKey: key });
               qc.invalidateQueries({ queryKey: ["referential"] });
+              qc.invalidateQueries({ queryKey: ["resources"] });
             }}
           />
         </div>

@@ -64,12 +64,17 @@ function ChapterCard({ ch }: { ch: ChapterProgress }) {
         </span>
       }
       actions={
-        <Link
-          to={`/moi/chapitres/${ch.chapter.code}?cours=${ch.course.code}`}
-          className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
-        >
-          Résumé de cours
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to={`/moi/chapitres/${ch.chapter.code}?cours=${ch.course.code}`}
+            className="rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+          >
+            Résumé de cours
+          </Link>
+          <Link to="/essai" className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">
+            Continuer à m'exercer
+          </Link>
+        </div>
       }
     >
       <p className="text-sm text-slate-700">{ch.headline}</p>
