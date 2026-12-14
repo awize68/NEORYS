@@ -29,13 +29,14 @@ export default function ResourcesPage() {
       });
     },
     onSuccess: (r) => {
+      // L'analyse IA démarre dès l'import : un clic de moins, et rien n'entre au référentiel sans validation.
+      const analyse = r.created && r.resource.status === "pending";
       setNotice(
         r.created
-          ? r.resource.version > 1
-            ? `Nouvelle version (v${r.resource.version}) de « ${r.resource.title} » importée.`
-            : `« ${r.resource.title} » importé.`
+          ? `${r.resource.version > 1 ? `Nouvelle version (v${r.resource.version}) de « ${r.resource.title} » importée` : `« ${r.resource.title} » importé`}${analyse ? " : l'IA l'analyse, vous pourrez ensuite valider ses propositions." : "."}`
           : `Ce fichier a déjà été importé (« ${r.resource.title} », v${r.resource.version}) : aucun doublon créé.`,
       );
+      if (analyse) extract.mutate(r.resource);
       qc.invalidateQueries({ queryKey: key });
     },
   });

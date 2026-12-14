@@ -51,7 +51,6 @@ export default function RephrasingsPage() {
         <p className="text-sm text-slate-500">
           Le modèle local prépare, la nuit, une autre façon de dire chaque indice, en s'appuyant sur le cours. Quand un élève clique « Je ne comprends pas », il reçoit la reformulation que vous avez validée, sans attendre le modèle. Une proposition qui ajoute un nombre ou cite un passage inconnu est écartée automatiquement.
         </p>
-        <p className="mt-1 text-xs text-slate-400">Préparer : <code>python -m app.cli prepare-rephrasings --provider ollama</code></p>
       </div>
       <div className="flex gap-2 text-sm">
         {(["proposed", "validated", "rejected", ""] as const).map((s) => (
@@ -60,7 +59,7 @@ export default function RephrasingsPage() {
           </button>
         ))}
       </div>
-      {items.length === 0 && <p className="text-sm text-slate-500">Rien ici pour le moment.</p>}
+      {items.length === 0 && <p className="text-sm text-slate-500">{filter === "proposed" ? "Rien à valider pour le moment : les nouvelles propositions arrivent après la préparation de nuit." : "Rien ici pour le moment."}</p>}
       <div className="space-y-4">
         {items.map((it) => (
           <Row key={it.id} it={it} busy={decide.isPending && decide.variables?.id === it.id} onDecide={(decision, text) => decide.mutate({ id: it.id, decision, text })} />

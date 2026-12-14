@@ -75,7 +75,7 @@ def test_asking_for_the_solution_gives_the_next_hint_and_a_trace(client, seeded_
 
 
 def test_definition_next_check_and_off_topic(client):
-    ines = login(client, "ines")
+    ines = login(client, "tom")  # Inès a fait tous les exercices faisables dans « M'exercer » pour C6
     base = {"activity": "E02", "steps": [], "attempt_id": str(uuid.uuid4())}
     d = client.post("/api/tutor/ask", headers=ines, json=base | {"message": "c'est quoi une inconnue ?"}).json()
     assert d["intent"] == "definition" and d["sources"][0]["anchor"] == "1-vocabulaire"

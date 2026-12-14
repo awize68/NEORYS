@@ -26,6 +26,13 @@ STATE_FR = {"not_observed": "pas encore observée", "fragile": "fragile", "in_pr
             "mastered": "maîtrisée"}
 TARGET_DIFFICULTY = {"not_observed": 1, "fragile": 1, "in_progress": 2}
 PROGRESS_ROLES = ("practice", "discriminating")
+PLAYABLE_TYPES = ("equation", "inequation", "problem", "number_line")
+"""Types d'activité que l'élève peut faire dans « M'exercer » : on ne conseille jamais un exercice qu'il ne peut
+pas ouvrir (identification, vrai/faux, vérification… restent faits en classe ou en évaluation)."""
+
+
+def playable(act: Activity) -> bool:
+    return act.type in PLAYABLE_TYPES
 """Les activités de remédiation et de vérification restent réservées aux interventions."""
 
 
@@ -68,7 +75,8 @@ def _label(pack: Pack, c: str) -> str:
 
 def _remediation(pack: Pack, recos: list[OpenRemediation], done: set[str]) -> NextStep | None:
     for r in recos:
-        if r.action == "discriminating_activity" and r.activity and r.activity in pack.activities:
+        if (r.action == "discriminating_activity" and r.activity and r.activity in pack.activities
+                and playable(pack.activities[r.activity])):
             act = pack.activities[r.activity]
             return NextStep("remediation", act.id, (_main(act) or [None])[0], "tutor_policy#1",
                             f"Vérifier l'hypothèse {r.misconception} avec une question discriminante ({act.id}). "
@@ -77,7 +85,8 @@ def _remediation(pack: Pack, recos: list[OpenRemediation], done: set[str]) -> Ne
                             misconception=r.misconception)
         if r.action == "intervention" and r.intervention in pack.interventions:
             itv = pack.interventions[r.intervention]
-            todo = [a for a in [*itv.activities, *itv.verification] if a in pack.activities and a not in done]
+            todo = [a for a in [*itv.activities, *itv.verification]
+                    if a in pack.activities and a not in done and playable(pack.activities[a])]
             if todo:
                 act = pack.activities[todo[0]]
                 step = "vérification" if act.id in itv.verification else "remédiation"
@@ -99,7 +108,7 @@ def _progression(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextSte
         if state == "mastered" or not all(mastery.get(r) in ready for r in req):
             continue
         cands = [a for a in pack.activities.values()
-                 if a.id not in done and a.role in PROGRESS_ROLES and c in _main(a)]
+                 if a.id not in done and a.role in PROGRESS_ROLES and c in _main(a) and playable(a)]
         if not cands:
             continue
         target = TARGET_DIFFICULTY[state]
