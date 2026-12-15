@@ -341,3 +341,237 @@ activities:
     difficulty: 2
     role: verification
     discriminates: [M07]
+
+  # --- Rappels de prérequis (classes précédentes) ------------------------------
+  # Exercices courts sur une compétence de 5e ou de 4e (prerequisites.yaml). Ils ne portent aucune
+  # compétence du chapitre : la maîtrise, les diagnostics et la fiche élève n'en dépendent pas.
+  # Le recommandeur les propose quand l'élève bloque sur une compétence qui s'appuie sur ce prérequis :
+  # d'abord un exercice `practice` pour vérifier, puis des exercices `remediation` si la lacune se confirme.
+
+  - id: PR01
+    title: "Rappel de 4e : Calculer (−3) × (−4)"
+    type: equation
+    statement: "Calcule : x = (−3) × (−4). Réponds sous la forme x = …"
+    math: { relation: "x = (-3)*(-4)" }
+    expected: { solution: "12" }
+    worked_solution: ["x = (-3)*(-4)", "x = 12"]
+    competencies: []
+    prerequisite: P1
+    difficulty: 1
+    role: practice
+
+  - id: PR02
+    title: "Rappel de 4e : Calculer −7 + 4"
+    type: equation
+    statement: "Calcule : x = −7 + 4. Réponds sous la forme x = …"
+    math: { relation: "x = -7 + 4" }
+    expected: { solution: "-3" }
+    worked_solution: ["x = -7 + 4", "x = -3"]
+    competencies: []
+    prerequisite: P1
+    difficulty: 1
+    role: practice
+
+  - id: PR03
+    title: "Rappel de 4e : Calculer 6 ÷ (−2)"
+    type: equation
+    statement: "Calcule : x = 6 ÷ (−2). Réponds sous la forme x = …"
+    math: { relation: "x = 6/(-2)" }
+    expected: { solution: "-3" }
+    worked_solution: ["x = 6/(-2)", "x = -3"]
+    competencies: []
+    prerequisite: P1
+    difficulty: 1
+    role: remediation
+
+  - id: PR04
+    title: "Rappel de 4e : Calculer (−12) ÷ (−4)"
+    type: equation
+    statement: "Calcule : x = (−12) ÷ (−4). Réponds sous la forme x = …"
+    math: { relation: "x = (-12)/(-4)" }
+    expected: { solution: "3" }
+    worked_solution: ["x = (-12)/(-4)", "x = 3"]
+    competencies: []
+    prerequisite: P1
+    difficulty: 1
+    role: remediation
+
+  - id: PR05
+    title: "Rappel de 4e : Calculer (−5) × 3"
+    type: equation
+    statement: "Calcule : x = (−5) × 3. Réponds sous la forme x = …"
+    math: { relation: "x = (-5)*3" }
+    expected: { solution: "-15" }
+    worked_solution: ["x = (-5)*3", "x = -15"]
+    competencies: []
+    prerequisite: P1
+    difficulty: 2
+    role: remediation
+
+  - id: PR06
+    title: "Rappel de 4e : Compléter l'égalité 2(y + 3) = 2y + x"
+    type: equation
+    statement: "Quel nombre x rend l'égalité vraie pour toutes les valeurs de y ? 2(y + 3) = 2y + x. Réponds sous la forme x = …"
+    math: { relation: "x = 2*3" }
+    expected: { solution: "6" }
+    worked_solution: ["x = 2*3", "x = 6"]
+    competencies: []
+    prerequisite: P2
+    difficulty: 1
+    role: practice
+
+  - id: PR07
+    title: "Rappel de 4e : Compléter l'égalité 5y − 2y + 4 = x·y + 4"
+    type: equation
+    statement: "Quel nombre x rend l'égalité vraie pour toutes les valeurs de y ? 5y − 2y + 4 = x·y + 4. Réponds sous la forme x = …"
+    math: { relation: "x = 5 - 2" }
+    expected: { solution: "3" }
+    worked_solution: ["x = 5 - 2", "x = 3"]
+    competencies: []
+    prerequisite: P2
+    difficulty: 1
+    role: practice
+
+  - id: PR08
+    title: "Rappel de 4e : Compléter l'égalité 3(y − 2) = 3y − x"
+    type: equation
+    statement: "Quel nombre x rend l'égalité vraie pour toutes les valeurs de y ? 3(y − 2) = 3y − x. Réponds sous la forme x = …"
+    math: { relation: "x = 3*2" }
+    expected: { solution: "6" }
+    worked_solution: ["x = 3*2", "x = 6"]
+    competencies: []
+    prerequisite: P2
+    difficulty: 1
+    role: remediation
+
+  - id: PR09
+    title: "Rappel de 4e : Compléter l'égalité 7y + 2 − 3y = x·y + 2"
+    type: equation
+    statement: "Quel nombre x rend l'égalité vraie pour toutes les valeurs de y ? 7y + 2 − 3y = x·y + 2. Réponds sous la forme x = …"
+    math: { relation: "x = 7 - 3" }
+    expected: { solution: "4" }
+    worked_solution: ["x = 7 - 3", "x = 4"]
+    competencies: []
+    prerequisite: P2
+    difficulty: 1
+    role: remediation
+
+  - id: PR10
+    title: "Rappel de 4e : Compléter l'égalité −2(y + 5) = −2y − x"
+    type: equation
+    statement: "Quel nombre x rend l'égalité vraie pour toutes les valeurs de y ? −2(y + 5) = −2y − x. Réponds sous la forme x = …"
+    math: { relation: "x = 2*5" }
+    expected: { solution: "10" }
+    worked_solution: ["x = 2*5", "x = 10"]
+    competencies: []
+    prerequisite: P2
+    difficulty: 2
+    role: remediation
+
+  - id: PR11
+    title: "Rappel de 5e : Calculer 3 + 5 × 2"
+    type: equation
+    statement: "Calcule en respectant les priorités opératoires : x = 3 + 5 × 2. Réponds sous la forme x = …"
+    math: { relation: "x = 3 + 5*2" }
+    expected: { solution: "13" }
+    worked_solution: ["x = 3 + 5*2", "x = 13"]
+    competencies: []
+    prerequisite: P3
+    difficulty: 1
+    role: practice
+
+  - id: PR12
+    title: "Rappel de 5e : Calculer 3y + 5 pour y = 2"
+    type: equation
+    statement: "Calcule la valeur de 3y + 5 pour y = 2 en respectant les priorités opératoires. Réponds sous la forme x = …"
+    math: { relation: "x = 3*2 + 5" }
+    expected: { solution: "11" }
+    worked_solution: ["x = 3*2 + 5", "x = 11"]
+    competencies: []
+    prerequisite: P3
+    difficulty: 1
+    role: practice
+
+  - id: PR13
+    title: "Rappel de 5e : Calculer 20 − 4 × 3"
+    type: equation
+    statement: "Calcule en respectant les priorités opératoires : x = 20 − 4 × 3. Réponds sous la forme x = …"
+    math: { relation: "x = 20 - 4*3" }
+    expected: { solution: "8" }
+    worked_solution: ["x = 20 - 4*3", "x = 8"]
+    competencies: []
+    prerequisite: P3
+    difficulty: 1
+    role: remediation
+
+  - id: PR14
+    title: "Rappel de 5e : Calculer 2 × (3 + 4) − 5"
+    type: equation
+    statement: "Calcule en respectant les priorités opératoires : x = 2 × (3 + 4) − 5. Réponds sous la forme x = …"
+    math: { relation: "x = 2*(3 + 4) - 5" }
+    expected: { solution: "9" }
+    worked_solution: ["x = 2*(3 + 4) - 5", "x = 9"]
+    competencies: []
+    prerequisite: P3
+    difficulty: 1
+    role: remediation
+
+  - id: PR15
+    title: "Rappel de 5e : Calculer 4y − 7 pour y = 3"
+    type: equation
+    statement: "Calcule la valeur de 4y − 7 pour y = 3 en respectant les priorités opératoires. Réponds sous la forme x = …"
+    math: { relation: "x = 4*3 - 7" }
+    expected: { solution: "5" }
+    worked_solution: ["x = 4*3 - 7", "x = 5"]
+    competencies: []
+    prerequisite: P3
+    difficulty: 2
+    role: remediation
+
+  - id: PR16
+    title: "Rappel de 5e : le plus grand de −5 et −3"
+    type: equation
+    statement: "On note x le plus grand des deux nombres −5 et −3. Réponds sous la forme x = …"
+    math: { relation: "x = -3" }
+    expected: { solution: "-3" }
+    worked_solution: ["x = -3"]
+    competencies: []
+    prerequisite: P4
+    difficulty: 1
+    role: practice
+
+  - id: PR17
+    title: "Rappel de 5e : le plus petit de −7 et 2"
+    type: equation
+    statement: "On note x le plus petit des deux nombres −7 et 2. Réponds sous la forme x = …"
+    math: { relation: "x = -7" }
+    expected: { solution: "-7" }
+    worked_solution: ["x = -7"]
+    competencies: []
+    prerequisite: P4
+    difficulty: 1
+    role: practice
+
+  - id: PR18
+    title: "Rappel de 5e : le nombre entier juste à gauche de −2,5"
+    type: equation
+    statement: "Sur une droite graduée, x est le nombre entier le plus proche de −2,5 situé à sa gauche. Réponds sous la forme x = …"
+    math: { relation: "x = -3" }
+    expected: { solution: "-3" }
+    worked_solution: ["x = -3"]
+    competencies: []
+    prerequisite: P4
+    difficulty: 1
+    role: remediation
+
+  - id: PR19
+    title: "Rappel de 5e : le milieu de −4 et 2 sur la droite graduée"
+    type: equation
+    statement: "Sur une droite graduée, x est le point situé exactement au milieu de −4 et de 2. Réponds sous la forme x = …"
+    math: { relation: "x = (-4 + 2)/2" }
+    expected: { solution: "-1" }
+    worked_solution: ["x = (-4 + 2)/2", "x = -1"]
+    competencies: []
+    prerequisite: P4
+    difficulty: 2
+    role: remediation

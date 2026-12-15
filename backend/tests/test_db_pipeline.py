@@ -21,6 +21,9 @@ def test_pack_round_trip_through_database(db, pack):
         assert (b.math, b.expected, b.worked_solution, b.discriminates, b.role) == \
                (a.math, a.expected, a.worked_solution, a.discriminates, a.role), code
         assert [c.model_dump() for c in b.competencies] == [c.model_dump() for c in a.competencies]
+        assert b.prerequisite == a.prerequisite, code
+    for code, p in pack.prerequisites.items():
+        assert (from_db.prerequisites[code].level, from_db.prerequisites[code].capsule) == (p.level, p.capsule)
     for code, mi in pack.misconceptions.items():
         assert [d.model_dump(exclude_none=True) for d in from_db.misconceptions[code].detectors] == \
                [d.model_dump(exclude_none=True) for d in mi.detectors]

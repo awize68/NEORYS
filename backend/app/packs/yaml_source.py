@@ -142,6 +142,11 @@ def validate_pack(pack: Pack) -> PackReport:
         for m in a.discriminates:
             if m not in miscs:
                 fail(f"{a.id} : erreur type {m} inconnue")
+        if a.prerequisite is not None:
+            if a.prerequisite not in pack.prerequisites:
+                fail(f"{a.id} : prérequis {a.prerequisite} inconnu")
+            if a.competencies or a.discriminates:
+                fail(f"{a.id} : un exercice de rappel de prérequis ne vise ni compétence ni erreur type du chapitre")
     for mt in pack.methods.values():
         for c in mt.competencies:
             if c not in comps:

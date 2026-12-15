@@ -227,7 +227,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
         raise HTTPException(403, "Essaie encore avec les indices : la solution s'affiche quand tu as vu tous les "
                                  "indices, ou si tu restes bloqué un moment.")
     resp = body.response()
-    res = engine.analyze(act, resp, pack.misconceptions)
+    res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
     done = set(db.scalars(select(m.Activity.code).join(m.LearningEvent, m.LearningEvent.activity_id == m.Activity.id)
                           .where(m.LearningEvent.student_id == student.id)))

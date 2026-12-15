@@ -66,6 +66,10 @@ class Prerequisite(_Base):
     description: str = ""
     indicators: list[str] = Field(default_factory=list)
     external_competency_ref: str | None = None
+    level: str | None = None
+    """Classe où la compétence est enseignée (« 5e », « 4e »…) : le recommandeur remonte vers elle."""
+    capsule: str | None = None
+    """Capsule interactive qui reprend ce prérequis (data/capsules/<id>.json), si elle existe."""
 
 
 class Competency(_Base):
@@ -131,6 +135,9 @@ class Activity(_Base):
     role: str = "practice"
     discriminates: list[str] = Field(default_factory=list)
     input_mode: str = "steps"
+    prerequisite: str | None = None
+    """Exercice de rappel sur un prérequis d'une classe antérieure (prerequisites.yaml). Il ne porte aucune
+    compétence du chapitre : il ne change ni la maîtrise, ni les diagnostics, ni la fiche élève."""
     # Questions d'évaluation uniquement
     points: float | None = None
     rubric: list[dict[str, Any]] = Field(default_factory=list)
@@ -269,6 +276,11 @@ class Pack(BaseModel):
     def items(self) -> dict[str, Activity]:
         """Questions d'évaluation, indexées par code (A1-Q1…)."""
         return {it.id: it for a in self.assessments.values() for it in a.items}
+
+    def misconceptions_for(self, act: Activity) -> dict[str, Misconception]:
+        """Erreurs types à rechercher dans une réponse. Aucune pour un rappel de prérequis : une lacune de
+        5e ou de 4e n'ouvre pas de diagnostic du chapitre (la fiche élève et le tableau de bord n'en dépendent pas)."""
+        return {} if act.prerequisite else self.misconceptions
 
     def activity_or_item(self, code: str) -> Activity:
         if code in self.activities:
