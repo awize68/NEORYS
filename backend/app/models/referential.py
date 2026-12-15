@@ -164,6 +164,10 @@ class Prerequisite(Base, PackContent):
     label: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text, default="")
     external_competency_id: Mapped[uuid.UUID | None] = fk("competency.id", nullable=True, ondelete="SET NULL")
+    level: Mapped[str | None] = mapped_column(String(16))
+    """Classe où la compétence est enseignée (« 5e », « 4e »…)."""
+    capsule: Mapped[str | None] = mapped_column(String(120))
+    """Capsule interactive qui reprend ce prérequis, si elle existe."""
 
 
 class PrerequisiteIndicator(Base):
@@ -294,6 +298,8 @@ class Activity(Base, PackContent):
     role: Mapped[str] = mapped_column(String(16))
     difficulty: Mapped[int | None] = mapped_column(Integer)
     input_mode: Mapped[str] = mapped_column(String(8), default="steps")
+    prerequisite_id: Mapped[uuid.UUID | None] = fk("prerequisite.id", nullable=True, ondelete="SET NULL")
+    """Exercice de rappel sur un prérequis d'une classe antérieure (sans compétence du chapitre)."""
     engine_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

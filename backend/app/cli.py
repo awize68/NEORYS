@@ -10,8 +10,21 @@
                                                plongements des passages de cours (recherche RAG)
     python -m app.cli prepare-rephrasings [--provider P] [--model M] [--limit N]
                                                reformulations d'indices préparées par le LLM (à valider)
+    python -m app.cli prepare-capsules [--provider P] [--model M] [--limit N] [--only CODE]
+                                               capsules interactives préparées par le LLM (à valider)
+    python -m app.cli capsules-status [--student tom]
+                                               diagnostic : capsules en base, exercice conseillé à l'élève
+    python -m app.cli demo-capsule [--student tom]
+                                               valide la capsule de démo et amène l'élève au cas qui la déclenche
     python -m app.cli eval-retrieval [--embed E] [--k 3]
                                                mesure la recherche dans le cours du pack (sans base)
+    python -m app.cli ent-demo-links           relie la démo à l'ENT simulé (UAI, classe, identifiants opaques)
+    python -m app.cli xapi-backfill            déclarations xAPI des traces qui n'en ont pas encore
+    python -m app.cli xapi-export [--format jsonl|bkt] [--out f]
+                                               traces xAPI (JSON Lines) ou table pour pyBKT (CSV)
+    python -m app.cli xapi-push                envoie les déclarations au LRS externe (XAPI_LRS_URL)
+    python -m app.cli xapi-forget <identifiant>
+                                               efface les déclarations xAPI d'un élève (droit à l'effacement)
     python -m app.cli eval-corpus [dossier] [--provider P] [--model M] [--strategy S] [--record] [--json f.json]
                                                lecture + extraction sur le corpus data/corpus (vérité terrain)
 
@@ -102,10 +115,26 @@ def main(argv: list[str] | None = None) -> int:
     _llm_args(pr)
     pr.add_argument("--limit", type=int, default=None, help="nombre maximal de reformulations à produire")
     pr.add_argument("--pack", default=None, help="code du pack (défaut : NEORYS_DEFAULT_PACK)")
+    pc = sub.add_parser("prepare-capsules")
+    _llm_args(pc)
+    pc.add_argument("--limit", type=int, default=None, help="nombre maximal de capsules à produire")
+    pc.add_argument("--only", default=None, help="un seul besoin : code d'un prérequis (P3) ou d'une erreur type")
+    pc.add_argument("--pack", default=None, help="code du pack (défaut : NEORYS_DEFAULT_PACK)")
+    for name in ("capsules-status", "demo-capsule"):
+        sub.add_parser(name).add_argument("--student", default="tom", help="identifiant de l'élève (défaut : tom)")
     er = sub.add_parser("eval-retrieval")
     er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     er.add_argument("--k", type=int, default=3)
     er.add_argument("--pack", default=None)
+    sub.add_parser("ent-demo-links")
+    xb = sub.add_parser("xapi-backfill")
+    xb.add_argument("--quiet", action="store_true")
+    xe = sub.add_parser("xapi-export")
+    xe.add_argument("--format", choices=("jsonl", "bkt"), default="jsonl")
+    xe.add_argument("--out", default=None, help="fichier de sortie (défaut : sortie standard)")
+    sub.add_parser("xapi-push")
+    xf = sub.add_parser("xapi-forget")
+    xf.add_argument("username", help="identifiant NEORYS de l'élève")
     args = ap.parse_args(argv)
     if getattr(args, "strategy", None):
         os.environ["EXTRACTION_STRATEGY"] = args.strategy
@@ -230,12 +259,87 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{time.perf_counter() - t0:.0f} s]"))
             print(report.summary())
             print(_usage_line([svc.usage]))
+        elif args.cmd == "prepare-capsules":
+            from sqlalchemy import select
+
+            from app import models as m
+            from app.ai.embeddings import get_embedder
+            from app.llm.provider import LlmService, get_provider
+            from app.packs.loader import pack_from_db
+            from app.services.capsules import prepare_capsules
+
+            code = args.pack or s.default_pack
+            pack_row = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == code))
+            if pack_row is None:
+                print(f"Pack inconnu en base : {code} (python -m app.cli load-pack)")
+                return 1
+            svc = LlmService(get_provider(args.provider, record=args.record, model=args.model), db)
+            print(f"Préparation avec {svc.provider.name}. Sur CPU, compter de 5 à 15 minutes par capsule.")
+            t0 = time.perf_counter()
+            report = prepare_capsules(
+                db, pack_from_db(db, code), pack_row, svc, get_embedder(), limit=args.limit, only=args.only,
+                on_progress=lambda kind, target, row, rep: print(
+                    f"  {target} : {'écartée (' + row.guard + ')' if row.guard else 'à valider'} "
+                    f"[{time.perf_counter() - t0:.0f} s]"))
+            print(report.summary())
+            print(_usage_line([svc.usage]))
+        elif args.cmd in ("capsules-status", "demo-capsule"):
+            from app.services import demo_capsule
+
+            try:
+                lines = (demo_capsule.status if args.cmd == "capsules-status" else demo_capsule.prepare)(
+                    db, args.student)
+            except LookupError as exc:
+                print(exc)
+                return 1
+            print("\n".join(lines))
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 
             report = reset_demo(db)
             print(report.summary())
             print("Base de démonstration prête.")
+        elif args.cmd == "ent-demo-links":
+            from app.services.seed import apply_ent_links
+
+            n = apply_ent_links(db)
+            db.commit()
+            print(f"Démo reliée à l'ENT simulé ({n} identifiant(s) ajouté(s)).")
+        elif args.cmd == "xapi-backfill":
+            from app.services import xapi
+
+            counts = xapi.backfill(db)
+            db.commit()
+            if not args.quiet or any(counts.values()):
+                print(f"Traces xAPI ajoutées : {counts['learning_event']} réponse(s), "
+                      f"{counts['hint_request']} indice(s) ou solution(s), {counts['capsule_result']} capsule(s).")
+        elif args.cmd == "xapi-export":
+            from app.services import xapi
+
+            fn = xapi.export_bkt if args.format == "bkt" else xapi.export_jsonl
+            if args.out:
+                with open(args.out, "w", encoding="utf-8", newline="") as f:
+                    n = fn(db, f)
+                print(f"{n} ligne(s) écrite(s) dans {args.out}", file=sys.stderr)
+            else:
+                fn(db, sys.stdout)
+        elif args.cmd == "xapi-push":
+            from app.services import xapi
+
+            print(f"{xapi.push(db)} déclaration(s) envoyée(s) au LRS.")
+        elif args.cmd == "xapi-forget":
+            from sqlalchemy import select
+
+            from app import models as m
+            from app.services import xapi
+
+            u = db.scalar(select(m.User).where(m.User.username == args.username))
+            if u is None:
+                print(f"Compte inconnu : {args.username}")
+                return 1
+            n = xapi.forget(db, u.id)
+            db.commit()
+            print(f"{n} déclaration(s) xAPI effacée(s) (pseudonyme {xapi.pseudonym(u.id)}).")
         elif args.cmd == "seed-demo":
             from app.services.seed import is_empty, reset_demo
 

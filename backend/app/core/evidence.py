@@ -63,7 +63,7 @@ def evidences_for(
         else:
             kind = "final_answer_only_correct"
         for link in activity.competencies:
-            if link.id in mis_comps:
+            if link.id in mis_comps or factor == 0:  # solution affichée : pas de réussite comptée
                 continue
             f = 1 if link.role == "main" else sec
             out.append(EvidenceItem(link.id, 1, round(w[kind] * f * factor, 3), kind, event_id, session,

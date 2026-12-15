@@ -26,6 +26,8 @@ from app.config import get_settings
 from app.core.hints import LEVEL_LABEL
 from app.db import get_db
 from app.llm.provider import LlmService, get_provider
+from app.services import xapi
+from app.services.capsules import offers as capsule_offers
 from app.services.pipeline import recompute_student
 from app.services.student_view import chapter_summary, course_packs, student_courses, student_progress
 
@@ -55,7 +57,8 @@ def _hint_out(h: m.HintRequest, codes, sess_code: dict) -> dict[str, Any]:
             "level_label": LEVEL_LABEL.get(h.level, str(h.level)), "situation": h.situation,
             "misconception": codes["misconception"].get(h.misconception_id),
             "competency": codes["competency"].get(h.competency_id), "line": h.line, "text": h.text,
-            "rephrased": h.rephrased_text is not None, "steps": h.steps or []}
+            "rephrased": h.rephrased_text is not None, "steps": h.steps or [],
+            "reason": (h.details or {}).get("reason"), "twin": (h.details or {}).get("twin")}
 
 
 def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list[m.Evidence], codes, pack,
@@ -225,9 +228,10 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
                               student_view=user.role == "student")
                    for e in events],
         "hints": {
-            "total": len(hint_rows),
-            "by_level": {lvl: sum(1 for h in hint_rows if h.level == lvl) for lvl in (1, 2, 3, 4)},
-            "by_focus": _hints_by_focus(hint_rows, codes, pack),
+            "total": sum(1 for h in hint_rows if h.level < 5),
+            "by_level": {lvl: sum(1 for h in hint_rows if h.level == lvl) for lvl in (1, 2, 3, 4, 5)},
+            "solutions_shown": sum(1 for h in hint_rows if h.level == 5),
+            "by_focus": _hints_by_focus([h for h in hint_rows if h.level < 5], codes, pack),
             "unsubmitted": [h for a, hs in hints_by_attempt.items() if a not in submitted for h in hs],
             "policy": {"positive_factor": pack.policy.hints.positive_factor,
                        "not_strong_from_level": pack.policy.hints.not_strong_from_level},
@@ -295,6 +299,49 @@ def competency_evidence(student_id: str, competency: str, course: str | None = Q
     }
 
 
+def _capsule_for(db: Session, crs: m.Course, capsule_id: uuid.UUID) -> m.Capsule:
+    cap = db.get(m.Capsule, capsule_id)
+    if cap is None or cap.pack_id != course_pack_row(db, crs).id or cap.status != "validated":
+        raise HTTPException(404, "Capsule inconnue ou pas encore validée par le professeur")
+    return cap
+
+
+@router.get("/{student_id}/capsules/{capsule_id}")
+def capsule(student_id: str, capsule_id: uuid.UUID, course: str | None = Query(None), db: Session = Depends(get_db),
+            user: m.User = Depends(current_user)):
+    """Brique d'une capsule validée, pour le lecteur (frontend/public/capsules/lecteur.html)."""
+    student, crs = _resolve(db, user, student_id, course)
+    cap = _capsule_for(db, crs, capsule_id)
+    done = db.scalars(select(m.CapsuleResult.decision).where(m.CapsuleResult.capsule_id == cap.id,
+                                                             m.CapsuleResult.student_id == student.id)).all()
+    return {"id": str(cap.id), "title": cap.title, "brique": cap.brique, "passages": len(done)}
+
+
+class CapsuleResultIn(BaseModel):
+    payload: dict[str, Any] = Field(description="Message `capsule:resultat` envoyé par le lecteur")
+
+
+@router.post("/{student_id}/capsules/{capsule_id}/results", status_code=201)
+def capsule_result(student_id: str, capsule_id: uuid.UUID, body: CapsuleResultIn, course: str | None = Query(None),
+                   db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Fin de capsule : le résultat est gardé tel quel (immuable) ; le recommandeur en tient compte."""
+    from app.services.capsules import record_result
+
+    student, crs = _resolve(db, user, student_id, course)
+    if user.id != student.id:
+        raise HTTPException(403, "Seul l'élève enregistre le résultat de sa capsule")
+    cap = _capsule_for(db, crs, capsule_id)
+    try:
+        row = record_result(db, cap, student, crs, body.payload)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    db.add(m.AuditLog(actor=f"user:{user.username}", action="capsule_result.create", object_type="capsule_result",
+                      object_id=row.id, details={"capsule": cap.code, "decision": row.decision}))
+    db.commit()
+    return {"id": str(row.id), "decision": row.decision, "next_review": row.next_review,
+            "help_requested": row.help_requested}
+
+
 class AttemptIn(BaseModel):
     activity: str = Field(description="Code de l'activité (E10, V01...)")
     steps: list[str] | None = None
@@ -339,6 +386,7 @@ def submit_attempt(student_id: str, body: AttemptIn, course: str | None = Query(
     db.add(ev)
     db.flush()
     recompute_student(db, student.id, crs.id, pack)
+    xapi.record_event(db, ev)
     db.add(m.AuditLog(actor=f"user:{user.username}", action="learning_event.create", object_type="learning_event",
                       object_id=ev.id, details={"activity": act.id}))
     db.commit()
@@ -395,12 +443,57 @@ def next_activity(student_id: str, course: str | None = Query(None), db: Session
         diag = db.get(m.Diagnostic, r.diagnostic_id) if r.diagnostic_id else None
         recos.append(OpenRemediation(r.action, code(m.Misconception, diag.misconception_id) if diag else None,
                                      code(m.Activity, r.activity_id), code(m.Intervention, r.intervention_id),
-                                     r.rationale or ""))
-    step = next_step(pack, mastery, done, recos)
+                                     r.rationale or "", started=r.status == "presented"))
+    setbacks, prereq_results = _recent_setbacks_and_prerequisites(db, pack, pack_row, student.id, crs.id)
+    offers, capsule_today = capsule_offers(db, pack_row, student.id, crs.id)
+    step = next_step(pack, mastery, done, recos, setbacks=setbacks, prereq_results=prereq_results,
+                     capsules=offers, capsule_today=capsule_today)
     act = pack.activities.get(step.activity) if step.activity else None
-    out = {"kind": step.kind, "activity": step.activity, "title": act.title if act else None,
-           "statement": act.statement if act else None, "why": step.student_message}
+    out = {"kind": step.kind, "activity": step.activity, "title": act.title if act else step.capsule_title,
+           "statement": act.statement if act else None, "why": step.student_message, "capsule": step.capsule}
     if user.role != "student":
         out |= {"competency": step.competency, "misconception": step.misconception, "rule": step.rule,
-                "rationale": step.rationale, "alternatives": step.alternatives}
+                "rationale": step.rationale, "alternatives": step.alternatives, "prerequisite": step.prerequisite}
     return out
+
+
+def _recent_setbacks_and_prerequisites(db: Session, pack, pack_row, student_id, course_id) -> \
+        tuple[dict[str, int], dict[str, list[bool]]]:
+    """Pour le recommandeur : erreurs parmi les dernières preuves de chaque compétence (fenêtre de la politique
+    de maîtrise), et résultats des rappels de prérequis dans l'ordre (réussi sans indice décisif ou non), capsules
+    de prérequis terminées comprises."""
+    from app.services.capsules import prerequisite_results
+    from app.services.pipeline import hint_usage
+
+    pack_id = pack_row.id
+
+    comp_code = dict(db.execute(select(m.Competency.id, m.Competency.code)
+                                .where(m.Competency.pack_id == pack_id)).all())
+    per_comp: dict[str, list[int]] = {}
+    for cid, pol in db.execute(select(m.Evidence.competency_id, m.Evidence.polarity)
+                               .join(m.LearningEvent, m.LearningEvent.id == m.Evidence.event_id)
+                               .where(m.Evidence.student_id == student_id, m.LearningEvent.course_id == course_id)
+                               .order_by(m.Evidence.sequence)):
+        if cid in comp_code:
+            per_comp.setdefault(comp_code[cid], []).append(pol)
+    window = pack.policy.window
+    setbacks = {c: sum(1 for p in pols[-window:] if p < 0) for c, pols in per_comp.items()}
+
+    prereq_acts = {a.id: a.prerequisite for a in pack.activities.values() if a.prerequisite}
+    timed: list[tuple[Any, str, bool]] = prerequisite_results(db, pack_row, student_id, course_id)
+    if prereq_acts:
+        hints = hint_usage(db, student_id, course_id)
+        rows = db.execute(select(m.LearningEvent, m.Activity.code, m.ResponseAnalysis.core_correct)
+                          .join(m.Activity, m.Activity.id == m.LearningEvent.activity_id)
+                          .join(m.ResponseAnalysis, m.ResponseAnalysis.event_id == m.LearningEvent.id)
+                          .where(m.LearningEvent.student_id == student_id, m.LearningEvent.course_id == course_id,
+                                 m.Activity.pack_id == pack_id, m.Activity.code.in_(list(prereq_acts)))
+                          .order_by(m.LearningEvent.occurred_at))
+        for ev, code, ok in rows:
+            attempt = (ev.client_meta or {}).get("attempt_id")
+            level = hints.get((str(attempt), ev.activity_id), (0, 0))[0] if attempt else 0
+            timed.append((ev.occurred_at, prereq_acts[code], bool(ok) and not pack.policy.assisted(level)))
+    results: dict[str, list[bool]] = {}
+    for _, p, ok in sorted(timed, key=lambda x: x[0]):
+        results.setdefault(p, []).append(ok)
+    return setbacks, results

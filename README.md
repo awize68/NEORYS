@@ -18,6 +18,8 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Module 2 : import, extraction IA, validation enseignante, évaluation | [docs/06-analyse-des-ressources.md](docs/06-analyse-des-ressources.md) |
 | Espace élève : progression par chapitre, résumé de cours vérifié par SymPy | [docs/07-espace-eleve.md](docs/07-espace-eleve.md) |
 | Tuteur : vérification ligne par ligne et indices progressifs, sans donner la solution | [docs/08-tuteur-indices.md](docs/08-tuteur-indices.md) |
+| Capsules interactives toutes matières : 6 étapes, catalogue de gestes, préparées par l'IA, relues dans « À valider », proposées seulement dans les cas opportuns | [docs/10-capsules-interactives.md](docs/10-capsules-interactives.md) |
+| Connexion par l'ENT (Keycloak, GAR), comptes créés sans saisie, traces xAPI pour un futur modèle BKT | [docs/11-connexion-ent-et-traces-xapi.md](docs/11-connexion-ent-et-traces-xapi.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |
@@ -72,6 +74,10 @@ cd ~/neorys
 La configuration est dans `backend/.env` (copié de [backend/.env.example](backend/.env.example)) : base sur `localhost`, `LLM_PROVIDER=ollama`, `OLLAMA_BASE_URL`. Depuis Windows, ouvrir `http://<IP de la VM>:5173` (`hostname -I` dans la VM).
 
 **Mémoire.** Mesuré sur la démo : PostgreSQL environ 130 Mo, l'API environ 140 Mo (un peu plus pendant la lecture d'un PDF), le serveur de développement Vite environ 210 Mo, soit **moins de 0,5 Go pour NEORYS**, plus le système de la VM (environ 0,5 Go pour Ubuntu Server, 2 Go avec un bureau). Une VM de 3 à 4 Go suffit donc ; la mémoire rendue à Windows profite au modèle, qui occupe environ 7 Go avec `qwen3.5:9b` (3 à 4 Go avec `qwen3:4b`).
+
+### Connexion par l'ENT (Keycloak)
+
+Dans un deuxième terminal, `./scripts/keycloak-dev.sh` télécharge Keycloak (une fois), configure `backend/.env` et lance un ENT simulé (comptes fictifs, mot de passe `demo`). Relancer ensuite `./scripts/dev.sh` : l'écran de connexion propose « Se connecter avec l'ENT ». Détails, branchement d'un vrai ENT ou du GAR, et traces xAPI : [docs/11](docs/11-connexion-ent-et-traces-xapi.md).
 
 ### Où tourne Ollama ?
 
@@ -166,12 +172,12 @@ Sur un portable sans carte graphique dédiée (une puce Intel UHD n'est pas util
 
 Avec 14 Go de RAM partagés entre Windows, Docker (WSL2) et PostgreSQL, fermer les applications lourdes pendant une analyse, et passer à `qwen3:4b` si la machine sature (`OLLAMA_MODEL=qwen3:4b`). On peut plafonner la mémoire de WSL2 dans `%UserProfile%\.wslconfig` (`[wsl2]` puis `memory=6GB`) pour en laisser à Ollama.
 
-**Ce qui change avec un petit modèle.** Le mode « thinking » de Qwen3 est désactivé (`OLLAMA_THINK=false`) et le contexte fixé à 8192 jetons. L'extraction est **découpée** : le document est coupé en le moins de morceaux possible (un seul jusqu'à 8 000 caractères) et chaque morceau est interrogé quatre fois (objectifs, compétences et prérequis ; définitions et notions ; erreurs types ; méthodes, exemples et exercices), avec un schéma JSON restreint passé à Ollama. Une réponse qui ne respecte pas le schéma est renvoyée au modèle avec la liste des erreurs, deux fois au plus ; si elle reste invalide, ce morceau est sauté et signalé. Le cours de démonstration demande 4 appels, le corpus complet 40. Sur CPU, compter **une à trois minutes par appel** (ordre de grandeur, à mesurer sur votre machine) : l'analyse tourne en tâche de fond et l'écran affiche « appel 2 sur 4 », le temps écoulé et le temps restant estimé. `LLM_TIMEOUT_SECONDS` (600 par défaut) borne la durée d'un appel.
+**Ce qui change avec un petit modèle.** Le mode « thinking » de Qwen3 est désactivé (`OLLAMA_THINK=false`) et le contexte fixé à 8192 jetons. L'extraction est **découpée** : le document est coupé en le moins de morceaux possible (un seul jusqu'à 8 000 caractères) et chaque morceau est interrogé quatre fois (objectifs, compétences et prérequis ; définitions et notions ; erreurs types ; méthodes, exemples et exercices), avec un schéma JSON restreint passé à Ollama. Une réponse qui ne respecte pas le schéma est renvoyée au modèle avec la liste des erreurs, deux fois au plus ; si elle reste invalide, ce morceau est sauté et signalé. Le cours de démonstration demande 4 appels, le corpus complet 40. Sur CPU, compter **plusieurs minutes par appel** (mesuré avec `qwen3.5:9b` sur un portable sans carte graphique : 910 s pour les 4 appels du cours de démo) : l'analyse tourne en tâche de fond et l'écran affiche « appel 2 sur 4 », le temps écoulé et le temps restant estimé. `LLM_TIMEOUT_SECONDS` (1800 par défaut) borne la durée d'un appel.
 
 **Aller plus vite sur CPU.**
 - **Cache** : une réponse valide est gardée (`backend/var/llm_cache`), repérée par le modèle, le prompt et le texte du morceau. Relancer l'analyse, réimporter le même document ou refaire une évaluation ne rappelle pas le modèle (`--no-cache` pour forcer, `LLM_CACHE=false` pour désactiver).
 - **Préfixe commun** : consigne, référentiel et document sont en tête du prompt, la demande propre à chaque groupe à la fin. Les quatre appels d'un morceau commencent donc par le même texte et Ollama ne le recalcule pas : garder `OLLAMA_NUM_PARALLEL=1` (défaut) et ne pas changer `OLLAMA_NUM_CTX` entre deux analyses, ce qui rechargerait le modèle. Mesuré sur un serveur simulé : environ 37 % de jetons à calculer en moins sur le corpus (15 800 au lieu de 25 200), 4 appels au lieu de 6 pour le cours de démo ([docs/06](docs/06-analyse-des-ressources.md)).
-- **Réponses courtes** : 1 536 jetons au plus par appel (`OLLAMA_NUM_PREDICT` pour changer), ce qui coupe un modèle qui boucle ; une réponse tronquée n'est pas relancée.
+- **Réponses plafonnées** : 3 072 jetons au plus par appel (`OLLAMA_NUM_PREDICT` pour changer), ce qui coupe un modèle qui boucle. Une réponse coupée n'est pas relancée : ses éléments complets sont gardés et l'évaluation le signale.
 - **Réflexion coupée et contrôlée** : `think: false` est envoyé à chaque appel ; si le modèle renvoie malgré tout un raisonnement, `eval-extraction` affiche un avertissement. La ligne « Appels : … jetons envoyés …, reçus … » en fin d'évaluation donne le coût réel sur votre machine.
 - **Un seul appel par document** (option) : `EXTRACTION_STRATEGY=single` avec `OLLAMA_NUM_CTX=16384`. Le document n'est lu qu'une fois, mais toute la réponse (une cinquantaine d'éléments) sort d'un bloc : plus fragile avec un 9B. À comparer chez vous : `eval-extraction --provider ollama --strategy single` puis `--strategy focused`.
 

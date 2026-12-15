@@ -16,6 +16,7 @@ fi
 cd "$ROOT/backend"
 .venv/bin/alembic upgrade head
 .venv/bin/python -m app.cli seed-demo --if-empty
+.venv/bin/python -m app.cli xapi-backfill --quiet   # traces xAPI des traces enregistrées avant leur mise en place
 
 pids=()
 cleanup() { kill "${pids[@]}" 2>/dev/null || true; wait 2>/dev/null || true; }

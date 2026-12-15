@@ -1,0 +1,80 @@
+{
+  "slug": "francais",
+  "id_besoin": "FR-5-GRAM-ACCORD-SV-01",
+  "statut": "propose",
+  "niveau": "5e",
+  "matiere": "Français",
+  "couleur": "#B5381F",
+  "chapitre": "Grammaire : la phrase",
+  "besoin": "Accord sujet-verbe",
+  "titre": "Avec qui le verbe s'accorde-t-il ?",
+  "diagnostic": "L'élève accorde le verbe avec le nom le plus proche au lieu de son sujet, surtout quand le sujet est éloigné, placé après le verbe ou multiple.",
+  "objectif": "trouver le vrai sujet d'un verbe, même loin ou inversé, et accorder le verbe avec lui.",
+  "duree_min": 8,
+  "erreurs": {
+    "nom_proche": "accorder avec le sujet, pas avec le nom le plus proche",
+    "sujet_inverse": "le sujet peut être placé après le verbe",
+    "sujet_multiple": "deux sujets reliés par « et » donnent un pluriel",
+    "complement": "un complément (de temps, de lieu, d'objet) n'est jamais le sujet",
+    "conjugaison": "revoir la terminaison du verbe"
+  },
+  "situation": {
+    "titre": "Qui a raison ?",
+    "texte": "Fatou et Koffi complètent la même phrase : « Les élèves de la classe de Madame Diallo (préparer) une fête. »",
+    "question": "Quelle phrase est correcte ?",
+    "choix": [
+      {"nom": "Fatou", "dit": "… Madame Diallo prépare une fête.", "correct": false, "err": "nom_proche", "explication": "elle accorde avec « Madame Diallo », le nom juste avant le verbe. Mais ce n'est pas Madame Diallo qui prépare."},
+      {"nom": "Koffi", "dit": "… Madame Diallo préparent une fête.", "correct": true, "explication": "il se demande qui prépare : « les élèves ». C'est un pluriel, donc « préparent »."}
+    ]
+  },
+  "methode": {
+    "titre": "Trois réflexes pour trouver le sujet",
+    "regles": [
+      {"titre": "Je trouve le verbe conjugué", "texte": "C'est le mot qui change quand je mets la phrase au passé ou au futur.", "exemple": "préparent → préparaient"},
+      {"titre": "Je pose la question « Qui est-ce qui … ? »", "texte": "La réponse est le sujet, même s'il est loin du verbe ou placé après lui.", "exemple": "Qui est-ce qui prépare ? → les élèves"},
+      {"titre": "Je remplace le sujet par un pronom", "texte": "il, elle, ils, elles, nous, vous : le pronom donne la terminaison.", "exemple": "les élèves = ils → préparent"}
+    ],
+    "habitudes": [
+      {"titre": "Je souligne", "texte": "Je souligne le verbe et j'entoure son sujet avant d'écrire la terminaison."},
+      {"titre": "Je me méfie du voisin", "texte": "Le nom collé au verbe n'est pas forcément son sujet."},
+      {"titre": "Je relis à l'envers", "texte": "Je relis en partant du verbe pour remonter jusqu'au sujet."}
+    ]
+  },
+  "demonstration": {
+    "titre": "Regarde la méthode au tableau",
+    "sujet": "Accorder le verbe : « Les enfants du quartier (jouer) au football. »",
+    "etapes": [
+      {"ligne": "Les enfants du quartier [[jou…]] au football.", "dit": "Réflexe 1 : le verbe conjugué est « jouer »."},
+      {"ligne": "Qui est-ce qui joue ? → [[Les enfants du quartier]]", "dit": "Réflexe 2 : je pose la question. Le sujet est tout le groupe.",
+       "prevoir": {"q": "Quel mot commande l'accord ?", "options": [{"t": "quartier, le plus proche"}, {"t": "enfants, le nom principal du groupe", "ok": true}]}},
+      {"ligne": "Les [[enfants]] du quartier = [[ils]]", "dit": "Réflexe 3 : « du quartier » précise de quels enfants on parle. Le groupe se remplace par « ils »."},
+      {"ligne": "Les enfants du quartier [[jouent]] au football.", "dit": "Ils jouent : terminaison -ent.",
+       "prevoir": {"q": "Quelle terminaison ?", "options": [{"t": "joue"}, {"t": "jouent", "ok": true}, {"t": "jous"}]}}
+    ]
+  },
+  "activites": [
+    {"type": "reperer", "consigne": "Touche le sujet du verbe souligné.", "err": "complement",
+     "items": [
+       {"texte": "[[Les cahiers]] de <<mon|nom_proche>> <<frère|nom_proche>> {{traînent}} sur la table.", "pieges": {"nom_proche": "« frère » est le nom le plus proche, mais ce sont les cahiers qui traînent."}, "expl": "Qui est-ce qui traîne ? Les cahiers : ils traînent."},
+       {"texte": "Dans <<le|sujet_inverse>> <<ciel|sujet_inverse>> {{volent}} [[des oiseaux]].", "pieges": {"sujet_inverse": "Le ciel ne vole pas ! Le sujet est ici placé après le verbe."}, "expl": "Qui est-ce qui vole ? Des oiseaux : ils volent."},
+       {"texte": "Chaque <<matin|complement>>, [[ma grand-mère]] {{prépare}} le <<café|complement>>.", "expl": "Qui est-ce qui prépare ? Ma grand-mère : elle prépare."}
+     ]},
+    {"type": "completer", "consigne": "Choisis la bonne forme du verbe.", "err": "conjugaison",
+     "items": [
+       {"avant": "Le chef des pêcheurs", "apres": "la pirogue.", "options": [{"t": "répare", "ok": true}, {"t": "réparent", "err": "nom_proche"}], "expl": "Qui est-ce qui répare ? Le chef (il), pas les pêcheurs."},
+       {"avant": "Où", "apres": "tes parents ce soir ?", "options": [{"t": "vont", "ok": true}, {"t": "va", "err": "sujet_inverse"}], "expl": "Le sujet « tes parents » est après le verbe : ils vont."},
+       {"avant": "Toi et moi", "apres": "demain matin.", "options": [{"t": "partons", "ok": true}, {"t": "partez", "err": "sujet_multiple"}, {"t": "part", "err": "sujet_multiple"}], "expl": "Toi et moi = nous : nous partons."}
+     ]}
+  ],
+  "quiz": [
+    {"q": "Les fruits de cet arbre … sucrés.", "options": [{"t": "sont", "ok": true}, {"t": "est", "err": "nom_proche"}], "expl": "Qui est-ce qui est sucré ? Les fruits (ils) : sont."},
+    {"q": "Sur la place … les musiciens.", "options": [{"t": "joue", "err": "sujet_inverse"}, {"t": "jouent", "ok": true}], "expl": "Le sujet « les musiciens » est après le verbe : ils jouent."},
+    {"q": "Quel est le sujet dans « Chaque soir, mon oncle écoute la radio » ?", "options": [{"t": "Chaque soir", "err": "complement"}, {"t": "mon oncle", "ok": true}, {"t": "la radio", "err": "complement"}], "expl": "Qui est-ce qui écoute ? Mon oncle. « Chaque soir » dit quand, « la radio » dit quoi."},
+    {"q": "Ton frère et toi … en retard.", "options": [{"t": "êtes", "ok": true}, {"t": "sont", "err": "sujet_multiple"}, {"t": "es", "err": "sujet_multiple"}], "expl": "Ton frère et toi = vous : vous êtes."},
+    {"q": "La liste des invités … longue.", "options": [{"t": "est", "ok": true}, {"t": "sont", "err": "nom_proche"}], "expl": "C'est la liste qui est longue : elle est."}
+  ],
+  "retenir": ["Le verbe s'accorde avec son sujet, pas avec le nom le plus proche.", "« Qui est-ce qui … ? » devant le verbe donne le sujet, même s'il est loin ou après le verbe.", "Deux sujets reliés par « et » font un pluriel : toi et moi = nous."],
+  "question_reformulation": "Explique à un camarade comment trouver le sujet d'un verbe.",
+  "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4},
+  "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}
+}

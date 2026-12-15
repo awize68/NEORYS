@@ -66,6 +66,10 @@ class Prerequisite(_Base):
     description: str = ""
     indicators: list[str] = Field(default_factory=list)
     external_competency_ref: str | None = None
+    level: str | None = None
+    """Classe où la compétence est enseignée (« 5e », « 4e »…) : le recommandeur remonte vers elle."""
+    capsule: str | None = None
+    """Capsule interactive qui reprend ce prérequis (data/capsules/<id>.json), si elle existe."""
 
 
 class Competency(_Base):
@@ -131,6 +135,9 @@ class Activity(_Base):
     role: str = "practice"
     discriminates: list[str] = Field(default_factory=list)
     input_mode: str = "steps"
+    prerequisite: str | None = None
+    """Exercice de rappel sur un prérequis d'une classe antérieure (prerequisites.yaml). Il ne porte aucune
+    compétence du chapitre : il ne change ni la maîtrise, ni les diagnostics, ni la fiche élève."""
     # Questions d'évaluation uniquement
     points: float | None = None
     rubric: list[dict[str, Any]] = Field(default_factory=list)
@@ -211,9 +218,18 @@ class Assessment(_Base):
     items: list[Activity]
 
 
+class SolutionAccess(_Base):
+    """Quand l'élève peut afficher la solution rédigée (porte de sortie contre le découragement)."""
+
+    after_all_hints: bool = True
+    after_errors_on_same_line: int | None = 3
+    after_minutes_without_progress: float | None = 6
+
+
 class HintPolicy(_Base):
     positive_factor: dict[int, float] = Field(default_factory=lambda: {0: 1.0})
     not_strong_from_level: int = 99
+    solution: SolutionAccess = Field(default_factory=SolutionAccess)
 
 
 class MasteryPolicy(_Base):
@@ -260,6 +276,11 @@ class Pack(BaseModel):
     def items(self) -> dict[str, Activity]:
         """Questions d'évaluation, indexées par code (A1-Q1…)."""
         return {it.id: it for a in self.assessments.values() for it in a.items}
+
+    def misconceptions_for(self, act: Activity) -> dict[str, Misconception]:
+        """Erreurs types à rechercher dans une réponse. Aucune pour un rappel de prérequis : une lacune de
+        5e ou de 4e n'ouvre pas de diagnostic du chapitre (la fiche élève et le tableau de bord n'en dépendent pas)."""
+        return {} if act.prerequisite else self.misconceptions
 
     def activity_or_item(self, code: str) -> Activity:
         if code in self.activities:

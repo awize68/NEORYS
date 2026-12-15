@@ -2,6 +2,8 @@
 from app.models.base import Base
 from app.models.learning import (
     AuditLog,
+    Capsule,
+    CapsuleResult,
     CompetencyMastery,
     CompetencyMasteryHistory,
     Diagnostic,
@@ -16,8 +18,18 @@ from app.models.learning import (
     ResponseAnalysis,
     StudentProfile,
     Validation,
+    XapiStatement,
 )
-from app.models.organization import Course, CoursePack, Group, GroupMember, Institution, LearningSession, User
+from app.models.organization import (
+    Course,
+    CoursePack,
+    ExternalIdentity,
+    Group,
+    GroupMember,
+    Institution,
+    LearningSession,
+    User,
+)
 from app.models.referential import (
     Activity,
     ActivityCompetency,

@@ -7,15 +7,18 @@ import { Loading } from "./components/ui";
 import "./index.css";
 import { AuthProvider, homePath, useAuth } from "./lib/auth";
 import Admin from "./pages/Admin";
+import { StudentCapsulePage, TeacherCapsulePage } from "./pages/CapsulePage";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
 import Exercise from "./pages/Exercise";
 import RephrasingsPage from "./pages/Rephrasings";
+import EntCallback from "./pages/EntCallback";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
 import ResourcesPage from "./pages/Resources";
+import ReviewQueuePage from "./pages/ReviewQueue";
 import Sandbox from "./pages/Sandbox";
 import StudentPage from "./pages/StudentPage";
 
@@ -46,6 +49,7 @@ createRoot(document.getElementById("root")!).render(
         <BrowserRouter>
           <Routes>
             <Route path="/connexion" element={<Login />} />
+            <Route path="/connexion/ent" element={<EntCallback />} />
             <Route element={<Protected />}>
               <Route path="/" element={<Home />} />
               <Route path="/cours/:courseCode" element={<Dashboard />} />
@@ -53,8 +57,11 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/moi" element={<MyProgress />} />
               <Route path="/moi/exercices" element={<StudentPage self />} />
               <Route path="/moi/chapitres/:packCode" element={<ChapterSummaryPage />} />
+              <Route path="/moi/capsules/:capsuleId" element={<StudentCapsulePage />} />
+              <Route path="/cours/:courseCode/capsules/:capsuleId" element={<TeacherCapsulePage />} />
               <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
               <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
+              <Route path="/cours/:courseCode/a-valider" element={<ReviewQueuePage />} />
               <Route path="/referentiel" element={<ReferentialPage />} />
               <Route path="/referentiel/reformulations" element={<RephrasingsPage />} />
               <Route path="/essai" element={<Practice />} />

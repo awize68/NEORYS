@@ -38,7 +38,10 @@ export default function RephrasingsPage() {
   const decide = useMutation({
     mutationFn: (b: { id: string; decision: "validate" | "modify" | "reject"; text?: string }) =>
       api(`/api/packs/${PACK}/rephrasings/${b.id}/decision`, { method: "POST", body: JSON.stringify(b) }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["rephrasings"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["rephrasings"] });
+      void qc.invalidateQueries({ queryKey: ["review-queue"] });
+    },
   });
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;

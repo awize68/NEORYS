@@ -1,6 +1,15 @@
 // Client HTTP minimal de l'API NEORYS. Le jeton est conservé dans le stockage local du navigateur.
 
 const TOKEN_KEY = "neorys.token";
+const LOGOUT_KEY = "neorys.logout";
+
+/** Après une connexion par l'ENT : adresse de déconnexion de Keycloak (ferme aussi la session ENT, indispensable
+ * sur un poste partagé de la salle informatique). */
+export const ssoLogoutStore = {
+  get: () => localStorage.getItem(LOGOUT_KEY),
+  set: (u: string) => localStorage.setItem(LOGOUT_KEY, u),
+  clear: () => localStorage.removeItem(LOGOUT_KEY),
+};
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
@@ -163,6 +172,29 @@ export interface HintTrace {
   text: string;
   rephrased: boolean;
   steps: string[];
+  reason?: string | null;
+  twin?: string | null;
+}
+
+export interface SolutionState {
+  available: boolean;
+  reason: string | null;
+  shown: boolean;
+}
+
+export interface SolutionOut {
+  solution: {
+    statement: string;
+    lines: { text: string; comment: string | null }[];
+    solution: string | null;
+    number_line: NumberLine | null;
+    context_answer: number | null;
+    check: WorkedExampleOut["check"];
+    verified_by: string;
+  };
+  twin: { code: string; title: string; statement: string } | null;
+  attempt: { count: number; max_level: number; factor: number; assisted: boolean; solution_shown: boolean };
+  message: string;
 }
 
 export interface CounterCheck {
@@ -184,7 +216,7 @@ export interface CourseSource {
 
 /** Exercice suivant conseillé (recommandation déterministe, app/core/recommender.py). */
 export interface NextActivity {
-  kind: "remediation" | "progress" | "teacher" | "done";
+  kind: "remediation" | "prerequisite" | "capsule" | "confidence" | "progress" | "teacher" | "done";
   activity: string | null;
   title: string | null;
   statement: string | null;
@@ -194,7 +226,28 @@ export interface NextActivity {
   rule?: string;
   rationale?: string;
   alternatives?: string[] | null;
+  prerequisite?: string | null;
+  /** Capsule interactive proposée (kind « capsule ») : `activity` est alors vide. */
+  capsule?: string | null;
 }
+
+/** Capsule interactive : résumé pour l'enseignant (liste, file « À valider »). */
+export interface CapsuleSummary {
+  id: string;
+  code: string;
+  title: string;
+  status: "proposed" | "validated" | "rejected";
+  origin: "ai" | "pack";
+  guard: string | null;
+  target: { kind: "prerequisite" | "misconception"; code: string; label: string; level: string | null };
+  objective: string | null;
+  activities: string[];
+  questions: number;
+  students: number;
+}
+
+/** Brique d'une capsule, lue par le lecteur (public/capsules/lecteur.html). */
+export type Brique = Record<string, unknown>;
 
 /** Réponse de l'orchestrateur à une question libre (POST /api/tutor/ask). */
 export interface AskReply {
@@ -227,7 +280,8 @@ export interface HintOut {
     example?: WorkedExampleOut | null;
     sources?: CourseSource[];
   };
-  attempt?: { count: number; max_level: number; factor: number; assisted: boolean };
+  attempt?: { count: number; max_level: number; factor: number; assisted: boolean; solution_shown?: boolean };
+  solution?: SolutionState;
 }
 
 export interface LineCheck {
@@ -237,12 +291,16 @@ export interface LineCheck {
   correct: boolean;
   message: string;
   hint_available: boolean;
+  progress: { ok: number; total: number; text: string };
+  wrong_line: number | null;
+  solution?: SolutionState;
   engine: string;
 }
 
 export interface HintSummary {
   total: number;
   by_level: Record<string, number>;
+  solutions_shown: number;
   by_focus: { code: string; kind: string; label: string; count: number; max_level: number; attempts: number }[];
   unsubmitted: HintTrace[];
   policy: { positive_factor: Record<string, number>; not_strong_from_level: number };

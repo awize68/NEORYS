@@ -1,0 +1,86 @@
+{
+  "slug": "inequations",
+  "id_besoin": "maths-equations-inequations-1:M02",
+  "cible": {"pack": "maths-equations-inequations-1", "type": "misconception", "code": "M02"},
+  "statut": "propose",
+  "niveau": "3e",
+  "matiere": "Mathématiques",
+  "couleur": "#0B7F6B",
+  "chapitre": "Équations et inéquations du premier degré",
+  "besoin": "Diviser une inéquation par un nombre négatif",
+  "titre": "Quand le sens de l'inégalité change-t-il ?",
+  "diagnostic": "L'élève divise les deux membres d'une inéquation par un nombre négatif sans changer le sens de l'inégalité : −2x < 6 devient x < −3 au lieu de x > −3.",
+  "objectif": "savoir quand le sens d'une inégalité change, et le vérifier avec une valeur.",
+  "duree_min": 8,
+  "erreurs": {
+    "sens_garde": "diviser par un négatif sans changer le sens",
+    "sens_change_a_tort": "changer le sens alors qu'on divise par un positif",
+    "signe_quotient": "se tromper de signe en divisant",
+    "verification": "tester une valeur pour vérifier"
+  },
+  "situation": {
+    "titre": "Qui a raison ?",
+    "texte": "Sami et Inès résolvent la même inéquation : −2x > 6.",
+    "question": "Qui a trouvé les bonnes solutions ?",
+    "choix": [
+      {"nom": "Sami", "dit": "x > −3", "correct": false, "err": "sens_garde", "explication": "il divise par −2 comme dans une équation et garde le sens. Testons x = 0 : −2 × 0 = 0, et 0 > 6 est faux. Pourtant 0 > −3 : sa réponse contient des nombres qui ne conviennent pas."},
+      {"nom": "Inès", "dit": "x < −3", "correct": true, "explication": "elle divise par −2, un nombre négatif, donc elle change le sens. Test avec x = −4 : −2 × (−4) = 8, et 8 > 6 est vrai."}
+    ]
+  },
+  "methode": {
+    "titre": "Trois réflexes pour diviser une inéquation",
+    "regles": [
+      {"titre": "Par un nombre positif", "texte": "Le sens de l'inégalité ne change pas.", "exemple": "3x < 12 donne x < 4"},
+      {"titre": "Par un nombre négatif", "texte": "Le sens de l'inégalité change : < devient >, ⩽ devient ⩾.", "exemple": "−3x < 12 donne x > −4"},
+      {"titre": "Je teste une valeur", "texte": "Je prends un nombre de ma réponse et je vérifie qu'il convient dans l'inéquation de départ.", "exemple": "x = 0 ?"}
+    ],
+    "habitudes": [
+      {"titre": "Je regarde le signe", "texte": "Avant de diviser, j'entoure le nombre devant x et je regarde son signe."},
+      {"titre": "Je retourne le symbole", "texte": "S'il est négatif, j'écris tout de suite le symbole retourné, avant de calculer."},
+      {"titre": "Je vérifie", "texte": "Un nombre test à la fin : si ça ne marche pas, le sens est sans doute faux."}
+    ]
+  },
+  "demonstration": {
+    "titre": "Regarde la méthode au tableau",
+    "sujet": "Résoudre −3x + 4 ⩾ 19",
+    "etapes": [
+      {"ligne": "−3x + 4 ⩾ 19", "dit": "D'abord, on isole le terme en x : on enlève 4 des deux côtés. Ajouter ou enlever ne change jamais le sens."},
+      {"ligne": "[[−3x]] ⩾ 15", "dit": "On a enlevé 4 des deux côtés : 19 − 4 = 15. Il reste à diviser par −3, un nombre négatif.",
+       "prevoir": {"q": "On enlève 4 des deux côtés. Qu'obtient-on ?", "options": [{"t": "−3x ⩾ 15", "ok": true}, {"t": "−3x ⩾ 23"}, {"t": "−3x ⩽ 15"}]}},
+      {"ligne": "x [[⩽]] 15 ÷ (−3)", "dit": "On divise par un nombre négatif : le sens change, ⩾ devient ⩽.",
+       "prevoir": {"q": "On divise par −3. Que devient le symbole ⩾ ?", "options": [{"t": "Il reste ⩾"}, {"t": "Il devient ⩽", "ok": true}, {"t": "Il devient ="}]}},
+      {"ligne": "x ⩽ −5", "dit": "Les solutions sont tous les nombres inférieurs ou égaux à −5.",
+       "prevoir": {"q": "Combien fait 15 ÷ (−3) ?", "options": [{"t": "5"}, {"t": "−5", "ok": true}, {"t": "−18"}]}},
+      {"ligne": "Test : x = −6", "dit": "On vérifie avec −6, qui est bien inférieur à −5 : −3 × (−6) + 4 = 18 + 4 = 22, et 22 ⩾ 19 est vrai. La réponse tient."}
+    ]
+  },
+  "activites": [
+    {"type": "trier", "consigne": "On divise chaque inéquation pour isoler x. Le sens de l'inégalité change-t-il ?", "err": "sens_garde",
+     "categories": [{"id": "change", "nom": "Le sens change"}, {"id": "reste", "nom": "Le sens reste"}],
+     "elements": [
+       {"t": "−4x < 20", "cat": "change", "err": "sens_garde", "pourquoi": "On divise par −4, négatif."},
+       {"t": "5x ⩾ −15", "cat": "reste", "err": "sens_change_a_tort", "indice": "Regarde le nombre par lequel on divise, pas le nombre de droite.", "pourquoi": "On divise par 5, positif : le −15 ne change rien."},
+       {"t": "−x > 7", "cat": "change", "err": "sens_garde", "indice": "−x, c'est −1 × x.", "pourquoi": "On divise par −1, négatif."},
+       {"t": "2x ⩽ 8", "cat": "reste", "pourquoi": "On divise par 2, positif."},
+       {"t": "−6x ⩾ −12", "cat": "change", "err": "sens_garde", "pourquoi": "On divise par −6, négatif."},
+       {"t": "3x > −9", "cat": "reste", "err": "sens_change_a_tort", "pourquoi": "On divise par 3, positif."}
+     ]},
+    {"type": "completer", "consigne": "Choisis la bonne fin de résolution.", "err": "sens_garde",
+     "items": [
+       {"avant": "−4x < 20 donc", "apres": "", "options": [{"t": "x > −5", "ok": true}, {"t": "x < −5", "err": "sens_garde"}, {"t": "x > 5", "err": "signe_quotient"}], "expl": "On divise par −4 : le sens change, et 20 ÷ (−4) = −5."},
+       {"avant": "6x ⩾ −18 donc", "apres": "", "options": [{"t": "x ⩾ −3", "ok": true}, {"t": "x ⩽ −3", "err": "sens_change_a_tort"}, {"t": "x ⩾ 3", "err": "signe_quotient"}], "expl": "On divise par 6, positif : le sens reste. −18 ÷ 6 = −3."},
+       {"avant": "−x > 7 donc", "apres": "", "options": [{"t": "x < −7", "ok": true}, {"t": "x > −7", "err": "sens_garde"}, {"t": "x < 7", "err": "signe_quotient"}], "expl": "On divise par −1 : le sens change, et 7 ÷ (−1) = −7."}
+     ]}
+  ],
+  "quiz": [
+    {"q": "Quelles sont les solutions de −2x > 8 ?", "options": [{"t": "x < −4", "ok": true}, {"t": "x > −4", "err": "sens_garde"}, {"t": "x < 4", "err": "signe_quotient"}], "expl": "On divise par −2, négatif : le sens change. 8 ÷ (−2) = −4."},
+    {"q": "Quelles sont les solutions de 3x ⩽ −9 ?", "options": [{"t": "x ⩾ −3", "err": "sens_change_a_tort"}, {"t": "x ⩽ −3", "ok": true}, {"t": "x ⩽ 3", "err": "signe_quotient"}], "expl": "On divise par 3, positif : le sens reste, même si −9 est négatif."},
+    {"q": "Quand le sens d'une inégalité change-t-il ?", "options": [{"t": "Quand on divise ou multiplie les deux membres par un nombre négatif", "ok": true}, {"t": "Quand le nombre de droite est négatif", "err": "sens_change_a_tort"}, {"t": "Quand on enlève un nombre aux deux membres", "err": "sens_change_a_tort"}], "expl": "Seuls la multiplication et la division par un négatif changent le sens."},
+    {"q": "−5 est-il une solution de −2x ⩾ 6 ?", "options": [{"t": "Oui : −2 × (−5) = 10 et 10 ⩾ 6", "ok": true}, {"t": "Non, car les solutions sont x ⩾ −3", "err": "sens_garde"}, {"t": "Non, car −5 est négatif", "err": "verification"}], "expl": "Les solutions sont x ⩽ −3, et −5 ⩽ −3. Le test le confirme : 10 ⩾ 6."},
+    {"q": "Quelles sont les solutions de 1 − 4x < 9 ?", "options": [{"t": "x > −2", "ok": true}, {"t": "x < −2", "err": "sens_garde"}, {"t": "x > 2", "err": "signe_quotient"}], "expl": "On enlève 1 : −4x < 8. On divise par −4, négatif : x > −2."}
+  ],
+  "retenir": ["Ajouter ou enlever un même nombre ne change pas le sens.", "Diviser ou multiplier par un nombre positif ne change pas le sens.", "Diviser ou multiplier par un nombre négatif change le sens.", "Je teste une valeur pour vérifier ma réponse."],
+  "question_reformulation": "Explique à Sami pourquoi −2x > 6 ne donne pas x > −3.",
+  "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4},
+  "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}
+}

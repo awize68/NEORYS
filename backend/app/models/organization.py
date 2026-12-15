@@ -23,6 +23,8 @@ class Institution(Base, Timestamped):
     name: Mapped[str] = mapped_column(String(200))
     type: Mapped[str] = mapped_column(String(16), default="college")
     country: Mapped[str] = mapped_column(String(2), default="FR")
+    uai: Mapped[str | None] = mapped_column(String(16), unique=True)
+    """Code UAI (ex-RNE) : c'est lui que l'ENT transmet. Un établissement sans UAI n'accepte pas la connexion ENT."""
     settings: Mapped[dict[str, Any] | None]
 
 
@@ -47,15 +49,33 @@ class User(Base, Timestamped):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ExternalIdentity(Base, Timestamped):
+    """Lien entre un compte NEORYS et l'identifiant opaque reçu de l'ENT (IDO du GAR, ou `sub` Keycloak).
+
+    Seul cet identifiant relie les deux mondes : ni e-mail, ni date de naissance, ni identifiant national.
+    """
+
+    __tablename__ = "external_identity"
+    __table_args__ = (UniqueConstraint("provider", "subject", name="uq_external_identity_provider_subject"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    provider: Mapped[str] = mapped_column(String(64))
+    subject: Mapped[str] = mapped_column(String(255))
+    user_id: Mapped[uuid.UUID] = fk("app_user.id", ondelete="CASCADE")
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Group(Base, Timestamped):
     """Classe."""
 
     __tablename__ = "student_group"
+    __table_args__ = (UniqueConstraint("institution_id", "ent_code", name="uq_student_group_ent_code"),)
     id: Mapped[uuid.UUID] = uuid_pk()
     code: Mapped[str] = mapped_column(String(64), unique=True)
     institution_id: Mapped[uuid.UUID] = fk("institution.id")
     label: Mapped[str] = mapped_column(String(200))
     teacher_id: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    ent_code: Mapped[str | None] = mapped_column(String(64))
+    """Code de la classe dans l'ENT (attribut DIV) : les élèves y sont inscrits à leur connexion."""
     members: Mapped[list[GroupMember]] = relationship(cascade="all, delete-orphan")
 
 

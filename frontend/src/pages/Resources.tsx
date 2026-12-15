@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill } from "../components/ui";
 import { api, type ResourceList, type ResourceOut } from "../lib/api";
@@ -17,6 +17,11 @@ export default function ResourcesPage() {
       query.state.data?.resources.some((r) => r.status === "extracting") ? 2000 : false,
   });
   const fileRef = useRef<HTMLInputElement>(null);
+  // Une analyse vient de finir : la file « À valider » (et son compteur dans le menu) se met à jour.
+  const extracting = q.data?.resources.some((r) => r.status === "extracting") ?? false;
+  useEffect(() => {
+    if (!extracting) void qc.invalidateQueries({ queryKey: ["review-queue"] });
+  }, [extracting, qc]);
   const [notice, setNotice] = useState<string | null>(null);
 
   const upload = useMutation({
@@ -33,7 +38,7 @@ export default function ResourcesPage() {
       const analyse = r.created && r.resource.status === "pending";
       setNotice(
         r.created
-          ? `${r.resource.version > 1 ? `Nouvelle version (v${r.resource.version}) de « ${r.resource.title} » importée` : `« ${r.resource.title} » importé`}${analyse ? " : l'IA l'analyse, vous pourrez ensuite valider ses propositions." : "."}`
+          ? `${r.resource.version > 1 ? `Nouvelle version (v${r.resource.version}) de « ${r.resource.title} » importée` : `« ${r.resource.title} » importé`}${analyse ? " : l'IA l'analyse, ses propositions arriveront dans « À valider »." : "."}`
           : `Ce fichier a déjà été importé (« ${r.resource.title} », v${r.resource.version}) : aucun doublon créé.`,
       );
       if (analyse) extract.mutate(r.resource);
@@ -56,10 +61,10 @@ export default function ResourcesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-slate-500">{d.course.label}</p>
-          <h1 className="text-2xl font-semibold text-slate-900">Ressources pédagogiques</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Préparer un chapitre</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Importez un cours ou une évaluation tel quel. L'IA propose les notions, compétences, prérequis, méthodes et
-            exercices qu'elle y repère ; rien n'entre dans le référentiel sans votre validation.
+            Importez votre cours ou votre évaluation tel quel. L'IA repère les notions, compétences, méthodes et
+            exercices et vous les propose dans « À valider » ; rien n'arrive aux élèves sans votre validation.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -137,7 +142,11 @@ export default function ResourcesPage() {
                     <td className="py-2 text-slate-600">
                       {r.last_run?.status === "succeeded" ? (
                         <>
-                          {pending > 0 && <span className="font-medium text-amber-700">{pending} à valider</span>}
+                          {pending > 0 && (
+                            <Link to={`/cours/${courseCode}/a-valider`} className="font-medium text-amber-700 hover:underline">
+                              {pending} à valider
+                            </Link>
+                          )}
                           {pending > 0 && " · "}
                           {r.items.validated ?? 0} validées · {r.items.rejected ?? 0} rejetées
                         </>
@@ -163,12 +172,20 @@ export default function ResourcesPage() {
                             ` ${r.last_run.steps_done}/${r.last_run.steps_total} appels`}
                         </span>
                       )}
+                      {r.status === "extracted" && pending > 0 && (
+                        <Link
+                          to={`/cours/${courseCode}/a-valider`}
+                          className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                        >
+                          Valider les propositions
+                        </Link>
+                      )}
                       {(r.status === "extracted" || r.status === "validated") && (
                         <Link
                           to={`/cours/${courseCode}/ressources/${r.id}`}
-                          className="rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                          className="ml-2 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
                         >
-                          {r.status === "extracted" ? "Valider les propositions" : "Consulter"}
+                          Voir le document
                         </Link>
                       )}
                     </td>

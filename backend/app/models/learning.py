@@ -64,7 +64,7 @@ class HintRequest(Base, Timestamped):
     """
 
     __tablename__ = "hint_request"
-    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 4", name="level_range"),)
+    __table_args__ = (CheckConstraint("level BETWEEN 1 AND 5", name="level_range"),)
     id: Mapped[uuid.UUID] = uuid_pk()
     student_id: Mapped[uuid.UUID] = fk("app_user.id")
     course_id: Mapped[uuid.UUID] = fk("course.id")
@@ -77,6 +77,7 @@ class HintRequest(Base, Timestamped):
     situation: Mapped[str] = mapped_column(String(16))
     """error | stuck | number_line | context"""
     level: Mapped[int] = mapped_column(Integer)
+    """1 relance, 2 où et pourquoi, 3 la règle, 4 exemple semblable, 5 solution affichée (porte de sortie)."""
     focus: Mapped[str] = mapped_column(String(64))
     ladder_id: Mapped[uuid.UUID | None] = fk("hint_ladder.id", nullable=True, ondelete="SET NULL")
     misconception_id: Mapped[uuid.UUID | None] = fk("misconception.id", nullable=True, ondelete="SET NULL")
@@ -87,6 +88,31 @@ class HintRequest(Base, Timestamped):
     rephrased_text: Mapped[str | None] = mapped_column(Text)
     """Reformulation par le LLM, à la demande de l'élève (le texte du pack reste la référence)."""
     llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
+
+
+class XapiStatement(Base):
+    """Trace au format xAPI 1.0.3, écrite en même temps que la trace d'apprentissage dont elle dérive.
+
+    L'élève y est désigné par un pseudonyme (HMAC), jamais par son nom. C'est la matière d'un futur modèle
+    appris (BKT, DKT) et ce qui part vers un LRS externe. Une ligne par trace source (`source_type`, `source_id`).
+    """
+
+    __tablename__ = "xapi_statement"
+    __table_args__ = (UniqueConstraint("source_type", "source_id", name="uq_xapi_statement_source"),)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    """Identifiant de la déclaration xAPI (`statement.id`), déterministe : uuid5 de la trace source."""
+    source_type: Mapped[str] = mapped_column(String(32))
+    source_id: Mapped[uuid.UUID] = mapped_column()
+    student_id: Mapped[uuid.UUID] = fk("app_user.id", ondelete="CASCADE")
+    """Pour l'effacement des données d'un élève ; n'est pas exporté."""
+    actor: Mapped[str] = mapped_column(String(64), index=True)
+    verb: Mapped[str] = mapped_column(String(255))
+    object_id: Mapped[str] = mapped_column(String(512))
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    statement: Mapped[dict[str, Any]]
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    forwarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Envoi au LRS externe (NULL : pas encore envoyé)."""
 
 
 class ResponseAnalysis(Base):
@@ -320,3 +346,51 @@ class PreparedRephrasing(Base, Timestamped):
     llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
     decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Capsule(Base, Timestamped):
+    """Capsule interactive (docs/10-capsules-interactives.md) : un parcours de quelques minutes sur UN besoin
+    précis, un prérequis d'une classe antérieure ou une erreur type. Son contenu est une brique JSON, rédigée
+    par l'IA à partir du cours validé (ou fournie avec le pack), vérifiée par le code, puis relue par
+    l'enseignant dans « À valider ». Seule une capsule `validated` est proposée à un élève.
+
+    Les capsules ne sont pas rattachées aux exercices : le recommandeur n'en propose une que dans les cas
+    opportuns (lacune de prérequis confirmée, erreur type qui résiste à la remédiation)."""
+
+    __tablename__ = "capsule"
+    __table_args__ = (enum_check("status", ("proposed", "validated", "rejected")),
+                      enum_check("target_kind", ("prerequisite", "misconception")),
+                      UniqueConstraint("pack_id", "code"))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    pack_id: Mapped[uuid.UUID] = fk("chapter_pack.id", ondelete="CASCADE")
+    code: Mapped[str] = mapped_column(String(120))
+    target_kind: Mapped[str] = mapped_column(String(16))
+    target_code: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    brique: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), default="proposed")
+    origin: Mapped[str] = mapped_column(String(16), default="ai")
+    """`ai` (préparée par le LLM) ou `pack` (fichier data/capsules/ livré avec le pack)."""
+    guard: Mapped[str | None] = mapped_column(Text)
+    """Problèmes trouvés par la vérification automatique (la capsule est alors rejetée d'office)."""
+    sources: Mapped[list[Any] | None] = mapped_column(JSONB)
+    llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
+    decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CapsuleResult(Base, Timestamped):
+    """Résultat d'un passage d'élève dans une capsule (message `capsule:resultat` du lecteur), IMMUABLE."""
+
+    __tablename__ = "capsule_result"
+    __table_args__ = (enum_check("decision", ("valide", "consolidation", "remediation")),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    capsule_id: Mapped[uuid.UUID] = fk("capsule.id", ondelete="CASCADE")
+    student_id: Mapped[uuid.UUID] = fk("app_user.id", ondelete="CASCADE")
+    course_id: Mapped[uuid.UUID] = fk("course.id", ondelete="CASCADE")
+    decision: Mapped[str] = mapped_column(String(16))
+    score: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    help_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    next_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)

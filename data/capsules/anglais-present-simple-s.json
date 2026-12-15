@@ -1,0 +1,84 @@
+{
+  "slug": "anglais",
+  "id_besoin": "ANG-6-PRESENT-SIMPLE-S-01",
+  "statut": "propose",
+  "niveau": "6e",
+  "matiere": "Anglais",
+  "couleur": "#2D4FA8",
+  "chapitre": "Daily routine",
+  "besoin": "Present simple : le -s",
+  "titre": "He play or he plays ?",
+  "diagnostic": "L'élève oublie le -s à la 3e personne du singulier, l'ajoute à tort au pluriel, ou le garde après does / doesn't.",
+  "objectif": "savoir quand ajouter -s ou -es au verbe au présent simple, et quand ne pas en mettre.",
+  "duree_min": 8,
+  "erreurs": {
+    "oubli_s": "he, she, it ou un nom singulier : le verbe prend un -s",
+    "s_pluriel": "I, you, we, they ou un nom pluriel : pas de -s",
+    "does_s": "avec does / doesn't, le -s est déjà sur does",
+    "orthographe": "-es après o, s, sh, ch, x ; -ies après consonne + y"
+  },
+  "situation": {
+    "titre": "Qui a raison ?",
+    "texte": "Awa et Lamine écrivent la même phrase pour parler du frère d'Awa, qui joue au football tous les samedis.",
+    "question": "Quelle phrase est correcte ?",
+    "choix": [
+      {"nom": "Awa", "dit": "My brother play football every Saturday.", "correct": false, "err": "oubli_s", "explication": "« My brother », c'est « he » : à la 3e personne du singulier, le verbe prend un -s."},
+      {"nom": "Lamine", "dit": "My brother plays football every Saturday.", "correct": true, "explication": "my brother = he, donc plays avec un -s."}
+    ]
+  },
+  "methode": {
+    "titre": "Trois réflexes pour le -s",
+    "regles": [
+      {"titre": "He, she, it : -s", "texte": "Avec he, she, it ou un nom singulier, le verbe prend un -s.", "exemple": "she plays · Moussa eats"},
+      {"titre": "I, you, we, they : rien", "texte": "Avec les autres personnes et les noms pluriels, pas de -s.", "exemple": "they play · my parents eat"},
+      {"titre": "Les cas spéciaux", "texte": "-es après o, s, sh, ch, x. Consonne + y donne -ies. Avec does / doesn't, le verbe reste sans -s.", "exemple": "goes · watches · studies · does he play?"}
+    ],
+    "habitudes": [
+      {"titre": "Je remplace", "texte": "Je remplace le sujet par un pronom : my sister → she."},
+      {"titre": "Je regarde la fin", "texte": "Je regarde la fin du verbe pour choisir -s, -es ou -ies."},
+      {"titre": "Un seul -s", "texte": "Avec does, le -s est déjà pris : un seul par phrase."}
+    ]
+  },
+  "demonstration": {
+    "titre": "Regarde la méthode au tableau",
+    "sujet": "Traduire : « Ma sœur regarde la télé. »",
+    "etapes": [
+      {"ligne": "[[My sister]] … TV.", "dit": "Je remplace le sujet par un pronom : my sister = she.",
+       "prevoir": {"q": "My sister, c'est…", "options": [{"t": "she", "ok": true}, {"t": "they"}]}},
+      {"ligne": "she → verbe + [[-s]]", "dit": "3e personne du singulier : le verbe prend un -s."},
+      {"ligne": "watc[[h]] → [[-es]]", "dit": "watch finit par -ch : on ajoute -es.",
+       "prevoir": {"q": "Comment s'écrit le verbe ?", "options": [{"t": "watchs"}, {"t": "watches", "ok": true}, {"t": "watch"}]}},
+      {"ligne": "My sister [[watches]] TV.", "dit": "Et à la forme négative : My sister doesn't watch TV. Le -s passe sur does."}
+    ]
+  },
+  "activites": [
+    {"type": "trier", "consigne": "Avec quel sujet le verbe prend-il un -s ?", "err": "oubli_s",
+     "categories": [{"id": "s", "nom": "Verbe + s"}, {"id": "zero", "nom": "Pas de s"}],
+     "elements": [
+       {"t": "Moussa", "cat": "s", "pourquoi": "Moussa = he."},
+       {"t": "My parents", "cat": "zero", "err": "s_pluriel", "pourquoi": "My parents = they."},
+       {"t": "The dog", "cat": "s", "pourquoi": "The dog = it."},
+       {"t": "You", "cat": "zero", "err": "s_pluriel", "pourquoi": "Pas de -s avec you."},
+       {"t": "My friends and I", "cat": "zero", "err": "s_pluriel", "pourquoi": "My friends and I = we."},
+       {"t": "Everybody", "cat": "s", "pourquoi": "Everybody est singulier : everybody likes music."}
+     ]},
+    {"type": "completer", "consigne": "Choisis la bonne forme du verbe.", "err": "oubli_s",
+     "items": [
+       {"avant": "She", "apres": "to school by bus. (go)", "options": [{"t": "goes", "ok": true}, {"t": "gos", "err": "orthographe"}, {"t": "go", "err": "oubli_s"}], "expl": "go finit par -o : goes."},
+       {"avant": "They", "apres": "rice every day. (eat)", "options": [{"t": "eat", "ok": true}, {"t": "eats", "err": "s_pluriel"}], "expl": "they : pas de -s."},
+       {"avant": "Does he", "apres": "English? (speak)", "options": [{"t": "speak", "ok": true}, {"t": "speaks", "err": "does_s"}], "expl": "Le -s est sur does : does he speak?"},
+       {"avant": "My mother", "apres": "every evening. (study)", "options": [{"t": "studies", "ok": true}, {"t": "studys", "err": "orthographe"}, {"t": "study", "err": "oubli_s"}], "expl": "Consonne + y : studies."}
+     ]}
+  ],
+  "quiz": [
+    {"q": "He … football.", "options": [{"t": "plays", "ok": true}, {"t": "play", "err": "oubli_s"}], "expl": "he : verbe + s."},
+    {"q": "We … in Dakar.", "options": [{"t": "lives", "err": "s_pluriel"}, {"t": "live", "ok": true}], "expl": "we : pas de -s."},
+    {"q": "She doesn't … fish.", "options": [{"t": "like", "ok": true}, {"t": "likes", "err": "does_s"}], "expl": "Avec doesn't, le verbe reste sans -s."},
+    {"q": "Moussa … TV every evening.", "options": [{"t": "watchs", "err": "orthographe"}, {"t": "watches", "ok": true}, {"t": "watch", "err": "oubli_s"}], "expl": "Moussa = he, et watch finit par -ch : watches."},
+    {"q": "Quelle phrase est correcte ?", "options": [{"t": "My cats sleep a lot.", "ok": true}, {"t": "My cats sleeps a lot.", "err": "s_pluriel"}], "expl": "My cats = they : pas de -s."}
+  ],
+  "retenir": ["He, she, it ou un nom singulier : le verbe prend un -s.", "I, you, we, they ou un nom pluriel : pas de -s.", "-es après o, s, sh, ch, x ; -ies après consonne + y ; avec does, le verbe reste sans -s."],
+  "question_reformulation": "Explique à un camarade quand on met un -s au verbe en anglais.",
+  "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4},
+  "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}
+}

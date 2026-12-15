@@ -6,17 +6,22 @@ institution:
   name: "Collège de démonstration NEORYS"
   type: college
   country: FR
+  uai: "0999999Z"        # UAI fictif, transmis par l'ENT simulé (keycloak/realm-ent-demo.json)
+
+# Identifiants opaques (IDO) de l'ENT simulé : la connexion par l'ENT retrouve ces comptes et leurs traces.
+# Les comptes présents dans l'ENT mais pas ici sont créés à leur première connexion (docs/11).
 
 users:
   - { id: U-ADMIN, role: admin,   display_name: "Admin démo",        institution: INST-DEMO }
-  - { id: U-PROF,  role: teacher, display_name: "Mme Martin (fictif)", institution: INST-DEMO }
-  - { id: U-S-A,   role: student, display_name: "Inès (élève A)",     institution: INST-DEMO }
-  - { id: U-S-B,   role: student, display_name: "Tom (élève B)",      institution: INST-DEMO }
-  - { id: U-S-C,   role: student, display_name: "Sami (élève C)",     institution: INST-DEMO }
+  - { id: U-PROF,  role: teacher, display_name: "Mme Martin (fictif)", institution: INST-DEMO, ent_ido: ent-demo-0001 }
+  - { id: U-S-A,   role: student, display_name: "Inès (élève A)",     institution: INST-DEMO, ent_ido: ent-demo-1001 }
+  - { id: U-S-B,   role: student, display_name: "Tom (élève B)",      institution: INST-DEMO, ent_ido: ent-demo-1002 }
+  - { id: U-S-C,   role: student, display_name: "Sami (élève C)",     institution: INST-DEMO, ent_ido: ent-demo-1003 }
 
 groups:
   - id: G-3A
     label: "3e A (démo)"
+    ent_code: "3A"          # code de la classe dans l'ENT (attribut DIV)
     teacher: U-PROF
     students: [U-S-A, U-S-B, U-S-C]
 
