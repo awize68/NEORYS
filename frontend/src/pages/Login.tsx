@@ -10,6 +10,22 @@ interface DemoAccounts {
   accounts: { username: string; role: string; display_name: string }[];
 }
 
+interface OidcConfig {
+  enabled: boolean;
+  label: string | null;
+}
+
+export const ENT_FLOW_KEY = "neorys.ent-flow";
+
+async function startEntLogin(): Promise<void> {
+  const res = await api<{ authorization_url: string; flow: string }>("/api/auth/oidc/start", {
+    method: "POST",
+    body: JSON.stringify({ redirect_uri: `${window.location.origin}/connexion/ent` }),
+  });
+  sessionStorage.setItem(ENT_FLOW_KEY, res.flow);
+  window.location.assign(res.authorization_url);
+}
+
 const ROLE = { teacher: "Enseignant", student: "Élève", admin: "Admin" } as Record<string, string>;
 
 export default function Login() {
@@ -19,6 +35,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const demo = useQuery({ queryKey: ["demo-accounts"], queryFn: () => api<DemoAccounts>("/api/auth/demo-accounts") });
+  const oidc = useQuery({ queryKey: ["oidc-config"], queryFn: () => api<OidcConfig>("/api/auth/oidc/config") });
 
   if (user) return <Navigate to={homePath(user)} replace />;
 
@@ -44,6 +61,20 @@ export default function Login() {
           <h1 className="text-3xl font-bold tracking-tight text-brand-900">NEORYS</h1>
           <p className="mt-1 text-sm text-slate-500">Intelligence Beyond Learning</p>
         </div>
+        {oidc.data?.enabled && (
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() =>
+                void startEntLogin().catch((e) => setError(e instanceof Error ? e.message : "Connexion ENT impossible"))
+              }
+              className="w-full rounded-xl bg-brand-600 px-4 py-3 font-medium text-white shadow-sm hover:bg-brand-700"
+            >
+              {oidc.data.label}
+            </button>
+            <p className="mt-3 text-center text-xs text-slate-500">ou avec un compte NEORYS</p>
+          </div>
+        )}
         <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <label className="block text-sm">
             <span className="text-slate-600">Identifiant</span>

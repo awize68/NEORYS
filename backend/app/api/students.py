@@ -26,6 +26,7 @@ from app.config import get_settings
 from app.core.hints import LEVEL_LABEL
 from app.db import get_db
 from app.llm.provider import LlmService, get_provider
+from app.services import xapi
 from app.services.pipeline import recompute_student
 from app.services.student_view import chapter_summary, course_packs, student_courses, student_progress
 
@@ -341,6 +342,7 @@ def submit_attempt(student_id: str, body: AttemptIn, course: str | None = Query(
     db.add(ev)
     db.flush()
     recompute_student(db, student.id, crs.id, pack)
+    xapi.record_event(db, ev)
     db.add(m.AuditLog(actor=f"user:{user.username}", action="learning_event.create", object_type="learning_event",
                       object_id=ev.id, details={"activity": act.id}))
     db.commit()

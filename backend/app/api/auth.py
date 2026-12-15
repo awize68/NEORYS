@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.auth import oidc
 from app.auth.deps import current_user
 from app.auth.security import create_token, verify_password
 from app.config import get_settings
 from app.db import get_db
+from app.services.provisioning import ProvisioningError, provision
 
 router = APIRouter(prefix="/api/auth", tags=["authentification"])
 
@@ -54,7 +57,56 @@ def demo_accounts(db: Session = Depends(get_db)):
     if not s.demo_mode:
         return {"enabled": False, "accounts": []}
     order = {"teacher": 0, "student": 1, "admin": 2}
-    users = sorted(db.scalars(select(m.User).where(m.User.deleted_at.is_(None))),
+    users = sorted(db.scalars(select(m.User).where(m.User.deleted_at.is_(None),
+                                                  m.User.password_hash.startswith("scrypt$"))),
                    key=lambda u: (order.get(u.role, 9), u.display_name))
     return {"enabled": True, "password": s.demo_password,
             "accounts": [{"username": u.username, "role": u.role, "display_name": u.display_name} for u in users]}
+
+
+# --------------------------------------------------------------------------- connexion par l'ENT (Keycloak)
+class OidcStartIn(BaseModel):
+    redirect_uri: str
+
+
+class OidcExchangeIn(BaseModel):
+    code: str
+    state: str
+    flow: str
+
+
+@router.get("/oidc/config")
+def oidc_config():
+    """L'écran de connexion n'affiche le bouton ENT que si la connexion est configurée."""
+    s = get_settings()
+    enabled = s.oidc_enabled and bool(s.oidc_issuer)
+    return {"enabled": enabled, "label": s.oidc_button_label if enabled else None}
+
+
+@router.post("/oidc/start")
+def oidc_start(body: OidcStartIn):
+    if not body.redirect_uri.startswith(("http://", "https://")) or not body.redirect_uri.endswith("/connexion/ent"):
+        raise HTTPException(400, "Adresse de retour invalide")
+    try:
+        return oidc.start(body.redirect_uri)
+    except oidc.OidcError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@router.post("/oidc/exchange")
+def oidc_exchange(body: OidcExchangeIn, db: Session = Depends(get_db)):
+    """Retour de Keycloak : valide l'identité, crée ou met à jour le compte, ouvre une session NEORYS."""
+    try:
+        claims, logout_url = oidc.exchange(body.code, body.state, body.flow)
+    except oidc.OidcError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    try:
+        u = provision(db, claims)
+    except ProvisioningError as exc:
+        db.rollback()
+        # La session Keycloak est ouverte : on donne de quoi la fermer (poste partagé, autre compte à essayer).
+        return JSONResponse({"detail": str(exc), "logout_url": logout_url}, status_code=exc.status)
+    db.add(m.AuditLog(actor=f"user:{u.username}", action="auth.ent_login", object_type="app_user", object_id=u.id))
+    db.commit()
+    return {"access_token": create_token(u.id, u.role), "token_type": "bearer", "user": user_out(db, u),
+            "logout_url": logout_url}

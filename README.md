@@ -18,6 +18,7 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Module 2 : import, extraction IA, validation enseignante, évaluation | [docs/06-analyse-des-ressources.md](docs/06-analyse-des-ressources.md) |
 | Espace élève : progression par chapitre, résumé de cours vérifié par SymPy | [docs/07-espace-eleve.md](docs/07-espace-eleve.md) |
 | Tuteur : vérification ligne par ligne et indices progressifs, sans donner la solution | [docs/08-tuteur-indices.md](docs/08-tuteur-indices.md) |
+| Connexion par l'ENT (Keycloak, GAR), comptes créés sans saisie, traces xAPI pour un futur modèle BKT | [docs/10-connexion-ent-et-traces-xapi.md](docs/10-connexion-ent-et-traces-xapi.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |
@@ -72,6 +73,10 @@ cd ~/neorys
 La configuration est dans `backend/.env` (copié de [backend/.env.example](backend/.env.example)) : base sur `localhost`, `LLM_PROVIDER=ollama`, `OLLAMA_BASE_URL`. Depuis Windows, ouvrir `http://<IP de la VM>:5173` (`hostname -I` dans la VM).
 
 **Mémoire.** Mesuré sur la démo : PostgreSQL environ 130 Mo, l'API environ 140 Mo (un peu plus pendant la lecture d'un PDF), le serveur de développement Vite environ 210 Mo, soit **moins de 0,5 Go pour NEORYS**, plus le système de la VM (environ 0,5 Go pour Ubuntu Server, 2 Go avec un bureau). Une VM de 3 à 4 Go suffit donc ; la mémoire rendue à Windows profite au modèle, qui occupe environ 7 Go avec `qwen3.5:9b` (3 à 4 Go avec `qwen3:4b`).
+
+### Connexion par l'ENT (Keycloak)
+
+Dans un deuxième terminal, `./scripts/keycloak-dev.sh` télécharge Keycloak (une fois), configure `backend/.env` et lance un ENT simulé (comptes fictifs, mot de passe `demo`). Relancer ensuite `./scripts/dev.sh` : l'écran de connexion propose « Se connecter avec l'ENT ». Détails, branchement d'un vrai ENT ou du GAR, et traces xAPI : [docs/10](docs/10-connexion-ent-et-traces-xapi.md).
 
 ### Où tourne Ollama ?
 

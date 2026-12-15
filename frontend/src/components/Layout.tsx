@@ -91,8 +91,7 @@ export default function Layout() {
               type="button"
               className="whitespace-nowrap rounded-md border border-slate-200 px-3 py-1 text-slate-600 hover:bg-slate-50"
               onClick={() => {
-                logout();
-                nav("/connexion");
+                if (!logout()) nav("/connexion");
               }}
             >
               Se déconnecter

@@ -11,6 +11,7 @@ import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
 import Exercise from "./pages/Exercise";
 import RephrasingsPage from "./pages/Rephrasings";
+import EntCallback from "./pages/EntCallback";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import ReferentialPage from "./pages/Referential";
@@ -47,6 +48,7 @@ createRoot(document.getElementById("root")!).render(
         <BrowserRouter>
           <Routes>
             <Route path="/connexion" element={<Login />} />
+            <Route path="/connexion/ent" element={<EntCallback />} />
             <Route element={<Protected />}>
               <Route path="/" element={<Home />} />
               <Route path="/cours/:courseCode" element={<Dashboard />} />

@@ -85,6 +85,40 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
+    # Connexion par l'ENT, via Keycloak (OpenID Connect). Désactivée par défaut : comptes locaux seulement.
+    oidc_enabled: bool = Field(False, validation_alias=_env("oidc_enabled"))
+    oidc_issuer: str = Field("", validation_alias=_env("oidc_issuer"))
+    """URL du royaume Keycloak, telle que le navigateur la voit, ex. http://192.168.1.20:8080/realms/neorys."""
+    oidc_client_id: str = Field("neorys", validation_alias=_env("oidc_client_id"))
+    oidc_client_secret: str = Field("", validation_alias=_env("oidc_client_secret"))
+    oidc_idp_hint: str = Field("", validation_alias=_env("oidc_idp_hint"))
+    """Alias du fournisseur d'identité Keycloak (ENT, GAR) vers lequel envoyer directement l'utilisateur."""
+    oidc_button_label: str = Field("Se connecter avec l'ENT", validation_alias=_env("oidc_button_label"))
+    oidc_provider_name: str = Field("ent", validation_alias=_env("oidc_provider_name"))
+    """Espace de nommage des identifiants opaques (IDO) reçus : deux sources différentes ne se mélangent pas."""
+    oidc_student_name: str = Field("prenom_initiale", validation_alias=_env("oidc_student_name"))
+    """Nom d'élève conservé : `prenom_initiale` (Inès D.), `prenom` ou `complet`. Minimisation RGPD."""
+    oidc_role_map: str = Field("National_elv=student,National_ens=teacher,National_doc=teacher",
+                               validation_alias=_env("oidc_role_map"))
+    """Profils ENT/GAR acceptés et rôle NEORYS correspondant. Les autres (parents, personnels) sont refusés."""
+    oidc_discipline_map: str = Field("MATH=mathematiques,FRANC=francais", validation_alias=_env("oidc_discipline_map"))
+    """Matière ENT (fragment du libellé ou du code, sans accent) -> discipline NEORYS. Un enseignant reçoit un cours
+    par classe et par discipline qui a un pack installé, sans rien saisir."""
+    oidc_http_timeout: float = 10.0
+
+    # Traces xAPI (Experience API 1.0.3), écrites en même temps que les traces d'apprentissage.
+    xapi_enabled: bool = Field(True, validation_alias=_env("xapi_enabled"))
+    xapi_iri_base: str = Field("https://xapi.neorys.fr", validation_alias=_env("xapi_iri_base"))
+    xapi_pseudonym_key: str = Field("", validation_alias=_env("xapi_pseudonym_key"))
+    """Clé du pseudonyme des élèves dans les traces (HMAC). Vide : dérivée de NEORYS_JWT_SECRET. À ne jamais changer
+    une fois des traces exportées, sinon les élèves changent de pseudonyme."""
+    xapi_include_responses: bool = Field(False, validation_alias=_env("xapi_include_responses"))
+    """Recopier les lignes écrites par l'élève dans la trace. Désactivé : le modèle appris n'en a pas besoin."""
+    xapi_lrs_url: str = Field("", validation_alias=_env("xapi_lrs_url"))
+    """LRS externe (Ralph, Learning Locker...), ex. https://lrs.example/xAPI. Vide : les traces restent en base."""
+    xapi_lrs_username: str = Field("", validation_alias=_env("xapi_lrs_username"))
+    xapi_lrs_password: str = Field("", validation_alias=_env("xapi_lrs_password"))
+
     @property
     def pack_dir(self) -> Path:
         return self.data_dir / "packs" / self.default_pack

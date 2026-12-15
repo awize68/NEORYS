@@ -16,6 +16,7 @@ os.environ["LLM_PROVIDER"] = "offline"  # la forme sans préfixe l'emporte : on 
 os.environ.pop("EXTRACTION_STRATEGY", None)
 os.environ["LLM_CACHE"] = "false"  # le cache des réponses est testé explicitement (test_llm_local.py)
 os.environ["EMBED_PROVIDER"] = "lexical"  # plongements sans modèle (la forme sans préfixe l'emporte)
+os.environ["OIDC_ENABLED"] = "false"  # connexion ENT : activée test par test, avec un Keycloak simulé
 os.environ.pop("NEORYS_EXTRACTION_STRATEGY", None)
 os.environ.setdefault("NEORYS_STORAGE_DIR", tempfile.mkdtemp(prefix="neorys-test-storage-"))
 
