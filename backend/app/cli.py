@@ -12,6 +12,10 @@
                                                reformulations d'indices préparées par le LLM (à valider)
     python -m app.cli prepare-capsules [--provider P] [--model M] [--limit N] [--only CODE]
                                                capsules interactives préparées par le LLM (à valider)
+    python -m app.cli capsules-status [--student tom]
+                                               diagnostic : capsules en base, exercice conseillé à l'élève
+    python -m app.cli demo-capsule [--student tom]
+                                               valide la capsule de démo et amène l'élève au cas qui la déclenche
     python -m app.cli eval-retrieval [--embed E] [--k 3]
                                                mesure la recherche dans le cours du pack (sans base)
     python -m app.cli eval-corpus [dossier] [--provider P] [--model M] [--strategy S] [--record] [--json f.json]
@@ -109,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     pc.add_argument("--limit", type=int, default=None, help="nombre maximal de capsules à produire")
     pc.add_argument("--only", default=None, help="un seul besoin : code d'un prérequis (P3) ou d'une erreur type")
     pc.add_argument("--pack", default=None, help="code du pack (défaut : NEORYS_DEFAULT_PACK)")
+    for name in ("capsules-status", "demo-capsule"):
+        sub.add_parser(name).add_argument("--student", default="tom", help="identifiant de l'élève (défaut : tom)")
     er = sub.add_parser("eval-retrieval")
     er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     er.add_argument("--k", type=int, default=3)
@@ -261,6 +267,16 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{time.perf_counter() - t0:.0f} s]"))
             print(report.summary())
             print(_usage_line([svc.usage]))
+        elif args.cmd in ("capsules-status", "demo-capsule"):
+            from app.services import demo_capsule
+
+            try:
+                lines = (demo_capsule.status if args.cmd == "capsules-status" else demo_capsule.prepare)(
+                    db, args.student)
+            except LookupError as exc:
+                print(exc)
+                return 1
+            print("\n".join(lines))
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 

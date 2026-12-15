@@ -157,6 +157,14 @@ cd backend
 cd .. && ./scripts/dev.sh
 ```
 
+Voir une capsule tout de suite, sans Qwen : la commande suivante valide la capsule « priorités opératoires » et rejoue pour Tom le parcours qui la déclenche (deux erreurs de distributivité, rappel de 4e réussi, rappel de 5e raté). Tom voit ensuite « Une capsule pour toi » dans « M'exercer ».
+
+```bash
+cd backend
+.venv/bin/python -m app.cli demo-capsule      # --student <identifiant> pour un autre élève
+.venv/bin/python -m app.cli capsules-status   # diagnostic : migration, capsules en base, ce que le moteur conseille à Tom et pourquoi
+```
+
 Préparer les capsules des autres besoins avec Qwen, un soir (compter de 5 à 15 minutes par capsule sur CPU) :
 
 ```bash

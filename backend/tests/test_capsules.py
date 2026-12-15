@@ -266,3 +266,22 @@ def test_teacher_reviews_then_student_meets_the_capsule_when_it_helps(seeded_db,
     finally:
         with session_factory(seeded_db)() as db:
             reset_demo(db, DATA_DIR)
+
+
+def test_demo_command_brings_tom_to_the_capsule_and_status_explains(seeded_db):
+    """`demo-capsule` : capsule validée et Tom amené au cas qui la déclenche, sans LLM ; `capsules-status` le dit."""
+    from app.db import session_factory
+    from app.services import demo_capsule
+    from app.services.seed import reset_demo
+
+    try:
+        with session_factory(seeded_db)() as db:
+            before = demo_capsule.status(db)
+            assert any("P3" in line and "à relire" in line for line in before)
+            out = demo_capsule.prepare(db)
+            assert out[-1].startswith("OK") and "M'exercer" in out[-1]
+            assert any("capsule#1" in line for line in demo_capsule.status(db))
+            assert demo_capsule.prepare(db)[-1].startswith("OK")  # relancer ne casse rien
+    finally:
+        with session_factory(seeded_db)() as db:
+            reset_demo(db, DATA_DIR)
