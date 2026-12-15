@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capsules NEORYS</title>
+<meta name="claude:search" content="Capsules d'apprentissage interactives de quelques minutes pour des élèves de collège, en mathématiques, français, histoire, SVT et anglais. L'élève choisit qui a raison, suit une démonstration en prédisant les étapes, trie, remet dans l'ordre, repère des mots et répond à un quiz en disant s'il est sûr de lui, puis reçoit un bilan. Tableau noir, cartes et pastilles colorées par matière.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Atkinson+Hyperlegible+Next:wght@400;700&family=Atkinson+Hyperlegible+Mono:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#F3F1EA,#111716);--surface:light-dark(#FFFFFF,#1A2321);--ink:light-dark(#17201E,#E6EEEA);--muted:light-dark(#57625F,#9DADA8);--line:light-dark(#DAD6CA,#2C3936);
+  --good:light-dark(#1D7F47,#5CCB8A);--bad:light-dark(#B63A31,#F07F74);--goodbg:light-dark(#E3F3E8,#16342A);--badbg:light-dark(#FBE8E5,#3A1E1C);
+  --slate:#1D2B29;--edge:#2E403C;--chalk:#ECF3EF;--dim:#98AEA7;--mark:#F4C84A;
+  --acc:#0B7F6B;--accbg:color-mix(in srgb,var(--acc) 12%,var(--surface));
+  --btn:light-dark(#17201E,#E6EEEA);--btnink:light-dark(#FFFFFF,#111716);
+  --title:"Lexend","Segoe UI",system-ui,sans-serif;--body:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;--mono:"Atkinson Hyperlegible Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--body);overflow-x:clip;padding:0 16px 64px}
+.wrap{max-width:820px;margin:0 auto}
+h1,h2,h3{font-family:var(--title);line-height:1.12;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,6vw,46px);font-weight:700}h2{font-size:24px;font-weight:700}h3{font-size:18px;font-weight:500}
+p{margin:0}.muted{color:var(--muted)}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.btn{background:var(--btn);color:var(--btnink);border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:16px;min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* choix de capsule (démo) */
+.picker{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;scrollbar-width:none}
+.picker a{flex:none;text-decoration:none;color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px;background:var(--surface)}
+.picker a[aria-current]{background:var(--acc);border-color:var(--acc);color:#fff}
+.demo-note{font-size:13px;color:var(--muted);padding-top:4px}
+/* en-tête */
+header.top{display:grid;gap:14px;padding:22px 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.chip.subj{background:var(--acc);border-color:var(--acc);color:#fff}
+.defi{background:var(--accbg);border:1.5px solid var(--acc);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.defi .row button{border:1.5px solid var(--acc);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:700;min-height:44px}
+.defi .row button[aria-pressed=true]{background:var(--acc);color:#fff}
+/* étapes */
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+nav.steps ol{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav.steps li{flex:none}
+nav.steps a{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;font-weight:700;color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:8px}
+nav.steps .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;font:700 12px var(--mono)}
+nav.steps li.done a{color:var(--good)}nav.steps li.done .n{background:var(--good);border-color:var(--good);color:var(--surface)}
+.stars{margin-left:auto;flex:none;font:700 14px var(--mono);color:var(--acc);align-self:center;padding-left:8px}
+section.stage{display:grid;gap:16px;padding:30px 0;border-bottom:1px solid var(--line);scroll-margin-top:64px}
+.head{display:grid;gap:4px}.kicker{font-size:14px;font-weight:700;color:var(--acc)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
+/* situation */
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.choice{text-align:left;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.choice b{font-family:var(--title);font-size:17px}
+.choice q{font-size:17px;quotes:none}
+.right{border-color:var(--good)!important;background:var(--goodbg)!important}
+.wrong{border-color:var(--bad)!important;background:var(--badbg)!important}
+.fb{border-radius:10px;padding:12px 14px;font-size:16px;display:grid;gap:6px}
+.fb.ok{background:var(--goodbg);border-left:4px solid var(--good)}.fb.ko{background:var(--badbg);border-left:4px solid var(--bad)}.fb.info{background:var(--accbg);border-left:4px solid var(--acc)}
+/* méthode */
+.rules{display:grid;gap:8px}
+.rule{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rule .k{font:700 28px/1 var(--title);color:var(--acc)}
+.rule .sym{font:700 15px var(--mono);color:var(--acc);display:block;margin-top:4px}
+.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.habit{border-top:2px solid var(--ink);padding-top:10px;display:grid;gap:4px}.habit p{font-size:15px;color:var(--muted)}
+/* tableau */
+.slate{background:var(--slate);color:var(--chalk);border-radius:16px;border:6px solid var(--edge);padding:18px;display:grid;gap:14px;box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+.slate .subject{color:var(--dim);font-size:15px}
+.lines{display:grid;gap:8px}
+.line{font:500 clamp(18px,4.2vw,26px)/1.35 var(--mono);animation:slide .4s ease-out}
+.line.old{color:var(--dim);font-size:clamp(15px,3.4vw,19px)}
+mark.hl{background:rgba(255,255,255,.08);color:var(--mark);box-shadow:inset 0 -3px 0 var(--mark);border-radius:4px;padding:0 .12em}
+.line.old mark.hl{color:var(--chalk);box-shadow:none;background:none}
+.say{font-size:16px;min-height:3em;border-top:1px dashed var(--edge);padding-top:10px}
+.slate .btn{background:var(--chalk);color:var(--slate)}.slate .btn.ghost{background:transparent;color:var(--chalk);border-color:var(--edge)}
+.predict{display:grid;gap:8px;border:1.5px dashed var(--mark);border-radius:12px;padding:12px}
+.predict p{font-weight:700;color:var(--mark)}
+.predict button{background:rgba(255,255,255,.08);border:1.5px solid var(--edge);color:var(--chalk);border-radius:10px;padding:9px 12px;text-align:left;min-height:44px}
+/* activités */
+.act{display:grid;gap:12px}
+.act .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;background:var(--accbg);color:var(--acc)}
+.count{font:700 13px var(--mono);color:var(--muted)}
+.pool{display:flex;flex-wrap:wrap;gap:8px;min-height:48px;padding:10px;border:1.5px dashed var(--line);border-radius:12px}
+.it{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700;text-align:left;min-height:44px}
+.it[aria-pressed=true]{border-color:var(--acc);background:var(--accbg);box-shadow:0 0 0 2px var(--acc)}
+.it.placed{cursor:default;background:var(--goodbg);border-color:var(--good);font-weight:400;min-height:0;padding:5px 10px}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.bin{border:1.5px solid var(--acc);border-radius:12px;background:var(--surface);padding:10px;display:grid;gap:8px;align-content:start;text-align:left;min-height:76px}
+.bin>b{font-family:var(--title);font-weight:500;color:var(--acc)}
+.bin .in{display:flex;flex-wrap:wrap;gap:6px}
+.seq{display:grid;gap:6px;counter-reset:s;min-height:48px;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface)}
+.seq div{counter-increment:s;display:flex;gap:10px;align-items:baseline;animation:slide .3s ease-out}
+.seq div::before{content:counter(s);font:700 15px var(--mono);color:var(--acc);flex:none;width:1.4em}
+.sentence{font-size:20px;line-height:2.1}
+.sentence .w{border:0;background:none;padding:2px 4px;border-radius:6px;font-size:inherit;border-bottom:2px dotted var(--line)}
+.sentence .w:hover{background:var(--accbg)}
+.sentence .w.found{background:var(--goodbg);border-bottom:3px solid var(--good)}
+.sentence .w.miss{background:var(--badbg)}
+.sentence u{text-decoration-thickness:3px;text-decoration-color:var(--acc);text-underline-offset:5px;font-weight:700}
+.sentence.mono{font-family:var(--mono)}
+.blank{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.opt{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;text-align:left;min-height:44px}
+.opt[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.opt:disabled{cursor:default;opacity:1}
+.pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px}
+.pairs .col{display:grid;gap:8px;align-content:start}
+.shake{animation:shake .3s}
+/* quiz */
+.qn{font:700 14px var(--mono);color:var(--muted)}
+.conf{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
+.conf p{font-size:15px;font-weight:700}
+.score{font:700 16px var(--mono)}
+/* bilan */
+.recap{display:grid;gap:6px;padding-left:1.2em;margin:0}
+.verdict{border-radius:14px;padding:18px;display:grid;gap:10px;border:2px solid var(--line);background:var(--surface)}
+.verdict .big{font:700 28px var(--title)}
+.verdict.valide{border-color:var(--good)}.verdict.valide .big{color:var(--good)}
+.verdict.consolidation{border-color:#C0621A}.verdict.consolidation .big{color:#C0621A}
+.verdict.remediation{border-color:var(--bad)}.verdict.remediation .big{color:var(--bad)}
+textarea{font:16px/1.5 var(--body);width:100%;min-height:84px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
+details.tech{margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+details.tech summary{cursor:pointer;font-weight:700;min-height:28px}
+pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:12.5px/1.45 var(--mono);overflow:auto;max-height:360px}
+@keyframes slide{from{opacity:.2;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="wrap">
+  <nav class="picker" id="picker" aria-label="Choisir une capsule" hidden></nav>
+  <p class="demo-note" id="demoNote" hidden>Démonstration : cinq capsules d'exemple générées à partir de la même mécanique. Dans l'application, l'élève reçoit une seule capsule, choisie par le moteur de recommandation.</p>
+  <main id="app"><p class="muted" style="padding:40px 0">Chargement de la capsule…</p></main>
+</div>
+<script type="application/json" id="briques">[{"slug": "inequations", "id_besoin": "maths-equations-inequations-1:M02", "cible": {"pack": "maths-equations-inequations-1", "type": "misconception", "code": "M02"}, "statut": "propose", "niveau": "3e", "matiere": "Mathématiques", "couleur": "#0B7F6B", "chapitre": "Équations et inéquations du premier degré", "besoin": "Diviser une inéquation par un nombre négatif", "titre": "Quand le sens de l'inégalité change-t-il ?", "diagnostic": "L'élève divise les deux membres d'une inéquation par un nombre négatif sans changer le sens de l'inégalité : −2x < 6 devient x < −3 au lieu de x > −3.", "objectif": "savoir quand le sens d'une inégalité change, et le vérifier avec une valeur.", "duree_min": 8, "erreurs": {"sens_garde": "diviser par un négatif sans changer le sens", "sens_change_a_tort": "changer le sens alors qu'on divise par un positif", "signe_quotient": "se tromper de signe en divisant", "verification": "tester une valeur pour vérifier"}, "situation": {"titre": "Qui a raison ?", "texte": "Sami et Inès résolvent la même inéquation : −2x > 6.", "question": "Qui a trouvé les bonnes solutions ?", "choix": [{"nom": "Sami", "dit": "x > −3", "correct": false, "err": "sens_garde", "explication": "il divise par −2 comme dans une équation et garde le sens. Testons x = 0 : −2 × 0 = 0, et 0 > 6 est faux. Pourtant 0 > −3 : sa réponse contient des nombres qui ne conviennent pas."}, {"nom": "Inès", "dit": "x < −3", "correct": true, "explication": "elle divise par −2, un nombre négatif, donc elle change le sens. Test avec x = −4 : −2 × (−4) = 8, et 8 > 6 est vrai."}]}, "methode": {"titre": "Trois réflexes pour diviser une inéquation", "regles": [{"titre": "Par un nombre positif", "texte": "Le sens de l'inégalité ne change pas.", "exemple": "3x < 12 donne x < 4"}, {"titre": "Par un nombre négatif", "texte": "Le sens de l'inégalité change : < devient >, ⩽ devient ⩾.", "exemple": "−3x < 12 donne x > −4"}, {"titre": "Je teste une valeur", "texte": "Je prends un nombre de ma réponse et je vérifie qu'il convient dans l'inéquation de départ.", "exemple": "x = 0 ?"}], "habitudes": [{"titre": "Je regarde le signe", "texte": "Avant de diviser, j'entoure le nombre devant x et je regarde son signe."}, {"titre": "Je retourne le symbole", "texte": "S'il est négatif, j'écris tout de suite le symbole retourné, avant de calculer."}, {"titre": "Je vérifie", "texte": "Un nombre test à la fin : si ça ne marche pas, le sens est sans doute faux."}]}, "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": "Résoudre −3x + 4 ⩾ 19", "etapes": [{"ligne": "−3x + 4 ⩾ 19", "dit": "D'abord, on isole le terme en x : on enlève 4 des deux côtés. Ajouter ou enlever ne change jamais le sens."}, {"ligne": "[[−3x]] ⩾ 15", "dit": "On a enlevé 4 des deux côtés : 19 − 4 = 15. Il reste à diviser par −3, un nombre négatif.", "prevoir": {"q": "On enlève 4 des deux côtés. Qu'obtient-on ?", "options": [{"t": "−3x ⩾ 15", "ok": true}, {"t": "−3x ⩾ 23"}, {"t": "−3x ⩽ 15"}]}}, {"ligne": "x [[⩽]] 15 ÷ (−3)", "dit": "On divise par un nombre négatif : le sens change, ⩾ devient ⩽.", "prevoir": {"q": "On divise par −3. Que devient le symbole ⩾ ?", "options": [{"t": "Il reste ⩾"}, {"t": "Il devient ⩽", "ok": true}, {"t": "Il devient ="}]}}, {"ligne": "x ⩽ −5", "dit": "Les solutions sont tous les nombres inférieurs ou égaux à −5.", "prevoir": {"q": "Combien fait 15 ÷ (−3) ?", "options": [{"t": "5"}, {"t": "−5", "ok": true}, {"t": "−18"}]}}, {"ligne": "Test : x = −6", "dit": "On vérifie avec −6, qui est bien inférieur à −5 : −3 × (−6) + 4 = 18 + 4 = 22, et 22 ⩾ 19 est vrai. La réponse tient."}]}, "activites": [{"type": "trier", "consigne": "On divise chaque inéquation pour isoler x. Le sens de l'inégalité change-t-il ?", "err": "sens_garde", "categories": [{"id": "change", "nom": "Le sens change"}, {"id": "reste", "nom": "Le sens reste"}], "elements": [{"t": "−4x < 20", "cat": "change", "err": "sens_garde", "pourquoi": "On divise par −4, négatif."}, {"t": "5x ⩾ −15", "cat": "reste", "err": "sens_change_a_tort", "indice": "Regarde le nombre par lequel on divise, pas le nombre de droite.", "pourquoi": "On divise par 5, positif : le −15 ne change rien."}, {"t": "−x > 7", "cat": "change", "err": "sens_garde", "indice": "−x, c'est −1 × x.", "pourquoi": "On divise par −1, négatif."}, {"t": "2x ⩽ 8", "cat": "reste", "pourquoi": "On divise par 2, positif."}, {"t": "−6x ⩾ −12", "cat": "change", "err": "sens_garde", "pourquoi": "On divise par −6, négatif."}, {"t": "3x > −9", "cat": "reste", "err": "sens_change_a_tort", "pourquoi": "On divise par 3, positif."}]}, {"type": "completer", "consigne": "Choisis la bonne fin de résolution.", "err": "sens_garde", "items": [{"avant": "−4x < 20 donc", "apres": "", "options": [{"t": "x > −5", "ok": true}, {"t": "x < −5", "err": "sens_garde"}, {"t": "x > 5", "err": "signe_quotient"}], "expl": "On divise par −4 : le sens change, et 20 ÷ (−4) = −5."}, {"avant": "6x ⩾ −18 donc", "apres": "", "options": [{"t": "x ⩾ −3", "ok": true}, {"t": "x ⩽ −3", "err": "sens_change_a_tort"}, {"t": "x ⩾ 3", "err": "signe_quotient"}], "expl": "On divise par 6, positif : le sens reste. −18 ÷ 6 = −3."}, {"avant": "−x > 7 donc", "apres": "", "options": [{"t": "x < −7", "ok": true}, {"t": "x > −7", "err": "sens_garde"}, {"t": "x < 7", "err": "signe_quotient"}], "expl": "On divise par −1 : le sens change, et 7 ÷ (−1) = −7."}]}], "quiz": [{"q": "Quelles sont les solutions de −2x > 8 ?", "options": [{"t": "x < −4", "ok": true}, {"t": "x > −4", "err": "sens_garde"}, {"t": "x < 4", "err": "signe_quotient"}], "expl": "On divise par −2, négatif : le sens change. 8 ÷ (−2) = −4."}, {"q": "Quelles sont les solutions de 3x ⩽ −9 ?", "options": [{"t": "x ⩾ −3", "err": "sens_change_a_tort"}, {"t": "x ⩽ −3", "ok": true}, {"t": "x ⩽ 3", "err": "signe_quotient"}], "expl": "On divise par 3, positif : le sens reste, même si −9 est négatif."}, {"q": "Quand le sens d'une inégalité change-t-il ?", "options": [{"t": "Quand on divise ou multiplie les deux membres par un nombre négatif", "ok": true}, {"t": "Quand le nombre de droite est négatif", "err": "sens_change_a_tort"}, {"t": "Quand on enlève un nombre aux deux membres", "err": "sens_change_a_tort"}], "expl": "Seuls la multiplication et la division par un négatif changent le sens."}, {"q": "−5 est-il une solution de −2x ⩾ 6 ?", "options": [{"t": "Oui : −2 × (−5) = 10 et 10 ⩾ 6", "ok": true}, {"t": "Non, car les solutions sont x ⩾ −3", "err": "sens_garde"}, {"t": "Non, car −5 est négatif", "err": "verification"}], "expl": "Les solutions sont x ⩽ −3, et −5 ⩽ −3. Le test le confirme : 10 ⩾ 6."}, {"q": "Quelles sont les solutions de 1 − 4x < 9 ?", "options": [{"t": "x > −2", "ok": true}, {"t": "x < −2", "err": "sens_garde"}, {"t": "x > 2", "err": "signe_quotient"}], "expl": "On enlève 1 : −4x < 8. On divise par −4, négatif : x > −2."}], "retenir": ["Ajouter ou enlever un même nombre ne change pas le sens.", "Diviser ou multiplier par un nombre positif ne change pas le sens.", "Diviser ou multiplier par un nombre négatif change le sens.", "Je teste une valeur pour vérifier ma réponse."], "question_reformulation": "Explique à Sami pourquoi −2x > 6 ne donne pas x > −3.", "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4}, "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}}, {"slug": "maths", "id_besoin": "MATH-6-CALC-PRIO-01", "statut": "propose", "niveau": "6e", "matiere": "Mathématiques", "couleur": "#0B7F6B", "chapitre": "Calcul numérique", "besoin": "Priorités opératoires", "titre": "Dans quel ordre calculer ?", "diagnostic": "L'élève effectue les calculs dans l'ordre d'écriture, sans tenir compte des parenthèses ni de la priorité de la multiplication.", "objectif": "savoir dans quel ordre effectuer les opérations d'une expression avec +, −, ×, ÷ et des parenthèses.", "duree_min": 8, "erreurs": {"ordre_ecriture": "ne pas calculer dans l'ordre d'écriture", "parentheses": "commencer par l'intérieur des parenthèses", "priorite": "faire × et ÷ avant + et −", "gauche_droite": "à priorité égale, calculer de gauche à droite", "calcul": "vérifier les calculs eux-mêmes", "modelisation": "traduire un énoncé en expression"}, "situation": {"titre": "Qui a raison ?", "texte": "Aminata achète un stylo à 100 F CFA et 3 cahiers à 250 F CFA chacun. Moussa et Aminata calculent tous les deux 100 + 3 × 250.", "question": "Qui trouve le bon prix ?", "choix": [{"nom": "Moussa", "dit": "850 F CFA", "correct": true, "explication": "il calcule d'abord 3 × 250 = 750, puis 100 + 750 = 850."}, {"nom": "Aminata", "dit": "25 750 F CFA", "correct": false, "err": "ordre_ecriture", "explication": "elle calcule dans l'ordre d'écriture : 100 + 3 = 103, puis 103 × 250 = 25 750. Un stylo et trois cahiers ne coûtent pas 25 750 F !"}]}, "methode": {"titre": "Trois réflexes, toujours dans cet ordre", "regles": [{"titre": "Les parenthèses", "texte": "Je calcule d'abord ce qui est à l'intérieur.", "exemple": "( )"}, {"titre": "Multiplications et divisions", "texte": "Ensuite, de gauche à droite.", "exemple": "× ÷"}, {"titre": "Additions et soustractions", "texte": "Enfin, de gauche à droite.", "exemple": "+ −"}], "habitudes": [{"titre": "Je repère", "texte": "Avant de calculer, je cherche l'opération prioritaire et je la souligne."}, {"titre": "Je réécris", "texte": "Je recopie toute la ligne en remplaçant seulement l'opération faite."}, {"titre": "Une seule à la fois", "texte": "Une ligne = une opération. Je vais moins vite, mais je ne me trompe plus."}]}, "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": "Calculer 5 + (8 − 2) × 3 − 4", "etapes": [{"ligne": "5 + [[(8 − 2)]] × 3 − 4", "dit": "Réflexe 1 : il y a des parenthèses. On commence par 8 − 2."}, {"ligne": "= 5 + [[6 × 3]] − 4", "dit": "Plus de parenthèses. Réflexe 2 : la multiplication passe avant + et −.", "prevoir": {"q": "Quelle opération fait-on maintenant ?", "options": [{"t": "5 + 6"}, {"t": "6 × 3", "ok": true}, {"t": "3 − 4"}]}}, {"ligne": "= [[5 + 18]] − 4", "dit": "Réflexe 3 : il ne reste que + et −, on va de gauche à droite.", "prevoir": {"q": "Et maintenant ?", "options": [{"t": "5 + 18", "ok": true}, {"t": "18 − 4"}]}}, {"ligne": "= [[23 − 4]]", "dit": "Dernière opération."}, {"ligne": "= 19", "dit": "Résultat : 19. Une ligne par opération, rien n'est oublié."}]}, "activites": [{"type": "reperer", "consigne": "Touche l'opération à faire en premier.", "mono": true, "tout_cliquable": false, "err": "priorite", "items": [{"texte": "12 <<−|ordre_ecriture>> 2 <<×|parentheses>> (3 [[+]] 1)", "expl": "Les parenthèses d'abord : 3 + 1 = 4."}, {"texte": "(15 [[−]] 5) <<÷|parentheses>> 2 <<+|priorite>> 3 <<×|parentheses>> 4", "expl": "15 − 5 = 10, puis viendront ÷ et ×."}, {"texte": "20 <<−|priorite>> 6 <<−|priorite>> 4 <<+|priorite>> 2 [[×]] 5", "expl": "Pas de parenthèses : la multiplication passe avant + et −."}]}, {"type": "ordonner", "consigne": "Remets les étapes du calcul de 7 + 3 × (5 − 1) dans l'ordre.", "err": "priorite", "indice": "Pense aux trois réflexes : parenthèses, puis ×, puis +.", "elements": ["5 − 1 = 4", "3 × 4 = 12", "7 + 12 = 19"], "conclusion": "7 + 3 × (5 − 1) = 19."}], "quiz": [{"q": "Combien vaut 7 + 3 × 2 ?", "options": [{"t": "13", "ok": true}, {"t": "20", "err": "ordre_ecriture"}, {"t": "12", "err": "calcul"}], "expl": "La multiplication passe avant l'addition : 3 × 2 = 6, puis 7 + 6 = 13."}, {"q": "Combien vaut (7 + 3) × 2 ?", "options": [{"t": "13", "err": "parentheses"}, {"t": "20", "ok": true}, {"t": "17", "err": "calcul"}], "expl": "Les parenthèses d'abord : 7 + 3 = 10, puis 10 × 2 = 20."}, {"q": "Dans 18 − 6 ÷ 3 + 1, quelle opération fait-on en premier ?", "options": [{"t": "18 − 6", "err": "ordre_ecriture"}, {"t": "6 ÷ 3", "ok": true}, {"t": "3 + 1", "err": "priorite"}], "expl": "La division passe avant + et − : 6 ÷ 3 = 2. Ensuite 18 − 2 + 1 = 17."}, {"q": "Combien vaut 20 − 8 − 2 ?", "options": [{"t": "10", "ok": true}, {"t": "14", "err": "gauche_droite"}, {"t": "30", "err": "calcul"}], "expl": "Même priorité : de gauche à droite. 20 − 8 = 12, puis 12 − 2 = 10."}, {"q": "Quelle expression donne le prix de 3 cahiers à 250 F et d'un stylo à 100 F ?", "options": [{"t": "(100 + 3) × 250", "err": "parentheses"}, {"t": "100 + 3 × 250", "ok": true}, {"t": "3 × (250 + 100)", "err": "modelisation"}], "expl": "3 × 250 donne le prix des cahiers, on ajoute 100 pour le stylo. La multiplication étant prioritaire, pas besoin de parenthèses."}], "retenir": ["D'abord l'intérieur des parenthèses.", "Puis multiplications et divisions, de gauche à droite.", "Enfin additions et soustractions, de gauche à droite."], "question_reformulation": "Explique à un camarade pourquoi 100 + 3 × 250 ne fait pas 25 750.", "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4}, "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}}, {"slug": "francais", "id_besoin": "FR-5-GRAM-ACCORD-SV-01", "statut": "propose", "niveau": "5e", "matiere": "Français", "couleur": "#B5381F", "chapitre": "Grammaire : la phrase", "besoin": "Accord sujet-verbe", "titre": "Avec qui le verbe s'accorde-t-il ?", "diagnostic": "L'élève accorde le verbe avec le nom le plus proche au lieu de son sujet, surtout quand le sujet est éloigné, placé après le verbe ou multiple.", "objectif": "trouver le vrai sujet d'un verbe, même loin ou inversé, et accorder le verbe avec lui.", "duree_min": 8, "erreurs": {"nom_proche": "accorder avec le sujet, pas avec le nom le plus proche", "sujet_inverse": "le sujet peut être placé après le verbe", "sujet_multiple": "deux sujets reliés par « et » donnent un pluriel", "complement": "un complément (de temps, de lieu, d'objet) n'est jamais le sujet", "conjugaison": "revoir la terminaison du verbe"}, "situation": {"titre": "Qui a raison ?", "texte": "Fatou et Koffi complètent la même phrase : « Les élèves de la classe de Madame Diallo (préparer) une fête. »", "question": "Quelle phrase est correcte ?", "choix": [{"nom": "Fatou", "dit": "… Madame Diallo prépare une fête.", "correct": false, "err": "nom_proche", "explication": "elle accorde avec « Madame Diallo », le nom juste avant le verbe. Mais ce n'est pas Madame Diallo qui prépare."}, {"nom": "Koffi", "dit": "… Madame Diallo préparent une fête.", "correct": true, "explication": "il se demande qui prépare : « les élèves ». C'est un pluriel, donc « préparent »."}]}, "methode": {"titre": "Trois réflexes pour trouver le sujet", "regles": [{"titre": "Je trouve le verbe conjugué", "texte": "C'est le mot qui change quand je mets la phrase au passé ou au futur.", "exemple": "préparent → préparaient"}, {"titre": "Je pose la question « Qui est-ce qui … ? »", "texte": "La réponse est le sujet, même s'il est loin du verbe ou placé après lui.", "exemple": "Qui est-ce qui prépare ? → les élèves"}, {"titre": "Je remplace le sujet par un pronom", "texte": "il, elle, ils, elles, nous, vous : le pronom donne la terminaison.", "exemple": "les élèves = ils → préparent"}], "habitudes": [{"titre": "Je souligne", "texte": "Je souligne le verbe et j'entoure son sujet avant d'écrire la terminaison."}, {"titre": "Je me méfie du voisin", "texte": "Le nom collé au verbe n'est pas forcément son sujet."}, {"titre": "Je relis à l'envers", "texte": "Je relis en partant du verbe pour remonter jusqu'au sujet."}]}, "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": "Accorder le verbe : « Les enfants du quartier (jouer) au football. »", "etapes": [{"ligne": "Les enfants du quartier [[jou…]] au football.", "dit": "Réflexe 1 : le verbe conjugué est « jouer »."}, {"ligne": "Qui est-ce qui joue ? → [[Les enfants du quartier]]", "dit": "Réflexe 2 : je pose la question. Le sujet est tout le groupe.", "prevoir": {"q": "Quel mot commande l'accord ?", "options": [{"t": "quartier, le plus proche"}, {"t": "enfants, le nom principal du groupe", "ok": true}]}}, {"ligne": "Les [[enfants]] du quartier = [[ils]]", "dit": "Réflexe 3 : « du quartier » précise de quels enfants on parle. Le groupe se remplace par « ils »."}, {"ligne": "Les enfants du quartier [[jouent]] au football.", "dit": "Ils jouent : terminaison -ent.", "prevoir": {"q": "Quelle terminaison ?", "options": [{"t": "joue"}, {"t": "jouent", "ok": true}, {"t": "jous"}]}}]}, "activites": [{"type": "reperer", "consigne": "Touche le sujet du verbe souligné.", "err": "complement", "items": [{"texte": "[[Les cahiers]] de <<mon|nom_proche>> <<frère|nom_proche>> {{traînent}} sur la table.", "pieges": {"nom_proche": "« frère » est le nom le plus proche, mais ce sont les cahiers qui traînent."}, "expl": "Qui est-ce qui traîne ? Les cahiers : ils traînent."}, {"texte": "Dans <<le|sujet_inverse>> <<ciel|sujet_inverse>> {{volent}} [[des oiseaux]].", "pieges": {"sujet_inverse": "Le ciel ne vole pas ! Le sujet est ici placé après le verbe."}, "expl": "Qui est-ce qui vole ? Des oiseaux : ils volent."}, {"texte": "Chaque <<matin|complement>>, [[ma grand-mère]] {{prépare}} le <<café|complement>>.", "expl": "Qui est-ce qui prépare ? Ma grand-mère : elle prépare."}]}, {"type": "completer", "consigne": "Choisis la bonne forme du verbe.", "err": "conjugaison", "items": [{"avant": "Le chef des pêcheurs", "apres": "la pirogue.", "options": [{"t": "répare", "ok": true}, {"t": "réparent", "err": "nom_proche"}], "expl": "Qui est-ce qui répare ? Le chef (il), pas les pêcheurs."}, {"avant": "Où", "apres": "tes parents ce soir ?", "options": [{"t": "vont", "ok": true}, {"t": "va", "err": "sujet_inverse"}], "expl": "Le sujet « tes parents » est après le verbe : ils vont."}, {"avant": "Toi et moi", "apres": "demain matin.", "options": [{"t": "partons", "ok": true}, {"t": "partez", "err": "sujet_multiple"}, {"t": "part", "err": "sujet_multiple"}], "expl": "Toi et moi = nous : nous partons."}]}], "quiz": [{"q": "Les fruits de cet arbre … sucrés.", "options": [{"t": "sont", "ok": true}, {"t": "est", "err": "nom_proche"}], "expl": "Qui est-ce qui est sucré ? Les fruits (ils) : sont."}, {"q": "Sur la place … les musiciens.", "options": [{"t": "joue", "err": "sujet_inverse"}, {"t": "jouent", "ok": true}], "expl": "Le sujet « les musiciens » est après le verbe : ils jouent."}, {"q": "Quel est le sujet dans « Chaque soir, mon oncle écoute la radio » ?", "options": [{"t": "Chaque soir", "err": "complement"}, {"t": "mon oncle", "ok": true}, {"t": "la radio", "err": "complement"}], "expl": "Qui est-ce qui écoute ? Mon oncle. « Chaque soir » dit quand, « la radio » dit quoi."}, {"q": "Ton frère et toi … en retard.", "options": [{"t": "êtes", "ok": true}, {"t": "sont", "err": "sujet_multiple"}, {"t": "es", "err": "sujet_multiple"}], "expl": "Ton frère et toi = vous : vous êtes."}, {"q": "La liste des invités … longue.", "options": [{"t": "est", "ok": true}, {"t": "sont", "err": "nom_proche"}], "expl": "C'est la liste qui est longue : elle est."}], "retenir": ["Le verbe s'accorde avec son sujet, pas avec le nom le plus proche.", "« Qui est-ce qui … ? » devant le verbe donne le sujet, même s'il est loin ou après le verbe.", "Deux sujets reliés par « et » font un pluriel : toi et moi = nous."], "question_reformulation": "Explique à un camarade comment trouver le sujet d'un verbe.", "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4}, "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}}, {"slug": "histoire", "id_besoin": "HIST-6-REPERES-SIECLE-01", "statut": "propose", "niveau": "6e", "matiere": "Histoire", "couleur": "#8A5A12", "chapitre": "Se repérer dans le temps", "besoin": "Le siècle d'une date", "titre": "En quel siècle était-ce ?", "diagnostic": "L'élève prend les deux premiers chiffres de l'année comme numéro du siècle (1515 donne pour lui le XVe siècle) et se trompe sur les années qui finissent par 00.", "objectif": "trouver le siècle d'une date, l'écrire en chiffres romains et placer des dates sur une frise.", "duree_min": 8, "erreurs": {"deux_chiffres": "ajouter 1 au nombre de centaines (1515 → 15 + 1 = XVIe)", "annee_00": "une année en 00 est la dernière de son siècle (1900 → XIXe)", "romains": "revoir l'écriture des chiffres romains", "avant_jc": "avant J.-C., plus le nombre est grand, plus c'est ancien", "calcul": "relire la date"}, "situation": {"titre": "Qui a raison ?", "texte": "Pour son exposé, Awa doit dire en quel siècle a eu lieu la bataille de Marignan, en 1515. Ibrahima et Awa ne sont pas d'accord.", "question": "Qui a raison ?", "choix": [{"nom": "Awa", "dit": "XVe siècle", "correct": false, "err": "deux_chiffres", "explication": "elle lit les deux premiers chiffres, 15. Mais en 1515, quinze siècles entiers sont déjà passés : on est dans le seizième."}, {"nom": "Ibrahima", "dit": "XVIe siècle", "correct": true, "explication": "il compte les centaines (15) et ajoute 1, comme on dit qu'un enfant de 12 ans est dans sa treizième année."}]}, "methode": {"titre": "Trois réflexes pour trouver le siècle", "regles": [{"titre": "Un siècle, c'est 100 ans, de 1 à 100", "texte": "Le Ier siècle va de l'an 1 à l'an 100, le IIe de 101 à 200… Le XXIe va de 2001 à 2100.", "exemple": "1801 → 1900 = XIXe siècle"}, {"titre": "Je prends les centaines et j'ajoute 1", "texte": "Je cache les deux derniers chiffres, je garde le nombre de centaines et j'ajoute 1.", "exemple": "1789 → 17 + 1 = XVIIIe"}, {"titre": "Attention aux années en 00", "texte": "Une année qui finit par 00 est la dernière de son siècle : pas de +1.", "exemple": "1900 → XIXe · 2000 → XXe"}], "habitudes": [{"titre": "Je cache", "texte": "Je cache les deux derniers chiffres avec le doigt."}, {"titre": "J'ajoute 1", "texte": "Sauf si la date finit par 00."}, {"titre": "J'écris en romain", "texte": "I = 1, V = 5, X = 10 : XVIII = 10 + 5 + 3."}]}, "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": "En quel siècle a eu lieu la Révolution française, en 1789 ?", "etapes": [{"ligne": "[[17]]89", "dit": "Je cache les deux derniers chiffres : il reste 17 centaines entières."}, {"ligne": "17 + 1 = [[18]]", "dit": "Dix-sept siècles complets sont passés : on est dans le dix-huitième.", "prevoir": {"q": "Que fait-on avec 17 ?", "options": [{"t": "On le garde : XVIIe siècle"}, {"t": "On ajoute 1", "ok": true}]}}, {"ligne": "1789 → [[XVIIIe]] siècle", "dit": "En chiffres romains : X + V + III = XVIII."}, {"ligne": "Et 1600 ? → [[XVIe]] siècle", "dit": "1600 finit par 00 : c'est la dernière année du XVIe siècle. Pas de +1.", "prevoir": {"q": "Et l'année 1600 ?", "options": [{"t": "XVIe siècle", "ok": true}, {"t": "XVIIe siècle"}]}}]}, "activites": [{"type": "trier", "consigne": "Range chaque date dans son siècle.", "err": "deux_chiffres", "categories": [{"id": "18", "nom": "XVIIIe siècle"}, {"id": "19", "nom": "XIXe siècle"}, {"id": "20", "nom": "XXe siècle"}], "elements": [{"t": "1789", "cat": "18", "pourquoi": "17 + 1 = 18."}, {"t": "1800", "cat": "18", "err": "annee_00", "indice": "1800 finit par 00 : c'est la dernière année du XVIIIe.", "pourquoi": "Dernière année du XVIIIe siècle."}, {"t": "1848", "cat": "19", "pourquoi": "18 + 1 = 19."}, {"t": "1900", "cat": "19", "err": "annee_00", "indice": "1900 finit par 00 : c'est la dernière année du XIXe.", "pourquoi": "Dernière année du XIXe siècle."}, {"t": "1901", "cat": "20", "pourquoi": "Première année du XXe siècle."}, {"t": "1960", "cat": "20", "pourquoi": "19 + 1 = 20. C'est l'année de l'indépendance de nombreux pays africains."}]}, {"type": "ordonner", "consigne": "Place ces événements sur la frise, du plus ancien au plus récent.", "err": "avant_jc", "indice": "Avant J.-C., plus le nombre est grand, plus c'est ancien.", "elements": ["Pyramides de Gizeh (vers 2500 av. J.-C.)", "Fondation de Rome (753 av. J.-C.)", "Voyage de Kankou Moussa à La Mecque (1324)", "Bataille de Marignan (1515)", "Révolution française (1789)"], "conclusion": "Les pyramides étaient déjà vieilles de presque 2 000 ans quand Rome a été fondée."}], "quiz": [{"q": "1515 se situe au…", "options": [{"t": "XVe siècle", "err": "deux_chiffres"}, {"t": "XVIe siècle", "ok": true}, {"t": "XIVe siècle", "err": "calcul"}], "expl": "15 centaines + 1 = XVIe siècle."}, {"q": "L'an 2000 appartient au…", "options": [{"t": "XXe siècle", "ok": true}, {"t": "XXIe siècle", "err": "annee_00"}], "expl": "2000 finit par 00 : c'est la dernière année du XXe. Le XXIe commence en 2001."}, {"q": "Le XIXe siècle commence en…", "options": [{"t": "1801", "ok": true}, {"t": "1800", "err": "annee_00"}, {"t": "1900", "err": "deux_chiffres"}], "expl": "Un siècle commence par une année en 01 : le XIXe va de 1801 à 1900."}, {"q": "Kankou Moussa, empereur du Mali, part en pèlerinage à La Mecque en 1324. C'est au…", "options": [{"t": "XIIIe siècle", "err": "deux_chiffres"}, {"t": "XIVe siècle", "ok": true}, {"t": "XIIe siècle", "err": "calcul"}], "expl": "13 + 1 = XIVe siècle."}, {"q": "Comment s'écrit « 21e siècle » en chiffres romains ?", "options": [{"t": "XXI", "ok": true}, {"t": "XIX", "err": "romains"}, {"t": "IXX", "err": "romains"}], "expl": "X + X + I = 21. XIX vaut 19."}], "retenir": ["Je cache les deux derniers chiffres et j'ajoute 1 : 1789 → XVIIIe siècle.", "Une année en 00 est la dernière de son siècle : 1900 → XIXe siècle.", "Avant J.-C., plus le nombre est grand, plus la date est ancienne."], "question_reformulation": "Explique à un camarade pourquoi 1515 n'est pas au XVe siècle.", "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4}, "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}}, {"slug": "svt", "id_besoin": "SVT-6-CLASSIF-ATTRIBUTS-01", "statut": "propose", "niveau": "6e", "matiere": "SVT", "couleur": "#2F7A3A", "chapitre": "La biodiversité", "besoin": "Classer les êtres vivants", "titre": "Avec qui ranger cet animal ?", "diagnostic": "L'élève classe les animaux selon leur milieu de vie, leur façon de se déplacer ou leur alimentation, au lieu des caractères qu'ils possèdent.", "objectif": "classer les êtres vivants selon ce qu'ils possèdent (leurs attributs), et non selon ce qu'ils font ou l'endroit où ils vivent.", "duree_min": 8, "erreurs": {"milieu": "le milieu de vie (eau, terre, air) ne sert pas à classer", "deplacement": "la façon de se déplacer (voler, nager) ne sert pas à classer", "regime": "ce que mange un animal ne sert pas à classer", "attribut": "regarder ce que l'animal possède : plumes, poils, mamelles, écailles, squelette"}, "situation": {"titre": "Qui a raison ?", "texte": "En sortie au bord de la mer, la classe observe un dauphin. Mariama et Cheikh ne le rangent pas dans le même groupe.", "question": "Qui a raison ?", "choix": [{"nom": "Mariama", "dit": "Avec les poissons : il vit dans l'eau et il nage.", "correct": false, "err": "milieu", "explication": "elle classe selon le milieu de vie et le déplacement. Or le dauphin respire avec des poumons et allaite ses petits."}, {"nom": "Cheikh", "dit": "Avec les mammifères : il a des mamelles.", "correct": true, "explication": "il regarde ce que le dauphin possède. Les mamelles, il les partage avec la vache, le lion et nous."}]}, "methode": {"titre": "Classer, c'est regarder ce qu'on possède", "regles": [{"titre": "On classe selon les attributs", "texte": "Un attribut, c'est ce qu'un être vivant possède : squelette interne, mamelles, plumes, poils, écailles, quatre membres.", "exemple": "possède des plumes"}, {"titre": "Pas selon ce qu'il fait ni où il vit", "texte": "Nager, voler, vivre dans l'eau ou manger de l'herbe ne servent pas à classer.", "exemple": "vole · nage · vit dans l'eau"}, {"titre": "Plus on partage d'attributs, plus on est proches", "texte": "Les groupes s'emboîtent comme des boîtes : les mammifères sont dans la boîte des vertébrés.", "exemple": "vertébrés ⊃ mammifères"}], "habitudes": [{"titre": "Je dis « il possède »", "texte": "Si ma phrase commence par « il possède », c'est un attribut."}, {"titre": "Je me méfie de l'apparence", "texte": "Ressembler à un poisson ne suffit pas pour en être un."}, {"titre": "Je vérifie", "texte": "Je cherche un attribut partagé avec chaque membre du groupe."}]}, "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": "Où ranger la chauve-souris ?", "etapes": [{"ligne": "Elle [[vole]]", "dit": "Voler, c'est ce qu'elle fait. Ce n'est pas un attribut : on ne s'en sert pas.", "prevoir": {"q": "« Elle vole » : est-ce un attribut ?", "options": [{"t": "Oui"}, {"t": "Non, c'est un déplacement", "ok": true}]}}, {"ligne": "Elle possède un [[squelette interne]] → vertébré", "dit": "Premier attribut : elle entre dans la boîte des vertébrés."}, {"ligne": "Elle possède des [[poils]] et des [[mamelles]] → mammifère", "dit": "Ces deux attributs la placent avec les mammifères.", "prevoir": {"q": "Alors, la chauve-souris est…", "options": [{"t": "un oiseau"}, {"t": "un mammifère", "ok": true}]}}, {"ligne": "Chauve-souris : plus proche du [[lion]] que du pigeon", "dit": "Elle partage plus d'attributs avec le lion (poils, mamelles) qu'avec le pigeon (plumes)."}]}, "activites": [{"type": "trier", "consigne": "Attribut ou pas ? Range chaque étiquette.", "err": "attribut", "categories": [{"id": "oui", "nom": "C'est un attribut"}, {"id": "non", "nom": "Ce n'est pas un attribut"}], "elements": [{"t": "possède des plumes", "cat": "oui", "pourquoi": "C'est quelque chose qu'il possède."}, {"t": "vit dans l'eau", "cat": "non", "err": "milieu", "pourquoi": "C'est un milieu de vie."}, {"t": "vole", "cat": "non", "err": "deplacement", "pourquoi": "C'est un déplacement."}, {"t": "possède des mamelles", "cat": "oui", "pourquoi": "C'est un attribut des mammifères."}, {"t": "mange de l'herbe", "cat": "non", "err": "regime", "pourquoi": "C'est un régime alimentaire."}, {"t": "possède un squelette interne", "cat": "oui", "pourquoi": "C'est l'attribut des vertébrés."}]}, {"type": "trier", "consigne": "Range ces animaux dans leur groupe.", "err": "attribut", "categories": [{"id": "mam", "nom": "Mammifères (mamelles, poils)"}, {"id": "ois", "nom": "Oiseaux (plumes)"}, {"id": "poi", "nom": "Poissons (nageoires)"}], "elements": [{"t": "baleine", "cat": "mam", "err": "milieu", "indice": "Elle vit dans l'eau, mais qu'est-ce qu'elle possède ?", "pourquoi": "Elle a des mamelles."}, {"t": "chauve-souris", "cat": "mam", "err": "deplacement", "indice": "Elle vole, mais a-t-elle des plumes ?", "pourquoi": "Poils et mamelles."}, {"t": "manchot", "cat": "ois", "err": "milieu", "indice": "Il nage, mais regarde ce qui couvre son corps.", "pourquoi": "Il a des plumes."}, {"t": "autruche", "cat": "ois", "err": "deplacement", "indice": "Elle ne vole pas, mais elle a…", "pourquoi": "Elle a des plumes."}, {"t": "requin", "cat": "poi", "pourquoi": "Nageoires, pas de mamelles."}, {"t": "hippopotame", "cat": "mam", "err": "milieu", "pourquoi": "Mamelles et quelques poils."}]}], "quiz": [{"q": "La baleine est…", "options": [{"t": "un mammifère", "ok": true}, {"t": "un poisson", "err": "milieu"}], "expl": "Elle possède des mamelles et allaite ses petits."}, {"q": "Lequel de ces caractères permet de classer ?", "options": [{"t": "possède des écailles", "ok": true}, {"t": "nage vite", "err": "deplacement"}, {"t": "vit dans la mer", "err": "milieu"}], "expl": "Seul « possède des écailles » décrit ce que l'animal possède."}, {"q": "L'autruche ne vole pas. Est-ce un oiseau ?", "options": [{"t": "Oui, elle a des plumes", "ok": true}, {"t": "Non, puisqu'elle ne vole pas", "err": "deplacement"}], "expl": "Ce sont les plumes qui font l'oiseau, pas le vol."}, {"q": "Pour classer le crocodile, on regarde…", "options": [{"t": "ses écailles et son squelette", "ok": true}, {"t": "son milieu de vie", "err": "milieu"}, {"t": "ce qu'il mange", "err": "regime"}], "expl": "On classe toujours d'après les attributs."}, {"q": "Qui est le plus proche de la chauve-souris ?", "options": [{"t": "le chat", "ok": true}, {"t": "le pigeon", "err": "deplacement"}, {"t": "le papillon", "err": "deplacement"}], "expl": "Le chat partage avec elle les poils et les mamelles."}], "retenir": ["On classe les êtres vivants selon ce qu'ils possèdent : leurs attributs.", "Le milieu de vie, le déplacement et l'alimentation ne servent pas à classer.", "Plus deux êtres vivants partagent d'attributs, plus ils sont proches."], "question_reformulation": "Explique à un camarade pourquoi le dauphin n'est pas un poisson.", "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4}, "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}}, {"slug": "anglais", "id_besoin": "ANG-6-PRESENT-SIMPLE-S-01", "statut": "propose", "niveau": "6e", "matiere": "Anglais", "couleur": "#2D4FA8", "chapitre": "Daily routine", "besoin": "Present simple : le -s", "titre": "He play or he plays ?", "diagnostic": "L'élève oublie le -s à la 3e personne du singulier, l'ajoute à tort au pluriel, ou le garde après does / doesn't.", "objectif": "savoir quand ajouter -s ou -es au verbe au présent simple, et quand ne pas en mettre.", "duree_min": 8, "erreurs": {"oubli_s": "he, she, it ou un nom singulier : le verbe prend un -s", "s_pluriel": "I, you, we, they ou un nom pluriel : pas de -s", "does_s": "avec does / doesn't, le -s est déjà sur does", "orthographe": "-es après o, s, sh, ch, x ; -ies après consonne + y"}, "situation": {"titre": "Qui a raison ?", "texte": "Awa et Lamine écrivent la même phrase pour parler du frère d'Awa, qui joue au football tous les samedis.", "question": "Quelle phrase est correcte ?", "choix": [{"nom": "Awa", "dit": "My brother play football every Saturday.", "correct": false, "err": "oubli_s", "explication": "« My brother », c'est « he » : à la 3e personne du singulier, le verbe prend un -s."}, {"nom": "Lamine", "dit": "My brother plays football every Saturday.", "correct": true, "explication": "my brother = he, donc plays avec un -s."}]}, "methode": {"titre": "Trois réflexes pour le -s", "regles": [{"titre": "He, she, it : -s", "texte": "Avec he, she, it ou un nom singulier, le verbe prend un -s.", "exemple": "she plays · Moussa eats"}, {"titre": "I, you, we, they : rien", "texte": "Avec les autres personnes et les noms pluriels, pas de -s.", "exemple": "they play · my parents eat"}, {"titre": "Les cas spéciaux", "texte": "-es après o, s, sh, ch, x. Consonne + y donne -ies. Avec does / doesn't, le verbe reste sans -s.", "exemple": "goes · watches · studies · does he play?"}], "habitudes": [{"titre": "Je remplace", "texte": "Je remplace le sujet par un pronom : my sister → she."}, {"titre": "Je regarde la fin", "texte": "Je regarde la fin du verbe pour choisir -s, -es ou -ies."}, {"titre": "Un seul -s", "texte": "Avec does, le -s est déjà pris : un seul par phrase."}]}, "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": "Traduire : « Ma sœur regarde la télé. »", "etapes": [{"ligne": "[[My sister]] … TV.", "dit": "Je remplace le sujet par un pronom : my sister = she.", "prevoir": {"q": "My sister, c'est…", "options": [{"t": "she", "ok": true}, {"t": "they"}]}}, {"ligne": "she → verbe + [[-s]]", "dit": "3e personne du singulier : le verbe prend un -s."}, {"ligne": "watc[[h]] → [[-es]]", "dit": "watch finit par -ch : on ajoute -es.", "prevoir": {"q": "Comment s'écrit le verbe ?", "options": [{"t": "watchs"}, {"t": "watches", "ok": true}, {"t": "watch"}]}}, {"ligne": "My sister [[watches]] TV.", "dit": "Et à la forme négative : My sister doesn't watch TV. Le -s passe sur does."}]}, "activites": [{"type": "trier", "consigne": "Avec quel sujet le verbe prend-il un -s ?", "err": "oubli_s", "categories": [{"id": "s", "nom": "Verbe + s"}, {"id": "zero", "nom": "Pas de s"}], "elements": [{"t": "Moussa", "cat": "s", "pourquoi": "Moussa = he."}, {"t": "My parents", "cat": "zero", "err": "s_pluriel", "pourquoi": "My parents = they."}, {"t": "The dog", "cat": "s", "pourquoi": "The dog = it."}, {"t": "You", "cat": "zero", "err": "s_pluriel", "pourquoi": "Pas de -s avec you."}, {"t": "My friends and I", "cat": "zero", "err": "s_pluriel", "pourquoi": "My friends and I = we."}, {"t": "Everybody", "cat": "s", "pourquoi": "Everybody est singulier : everybody likes music."}]}, {"type": "completer", "consigne": "Choisis la bonne forme du verbe.", "err": "oubli_s", "items": [{"avant": "She", "apres": "to school by bus. (go)", "options": [{"t": "goes", "ok": true}, {"t": "gos", "err": "orthographe"}, {"t": "go", "err": "oubli_s"}], "expl": "go finit par -o : goes."}, {"avant": "They", "apres": "rice every day. (eat)", "options": [{"t": "eat", "ok": true}, {"t": "eats", "err": "s_pluriel"}], "expl": "they : pas de -s."}, {"avant": "Does he", "apres": "English? (speak)", "options": [{"t": "speak", "ok": true}, {"t": "speaks", "err": "does_s"}], "expl": "Le -s est sur does : does he speak?"}, {"avant": "My mother", "apres": "every evening. (study)", "options": [{"t": "studies", "ok": true}, {"t": "studys", "err": "orthographe"}, {"t": "study", "err": "oubli_s"}], "expl": "Consonne + y : studies."}]}], "quiz": [{"q": "He … football.", "options": [{"t": "plays", "ok": true}, {"t": "play", "err": "oubli_s"}], "expl": "he : verbe + s."}, {"q": "We … in Dakar.", "options": [{"t": "lives", "err": "s_pluriel"}, {"t": "live", "ok": true}], "expl": "we : pas de -s."}, {"q": "She doesn't … fish.", "options": [{"t": "like", "ok": true}, {"t": "likes", "err": "does_s"}], "expl": "Avec doesn't, le verbe reste sans -s."}, {"q": "Moussa … TV every evening.", "options": [{"t": "watchs", "err": "orthographe"}, {"t": "watches", "ok": true}, {"t": "watch", "err": "oubli_s"}], "expl": "Moussa = he, et watch finit par -ch : watches."}, {"q": "Quelle phrase est correcte ?", "options": [{"t": "My cats sleep a lot.", "ok": true}, {"t": "My cats sleeps a lot.", "err": "s_pluriel"}], "expl": "My cats = they : pas de -s."}], "retenir": ["He, she, it ou un nom singulier : le verbe prend un -s.", "I, you, we, they ou un nom pluriel : pas de -s.", "-es après o, s, sh, ch, x ; -ies après consonne + y ; avec does, le verbe reste sans -s."], "question_reformulation": "Explique à un camarade quand on met un -s au verbe en anglais.", "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4}, "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}}]</script>
+<script>
+{
+/* Deux usages : page autonome (briques intégrées à la construction, tools/build_capsules.py) ou lecteur de
+   l'application, qui envoie la brique par postMessage ({type:'capsule:brique', brique, mode}) et reçoit le
+   résultat quand l'élève termine (bouton « J'ai terminé »). */
+const RAW = document.getElementById('briques').textContent.trim();
+const EMBED = RAW === '__BRI' + 'QUES__';
+let ALL = EMBED ? [] : JSON.parse(RAW);
+let MODE = 'eleve';
+const app = document.getElementById('app');
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hl = s => esc(s).replace(/\[\[(.+?)\]\]/g, '<mark class="hl">$1</mark>');
+const shuffle = (a, keep) => { let r; let n = 0; do { r = a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]); n++; } while (keep && a.length > 1 && n < 20 && r.every((x, i) => x === a[i])); return r; };
+const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+const STAGES = ['Situation', 'Méthode', 'Démonstration', 'À toi', 'Quiz', 'Bilan'];
+let B, S;
+
+/* ---------- état remonté au moteur ---------- */
+function fresh(){
+  return {
+    defi: null,
+    situation: null,
+    methode_lue: false,
+    demonstration: { vue: false, predictions: { justes: 0, total: 0 } },
+    activites: (B.activites || []).map(a => ({ type: a.type, titre: a.titre, reussis: 0, total: 0, erreurs: {} })),
+    quiz: [],
+    ressenti: null,
+    reformulation: '',
+    etoiles: new Set(),
+    debut: new Date().toISOString()
+  };
+}
+const label = e => (B.erreurs && B.erreurs[e]) || e;
+function star(n){ S.etoiles.add(n); $('n' + n).classList.add('done'); $('stars').textContent = `${S.etoiles.size} / 6 étapes`; update(); }
+function err(ai, tag){ if (!tag) return; const e = S.activites[ai].erreurs; e[tag] = (e[tag] || 0) + 1; update(); }
+
+/* ---------- squelette commun ---------- */
+function render(){
+  document.documentElement.style.setProperty('--acc', B.couleur || '#0B7F6B');
+  document.title = `Capsule · ${B.besoin}`;
+  const qn = (B.quiz || []).length;
+  app.innerHTML = `
+  <header class="top">
+    <div class="chips"><span class="chip subj">${esc(B.matiere)}</span><span class="chip">${esc(B.niveau)}</span><span class="chip">${esc(B.chapitre)}</span><span class="chip">${esc(B.duree_min)} min</span></div>
+    <h1>${esc(B.titre)}</h1>
+    <p class="muted">${B.eleve && B.eleve.prenom ? esc(B.eleve.prenom) + ', ' : ''}${esc(B.objectif)}</p>
+    <div class="defi"><p><b>Ton défi pour cette capsule</b> : combien de bonnes réponses vises-tu au quiz final ?</p>
+      <div class="row" id="defi">${[Math.ceil(qn * .6), qn - 1, qn].filter((v, i, a) => v > 0 && a.indexOf(v) === i).map(v => `<button aria-pressed="false" data-v="${v}">${v} sur ${qn}</button>`).join('')}</div></div>
+  </header>
+  <nav class="steps" aria-label="Étapes de la capsule"><ol>${STAGES.map((s, i) => `<li id="n${i + 1}"><a href="#s${i + 1}"><span class="n">${i + 1}</span>${s}</a></li>`).join('')}<li class="stars" id="stars">0 / 6 étapes</li></ol></nav>
+  <section class="stage" id="s1"></section>
+  <section class="stage" id="s2"></section>
+  <section class="stage" id="s3"></section>
+  <section class="stage" id="s4"></section>
+  <section class="stage" id="s5"></section>
+  <section class="stage" id="s6"></section>
+  ${EMBED ? '' : `<details class="tech"><summary>Pour l'équipe technique : brique d'entrée et retour au moteur</summary>
+    <div style="display:grid;gap:14px;margin-top:12px">
+      <p class="muted">La capsule est entièrement générée à partir de la brique. À la fin du quiz, le résultat part vers la page parente par <code>postMessage</code> (type <code>capsule:resultat</code>) et reste lisible dans <code>window.capsuleResultat</code>.</p>
+      <div><p><b>Brique fournie par le moteur</b></p><pre id="jsonIn"></pre></div>
+      <div><p><b>Retour vers le moteur (en direct)</b></p><pre id="jsonOut"></pre></div>
+    </div></details>`}`;
+  if ($('jsonIn')) $('jsonIn').textContent = JSON.stringify(B, null, 2);
+  $('defi').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.defi = +b.dataset.v; $('defi').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); update(); };
+  situation(); methode(); demonstration(); activites(); quiz(); bilan(); update();
+}
+
+/* 1. Situation : l'élève s'engage avant de savoir */
+function situation(){
+  const s = B.situation, el = $('s1');
+  el.innerHTML = `<div class="head"><span class="kicker">Situation · 1 min</span><h2>${esc(s.titre || 'Qui a raison ?')}</h2></div>
+  <div class="card"><p>${esc(s.texte)}</p>${s.question ? `<p><b>${esc(s.question)}</b></p>` : ''}
+    <div class="choices">${s.choix.map((c, i) => `<button class="choice" data-i="${i}"><b>${esc(c.nom)}</b><q>${esc(c.dit)}</q></button>`).join('')}</div>
+    <div id="sitFb"></div></div>`;
+  el.querySelector('.choices').onclick = e => {
+    const b = e.target.closest('.choice'); if (!b || S.situation) return;
+    const c = s.choix[b.dataset.i];
+    S.situation = { choix: c.nom, correct: !!c.correct, erreur: c.correct ? null : (c.err || null) };
+    el.querySelectorAll('.choice').forEach((x, i) => { x.disabled = true; if (s.choix[i].correct) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+    $('sitFb').className = 'fb ' + (c.correct ? 'ok' : 'info');
+    $('sitFb').innerHTML = `<p><b>${c.correct ? 'Bien vu !' : 'C\'est le piège dans lequel beaucoup tombent.'}</b> ${c.correct ? '' : 'Tu vas voir pourquoi dans un instant.'}</p>` + s.choix.map(x => `<p>${esc(x.nom)} : ${esc(x.explication)}</p>`).join('');
+    star(1);
+  };
+}
+
+/* 2. Méthode */
+function methode(){
+  const m = B.methode, el = $('s2');
+  el.innerHTML = `<div class="head"><span class="kicker">Méthode · 2 min</span><h2>${esc(m.titre)}</h2></div>
+  <div class="rules">${m.regles.map((r, i) => `<div class="rule"><span class="k">${i + 1}</span><div><h3>${esc(r.titre)}</h3><p class="muted">${esc(r.texte)}</p>${r.exemple ? `<span class="sym">${esc(r.exemple)}</span>` : ''}</div></div>`).join('')}</div>
+  ${m.habitudes ? `<h3>Mes réflexes</h3><div class="habits">${m.habitudes.map(h => `<div class="habit"><h3>${esc(h.titre)}</h3><p>${esc(h.texte)}</p></div>`).join('')}</div>` : ''}
+  <div class="row"><button class="btn" id="mOk">C'est noté, je passe à la démonstration</button></div>`;
+  $('mOk').onclick = () => { S.methode_lue = true; star(2); $('mOk').disabled = true; $('s3').scrollIntoView({ behavior: 'smooth' }); };
+}
+
+/* 3. Démonstration au tableau, avec prédictions */
+function demonstration(){
+  const d = B.demonstration, el = $('s3');
+  let k = 0, asking = false;
+  el.innerHTML = `<div class="head"><span class="kicker">Démonstration · 2 min</span><h2>${esc(d.titre || 'Regarde la méthode au tableau')}</h2><p class="muted">Avance étape par étape. Parfois, c'est toi qui prévois la suite.</p></div>
+  <div class="slate"><p class="subject">${hl(d.sujet)}</p><div class="lines" id="dLines" aria-live="polite"></div><div id="dAsk"></div><p class="say" id="dSay"></p>
+    <div class="row"><button class="btn" id="dNext">Commencer</button><button class="btn ghost" id="dReset">Recommencer</button></div></div>`;
+  const show = () => {
+    const st = d.etapes[k];
+    $('dLines').querySelectorAll('.line').forEach(l => l.classList.add('old'));
+    if (st.ligne) $('dLines').insertAdjacentHTML('beforeend', `<div class="line">${hl(st.ligne)}</div>`);
+    $('dSay').innerHTML = hl(st.dit || '');
+    k++;
+    const end = k >= d.etapes.length;
+    $('dNext').textContent = end ? 'Terminé' : 'Étape suivante'; $('dNext').disabled = end;
+    if (end && !S.demonstration.vue){ S.demonstration.vue = true; star(3); }
+  };
+  $('dNext').onclick = () => {
+    if (asking || k >= d.etapes.length) return;
+    const p = d.etapes[k].prevoir;
+    if (!p) return show();
+    asking = true; $('dNext').disabled = true;
+    $('dAsk').innerHTML = `<div class="predict"><p>À toi de prévoir : ${esc(p.q)}</p>${p.options.map((o, i) => `<button data-i="${i}">${esc(o.t)}</button>`).join('')}</div>`;
+    $('dAsk').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const o = p.options[b.dataset.i];
+      S.demonstration.predictions.total++; if (o.ok) S.demonstration.predictions.justes++;
+      $('dAsk').innerHTML = ''; asking = false; show();
+      $('dSay').innerHTML = `<b>${o.ok ? 'Bien prévu !' : 'Pas tout à fait.'}</b> ` + $('dSay').innerHTML;
+    };
+  };
+  $('dReset').onclick = () => { k = 0; asking = false; $('dLines').innerHTML = ''; $('dAsk').innerHTML = ''; $('dSay').textContent = ''; $('dNext').textContent = 'Commencer'; $('dNext').disabled = false; };
+}
+
+/* 4. Activités : catalogue de gestes réutilisables */
+const GESTES = { trier, ordonner, reperer, completer, associer };
+const TAGS = { trier: 'Trier', ordonner: 'Remettre dans l\'ordre', reperer: 'Repérer', completer: 'Compléter', associer: 'Associer' };
+function activites(){
+  const el = $('s4'), acts = B.activites || [];
+  el.innerHTML = `<div class="head"><span class="kicker">À toi · ${acts.length > 1 ? acts.length + ' activités' : '2 min'}</span><h2>À toi de jouer</h2><p class="muted">Tu peux te tromper : chaque erreur t'explique quelque chose.</p></div>` +
+    acts.map((a, i) => `<div class="card act" id="a${i}"></div>`).join('');
+  acts.forEach((a, i) => GESTES[a.type](a, $('a' + i), i));
+}
+function actHead(a, box, i, total){
+  box.innerHTML = `<div class="top"><span class="tag">${TAGS[a.type]}</span><span class="count" id="c${i}"></span></div><h3>${esc(a.consigne)}</h3><div class="body"></div><div class="afb"></div>`;
+  S.activites[i].total = total;
+  return [box.querySelector('.body'), box.querySelector('.afb')];
+}
+function progress(i){
+  const st = S.activites[i];
+  const n = Object.values(st.erreurs).reduce((x, y) => x + y, 0);
+  $('c' + i).textContent = `${st.reussis} / ${st.total}` + (n ? ` · ${n} erreur${n > 1 ? 's' : ''}` : '');
+  if (st.reussis === st.total && !st.fini){ st.fini = true; actDone(); }
+  update();
+}
+function actDone(){ if (S.activites.every(a => a.fini)) star(4); }
+const fb = (el, cls, html) => { el.className = 'afb fb ' + cls; el.innerHTML = html; };
+
+function trier(a, box, i){
+  const [body, out] = actHead(a, box, i, a.elements.length);
+  const items = shuffle(a.elements.map((e, j) => ({ ...e, j })));
+  body.innerHTML = `<div class="pool">${items.map(e => `<button class="it" data-j="${e.j}" aria-pressed="false">${esc(e.t)}</button>`).join('')}</div>
+    <div class="bins">${a.categories.map(c => `<button class="bin" data-c="${esc(c.id)}"><b>${esc(c.nom)}</b><span class="in"></span></button>`).join('')}</div>`;
+  let sel = null;
+  body.querySelector('.pool').onclick = e => { const b = e.target.closest('.it'); if (!b) return; sel = b; body.querySelectorAll('.pool .it').forEach(x => x.setAttribute('aria-pressed', x === b)); fb(out, 'info', '<p>Touche maintenant la bonne case.</p>'); };
+  body.querySelector('.bins').onclick = e => {
+    const bin = e.target.closest('.bin'); if (!bin) return;
+    if (!sel){ fb(out, 'info', '<p>Choisis d\'abord une étiquette.</p>'); return; }
+    const el = a.elements[sel.dataset.j];
+    if (el.cat === bin.dataset.c){
+      sel.remove(); bin.querySelector('.in').insertAdjacentHTML('beforeend', `<span class="it placed">${esc(el.t)}</span>`);
+      fb(out, 'ok', `<p><b>Oui.</b> ${esc(el.pourquoi || '')}</p>`); sel = null; S.activites[i].reussis++;
+    } else {
+      shake(bin); err(i, el.err || a.err); fb(out, 'ko', `<p><b>Pas cette case.</b> ${esc(el.indice || label(el.err || a.err))}</p>`);
+    }
+    progress(i);
+  };
+  progress(i);
+}
+
+function ordonner(a, box, i){
+  const [body, out] = actHead(a, box, i, a.elements.length);
+  const items = shuffle(a.elements.map((t, j) => ({ t, j })), true);
+  body.innerHTML = `<div class="seq" aria-live="polite"></div><div class="pool">${items.map(e => `<button class="it" data-j="${e.j}">${esc(e.t)}</button>`).join('')}</div>`;
+  const seq = body.querySelector('.seq');
+  body.querySelector('.pool').onclick = e => {
+    const b = e.target.closest('.it'); if (!b) return;
+    const st = S.activites[i];
+    if (+b.dataset.j === st.reussis){
+      b.remove(); seq.insertAdjacentHTML('beforeend', `<div>${esc(a.elements[st.reussis])}</div>`); st.reussis++;
+      fb(out, 'ok', st.reussis === a.elements.length ? `<p><b>Tout est dans l'ordre.</b> ${esc(a.conclusion || '')}</p>` : '<p>Oui, ensuite ?</p>');
+    } else { shake(b); err(i, a.err); fb(out, 'ko', `<p><b>Pas encore celle-là.</b> ${esc(a.indice || label(a.err))}</p>`); }
+    progress(i);
+  };
+  progress(i);
+}
+
+/* repérer : [[cible]]  <<piège|erreur>>  {{souligné, non cliquable}} ; les autres mots sont cliquables si tout_cliquable */
+function tokens(src, all){
+  const re = /\[\[(.+?)\]\]|<<(.+?)\|(.+?)>>|\{\{(.+?)\}\}|([^\s\[<{]+)|(\s+)/g;
+  let m, h = '';
+  while ((m = re.exec(src))){
+    if (m[1]) h += `<button class="w" data-t="1">${esc(m[1])}</button>`;
+    else if (m[2]) h += `<button class="w" data-e="${esc(m[3])}">${esc(m[2])}</button>`;
+    else if (m[4]) h += `<u>${esc(m[4])}</u>`;
+    else if (m[5]) h += all && /[\p{L}\d]/u.test(m[5]) ? `<button class="w">${esc(m[5])}</button>` : esc(m[5]);
+    else h += ' ';
+  }
+  return h;
+}
+function reperer(a, box, i){
+  const [body, out] = actHead(a, box, i, a.items.length);
+  let k = 0, ok = false;
+  const show = () => { ok = false; const it = a.items[k]; body.innerHTML = `${it.consigne ? `<p class="muted">${esc(it.consigne)}</p>` : ''}<p class="sentence ${a.mono ? 'mono' : ''}">${tokens(it.texte, a.tout_cliquable !== false)}</p><div class="row"><button class="btn" hidden>Suivant</button></div>`;
+    body.querySelector('.btn').onclick = () => { k++; out.className = 'afb'; out.innerHTML = ''; show(); }; };
+  body.onclick = e => {
+    const w = e.target.closest('.w'); if (!w || ok) return;
+    const it = a.items[k];
+    if (w.dataset.t){ ok = true; w.classList.add('found'); S.activites[i].reussis++; fb(out, 'ok', `<p><b>Trouvé.</b> ${esc(it.expl || '')}</p>`); if (k < a.items.length - 1) body.querySelector('.btn').hidden = false; }
+    else { w.classList.add('miss'); shake(w); const tag = w.dataset.e || a.err; err(i, tag); fb(out, 'ko', `<p><b>Pas ce mot-là.</b> ${esc((it.pieges && it.pieges[w.dataset.e]) || label(tag))}</p>`); }
+    progress(i);
+  };
+  show(); progress(i);
+}
+
+function completer(a, box, i){
+  const [body, out] = actHead(a, box, i, a.items.length);
+  let k = 0;
+  const show = () => { const it = a.items[k];
+    body.innerHTML = `<p class="sentence">${esc(it.avant)} <span class="blank">…</span> ${esc(it.apres || '')}</p><div class="opts">${shuffle(it.options.map((o, j) => ({ ...o, j }))).map(o => `<button class="opt" data-j="${o.j}">${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="btn" hidden>Suivant</button></div>`;
+    body.querySelector('.btn').onclick = () => { k++; out.className = 'afb'; out.innerHTML = ''; show(); };
+    body.querySelector('.opts').onclick = e => {
+      const b = e.target.closest('.opt'); if (!b || b.disabled) return;
+      const o = it.options[b.dataset.j];
+      if (o.ok){ b.classList.add('right'); body.querySelectorAll('.opt').forEach(x => x.disabled = true); body.querySelector('.blank').textContent = o.t; S.activites[i].reussis++; fb(out, 'ok', `<p><b>Oui.</b> ${esc(it.expl || '')}</p>`); if (k < a.items.length - 1) body.querySelector('.btn').hidden = false; }
+      else { b.classList.add('wrong'); b.disabled = true; shake(b); err(i, o.err || a.err); fb(out, 'ko', `<p><b>Essaie encore.</b> ${esc(label(o.err || a.err))}</p>`); }
+      progress(i);
+    };
+  };
+  show(); progress(i);
+}
+
+function associer(a, box, i){
+  const [body, out] = actHead(a, box, i, a.paires.length);
+  const L = shuffle(a.paires.map((p, j) => ({ t: p[0], j }))), R = shuffle(a.paires.map((p, j) => ({ t: p[1], j })), true);
+  body.innerHTML = `<div class="pairs"><div class="col">${L.map(x => `<button class="it" data-s="L" data-j="${x.j}" aria-pressed="false">${esc(x.t)}</button>`).join('')}</div><div class="col">${R.map(x => `<button class="it" data-s="R" data-j="${x.j}" aria-pressed="false">${esc(x.t)}</button>`).join('')}</div></div>`;
+  let sel = null;
+  body.onclick = e => {
+    const b = e.target.closest('.it'); if (!b || b.classList.contains('placed')) return;
+    if (!sel || sel.dataset.s === b.dataset.s){ sel = b; body.querySelectorAll('.it').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (sel.dataset.j === b.dataset.j){ [sel, b].forEach(x => { x.classList.add('placed'); x.setAttribute('aria-pressed', 'false'); }); S.activites[i].reussis++; fb(out, 'ok', '<p><b>Bonne paire.</b></p>'); }
+    else { shake(b); err(i, a.err); fb(out, 'ko', `<p><b>Ces deux-là ne vont pas ensemble.</b> ${esc(a.indice || label(a.err))}</p>`); sel.setAttribute('aria-pressed', 'false'); }
+    sel = null; progress(i);
+  };
+  progress(i);
+}
+
+/* 5. Quiz avec degré de certitude */
+function quiz(){
+  const el = $('s5'), Q = B.quiz;
+  el.innerHTML = `<div class="head"><span class="kicker">Quiz · 2 min</span><h2>Vérifie que tu as compris</h2><p class="muted">Choisis ta réponse, puis dis si tu le sais ou si tu hésites. Score : <span class="score" id="qScore">0 / ${Q.length}</span></p></div>` +
+    Q.map((q, i) => `<div class="card" id="q${i}"><p class="qn">Question ${i + 1}</p><h3>${esc(q.q)}</h3><div class="opts">${q.options.map((o, j) => `<button class="opt" data-j="${j}" aria-pressed="false">${esc(o.t)}</button>`).join('')}</div><div class="conf" hidden><p>Et toi ?</p><div class="row"><button class="btn" data-c="sur">Je le sais</button><button class="btn ghost" data-c="hesite">J'hésite</button></div></div><div class="qfb"></div></div>`).join('');
+  Q.forEach((q, i) => {
+    const card = $('q' + i); let pick = null;
+    card.onclick = e => {
+      if (S.quiz[i]) return;
+      const o = e.target.closest('.opt'), c = e.target.closest('[data-c]');
+      if (o){ pick = +o.dataset.j; card.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', x === o)); card.querySelector('.conf').hidden = false; return; }
+      if (!c || pick === null) return;
+      const opt = q.options[pick];
+      S.quiz[i] = { question: i + 1, correct: !!opt.ok, erreur: opt.ok ? null : (opt.err || null), confiance: c.dataset.c };
+      card.querySelector('.conf').hidden = true;
+      card.querySelectorAll('.opt').forEach((x, j) => { x.disabled = true; x.setAttribute('aria-pressed', 'false'); if (q.options[j].ok) x.classList.add('right'); else if (j === pick) x.classList.add('wrong'); });
+      const f = card.querySelector('.qfb');
+      const sure = c.dataset.c === 'sur';
+      f.className = 'qfb fb ' + (opt.ok ? 'ok' : 'ko');
+      f.innerHTML = `<p><b>${opt.ok ? (sure ? 'Juste, et tu le savais.' : 'Juste ! Tu peux te faire confiance.') : (sure ? 'Faux, alors que tu pensais le savoir : c\'est le plus important à retenir.' : 'Faux, mais tu avais senti le doute.')}</b></p><p>${esc(q.expl)}</p>`;
+      $('qScore').textContent = `${S.quiz.filter(r => r && r.correct).length} / ${Q.length}`;
+      if (S.quiz.filter(Boolean).length === Q.length) star(5);
+      bilanVerdict(); update();
+    };
+  });
+}
+
+/* 6. Bilan */
+function decision(){
+  const Q = B.quiz, rep = S.quiz.filter(Boolean);
+  const taux = rep.filter(r => r.correct).length / Q.length;
+  const se = B.seuils || { valide: .8, consolidation: .5 };
+  let d = taux >= se.valide ? 'valide' : taux >= se.consolidation ? 'consolidation' : 'remediation';
+  const errAct = S.activites.reduce((s, a) => s + Object.values(a.erreurs).reduce((x, y) => x + y, 0), 0);
+  const sursFaux = rep.filter(r => !r.correct && r.confiance === 'sur').length;
+  if (d === 'valide' && (errAct >= (se.erreurs_activites || 4) || sursFaux > 0)) d = 'consolidation';
+  return { d, taux, errAct, sursFaux };
+}
+function dominantes(){
+  const c = {};
+  const add = t => { if (t) c[t] = (c[t] || 0) + 1; };
+  S.activites.forEach(a => Object.entries(a.erreurs).forEach(([k, v]) => { c[k] = (c[k] || 0) + v; }));
+  S.quiz.filter(Boolean).forEach(r => add(r.erreur));
+  if (S.situation) add(S.situation.erreur);
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([type, occurrences]) => ({ type, libelle: label(type), occurrences }));
+}
+function bilan(){
+  const el = $('s6');
+  el.innerHTML = `<div class="head"><span class="kicker">Bilan</span><h2>À retenir</h2></div>
+  <ul class="recap">${B.retenir.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+  <div class="verdict" id="verdict"><span class="big">En attente du quiz</span><p class="muted">Réponds aux questions du quiz pour voir ton bilan.</p></div>
+  <div class="card"><h3>Comment te sens-tu maintenant ?</h3><div class="row" id="ress">${[['pret', 'Ça va, j\'ai compris'], ['flou', 'C\'est encore un peu flou'], ['perdu', 'Je n\'y arrive pas']].map(([k, t]) => `<button class="btn ghost" data-k="${k}" aria-pressed="false">${t}</button>`).join('')}</div><p id="ressFb" class="muted"></p></div>
+  <div class="card"><h3>Dis-le avec tes mots (facultatif)</h3><p class="muted">${esc(B.question_reformulation || 'Explique la règle en une phrase, comme à un camarade.')}</p><textarea id="refo" maxlength="400"></textarea></div>
+  ${EMBED ? `<div class="row"><button class="btn" id="finish" disabled>${MODE === 'apercu' ? 'Fin de l\'aperçu' : 'J\'ai terminé'}</button><span class="muted" id="finishNote">Réponds d'abord au quiz.</span></div>` : ''}`;
+  if ($('finish')) $('finish').onclick = () => {
+    const p = payload(); if (p.statut !== 'terminee') return;
+    $('finish').disabled = true; $('finishNote').textContent = MODE === 'apercu' ? 'Aperçu terminé : rien n\'est enregistré.' : 'Envoi de ton bilan…';
+    try { window.parent.postMessage({ ...p, final: true }, location.origin); } catch (e) {}
+  };
+  $('ress').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S.ressenti = b.dataset.k; $('ress').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('ress').querySelectorAll('button').forEach(x => x.className = x === b ? 'btn' : 'btn ghost');
+    $('ressFb').textContent = { pret: 'Super. Ta prochaine révision est déjà programmée.', flou: 'C\'est normal. On te reproposera vite un petit entraînement.', perdu: 'Merci de le dire. Le tuteur te proposera une solution pas à pas et un exercice jumeau.' }[S.ressenti];
+    update();
+  };
+  $('refo').oninput = e => { S.reformulation = e.target.value; update(); };
+}
+function bilanVerdict(){
+  if (S.quiz.filter(Boolean).length < B.quiz.length) return;
+  const { d } = decision(), errs = dominantes().slice(0, 2), Q = B.quiz.length;
+  const ok = S.quiz.filter(r => r.correct).length;
+  const txt = {
+    valide: ['Acquis', 'Tu maîtrises. Une courte révision est prévue dans une semaine pour que ça reste.'],
+    consolidation: ['Presque acquis', 'Tu connais la règle, mais elle n\'est pas encore automatique. Un entraînement court te sera proposé dans deux jours.'],
+    remediation: ['À reprendre', 'Pas d\'inquiétude : reprends la démonstration étape par étape. La capsule te sera proposée à nouveau demain.']
+  }[d];
+  const defi = S.defi ? (ok >= S.defi ? `<p><b>Défi relevé</b> : tu visais ${S.defi} sur ${Q}, tu as ${ok}.</p>` : `<p>Tu visais ${S.defi} sur ${Q}, tu as ${ok}. Le défi reste ouvert pour la prochaine fois.</p>`) : '';
+  const v = $('verdict'); v.className = 'verdict ' + d;
+  v.innerHTML = `<span class="big">${txt[0]}</span><p>${txt[1]}</p>${defi}` + (errs.length ? `<p class="muted">À surveiller : ${errs.map(e => esc(e.libelle)).join(' ; ')}.</p>` : '');
+  if (!S.etoiles.has(6)) star(6);
+}
+
+/* ---------- retour au moteur ---------- */
+function payload(){
+  const { d, taux, sursFaux } = decision();
+  const complete = S.quiz.filter(Boolean).length === B.quiz.length;
+  const jours = complete ? (B.revision_jours || {})[d] : null;
+  const next = jours != null ? new Date(Date.now() + jours * 864e5).toLocaleDateString('sv') : null;
+  return {
+    type: 'capsule:resultat', id_besoin: B.id_besoin, matiere: B.matiere,
+    statut: complete ? 'terminee' : 'en_cours',
+    defi: S.defi, situation: S.situation, methode_lue: S.methode_lue, demonstration: S.demonstration,
+    activites: S.activites.map(({ type, titre, reussis, total, erreurs }) => ({ type, titre, reussis, total, erreurs })),
+    quiz: { score: S.quiz.filter(r => r && r.correct).length, total: B.quiz.length, taux: complete ? +taux.toFixed(2) : null, reponses: S.quiz.filter(Boolean) },
+    certitudes_erronees: sursFaux,
+    erreurs_dominantes: dominantes(),
+    ressenti: S.ressenti, demande_aide: S.ressenti === 'perdu', reformulation: S.reformulation || null,
+    decision: complete ? d : null, prochaine_revision: next,
+    debut: S.debut, horodatage: new Date().toISOString()
+  };
+}
+function update(){
+  const p = payload();
+  window.capsuleResultat = p;
+  if ($('jsonOut')) $('jsonOut').textContent = JSON.stringify(p, null, 2);
+  if (EMBED){ if ($('finish') && p.statut === 'terminee' && !$('finish').dataset.ready){ $('finish').dataset.ready = '1'; $('finish').disabled = false; $('finishNote').textContent = 'Ton bilan sera envoyé à ton parcours.'; } return; }
+  if (p.statut === 'terminee' && window.parent !== window){ try { window.parent.postMessage(p, '*'); } catch (e) {} }
+}
+
+/* ---------- choix de la capsule ---------- */
+function pick(){
+  const id = location.hash.slice(1);
+  B = ALL.find(b => b.slug === id) || ALL[0]; S = fresh();
+  if (ALL.length > 1){
+    $('picker').hidden = false; $('demoNote').hidden = false;
+    $('picker').innerHTML = ALL.map(b => `<a href="#${esc(b.slug)}" ${b === B ? 'aria-current="page"' : ''}>${esc(b.matiere)} · ${esc(b.besoin)}</a>`).join('');
+  }
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => { if (!ALL.length || /^s\d$/.test(location.hash.slice(1))) return; pick(); });
+const fail = e => { app.innerHTML = `<p class="fb ko">Cette capsule n'a pas pu s'afficher : ${esc(e.message)}</p>`; };
+if (EMBED){
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent || e.origin !== location.origin) return;
+    const d = e.data || {};
+    if (d.type === 'capsule:brique' && d.brique){ MODE = d.mode || 'eleve'; ALL = [d.brique]; try { pick(); } catch (x) { fail(x); } }
+    if (d.type === 'capsule:enregistre' && $('finishNote')) $('finishNote').textContent = d.message || 'Bilan enregistré.';
+  });
+  try { window.parent.postMessage({ type: 'capsule:pret' }, location.origin); } catch (e) {}
+} else {
+  try { pick(); } catch (e) { fail(e); }
+}
+}
+</script>
+</body></html>

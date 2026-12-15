@@ -17,6 +17,11 @@ Deux règles s'ajoutent à ces couches (sans tâche de plus pour l'enseignant) :
     erreurs types qui la visent (prerequisites.yaml). Un exercice de rappel vérifie le prérequis ; si la lacune se
     confirme, des exercices de remédiation la reprennent, avant de revenir au chapitre. Ces rappels ne touchent
     ni la maîtrise du chapitre ni les diagnostics.
+  * capsules interactives (capsule#1) : une capsule validée ne porte que sur une erreur type du chapitre, et
+    n'est proposée que dans le cas opportun, jamais pour un simple exercice raté : l'erreur a résisté à la
+    remédiation et a été signalée au professeur. Elle passe alors avant la remontée aux prérequis. Les prérequis
+    des classes précédentes n'ont pas de capsule (exercices de rappel). Au plus une capsule par jour ; une
+    capsule réussie ne revient pas ; une capsule « à reprendre » revient une fois, à sa date de révision.
   * exercices « confiance » (confidence#1) : environ 3 exercices conseillés sur 10 portent sur une compétence
     déjà maîtrisée, pour que l'élève ne soit pas confronté qu'à ses difficultés. Une séquence de remédiation
     déjà commencée n'est jamais interrompue.
@@ -28,7 +33,9 @@ Plus tard, un modèle appris (BKT, IRT…) pourra remplacer le score de la couch
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from datetime import date
 from typing import Any, Literal
 
 from app.core.tutor import topo_rank
@@ -41,6 +48,8 @@ PROGRESS_ROLES = ("practice", "discriminating")
 CONFIDENCE_SHARE = 0.3
 """Part des exercices conseillés qui portent sur une compétence déjà maîtrisée (ratio 70/30)."""
 CONFIDENCE_TARGET_DIFFICULTY = 2
+CAPSULE_MAX_ATTEMPTS = 2
+"""Une capsule « à reprendre » revient une fois ; ensuite on n'insiste plus avec le même format."""
 BLOCKED_SETBACKS = 2
 """Une compétence fragile avec au moins ce nombre d'erreurs récentes est « bloquante » : on remonte aux prérequis."""
 PLAYABLE_TYPES = ("equation", "inequation", "problem", "number_line")
@@ -67,8 +76,29 @@ class OpenRemediation:
 
 
 @dataclass
+class CapsuleOffer:
+    """Capsule VALIDÉE disponible pour l'élève, avec ce qu'il en a déjà fait."""
+
+    id: str
+    title: str
+    target_kind: Literal["prerequisite", "misconception"]
+    target: str
+    decisions: list[str] = field(default_factory=list)
+    """Verdicts de ses passages, dans l'ordre (valide, consolidation, remediation)."""
+    next_review: date | None = None
+    """Date de révision fixée par le dernier passage."""
+
+    def due(self, today: date) -> bool:
+        if not self.decisions:
+            return True
+        if self.decisions[-1] != "remediation" or len(self.decisions) >= CAPSULE_MAX_ATTEMPTS:
+            return False
+        return self.next_review is None or self.next_review <= today
+
+
+@dataclass
 class NextStep:
-    kind: Literal["remediation", "prerequisite", "confidence", "progress", "teacher", "done"]
+    kind: Literal["remediation", "prerequisite", "capsule", "confidence", "progress", "teacher", "done"]
     activity: str | None
     competency: str | None
     rule: str
@@ -80,6 +110,9 @@ class NextStep:
     alternatives: list[str] | None = None
     prerequisite: str | None = None
     """Prérequis d'une classe antérieure travaillé par l'exercice (règles prereq#…)."""
+    capsule: str | None = None
+    """Capsule interactive proposée (règles capsule#…) ; `activity` est alors vide."""
+    capsule_title: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -220,15 +253,16 @@ def _prerequisite(pack: Pack, mastery: dict[str, str], done: set[str], setbacks:
             state = prerequisite_state(prereq_results.get(p, []))
             if state == "ok":
                 continue
+            pre = pack.prerequisites[p]
+            level = f"de {pre.level}" if pre.level else "d'une classe précédente"
+            comp_label = _label(pack, c).rstrip(" .")
             first = ("practice", "remediation") if state == "unchecked" else ("remediation", "practice")
             cands = sorted((a for a in pack.activities.values()
                             if a.prerequisite == p and a.id not in done and playable(a)),
                            key=lambda a: (first.index(a.role) if a.role in first else 9, a.difficulty or 1, a.id))
             if not cands:
                 continue
-            act, pre = cands[0], pack.prerequisites[p]
-            level = f"de {pre.level}" if pre.level else "d'une classe précédente"
-            comp_label = _label(pack, c).rstrip(" .")
+            act = cands[0]
             mis = [m for m in dict.fromkeys(r.misconception for r in recos) if m in pack.misconceptions
                    and p in pack.misconceptions[m].related_prerequisites]
             via = f" (erreur type liée : {', '.join(mis)})" if mis else ""
@@ -246,6 +280,27 @@ def _prerequisite(pack: Pack, mastery: dict[str, str], done: set[str], setbacks:
                            "sera plus facile.")
             return NextStep("prerequisite", act.id, c, rule, teacher, student, prerequisite=p,
                             alternatives=[a.id for a in cands[1:3]])
+    return None
+
+
+def _escalated_capsule(pack: Pack, recos: list[OpenRemediation],
+                       capsule: Callable[[str, str], CapsuleOffer | None]) -> NextStep | None:
+    """Erreur type DU CHAPITRE qui a résisté à la remédiation (signalée au professeur) : une capsule validée sur
+    cette erreur donne à l'élève une autre façon de la travailler, en attendant le professeur."""
+    for r in recos:
+        if r.action not in ("escalate_to_teacher", "ask_teacher") or not r.misconception:
+            continue
+        offer = capsule("misconception", r.misconception)
+        if offer:
+            mis = pack.misconceptions.get(r.misconception)
+            comps = mis.competencies if mis else []
+            again = " (deuxième passage, à la date de révision)." if offer.decisions else "."
+            return NextStep(
+                "capsule", None, comps[0] if comps else None, "capsule#1",
+                f"Erreur type {r.misconception} signalée au professeur après la remédiation : capsule interactive "
+                f"{offer.id} en attendant{again}",
+                "Une capsule de quelques minutes pour revoir une méthode autrement, avec des exemples et un quiz.",
+                misconception=r.misconception, capsule=offer.id, capsule_title=offer.title)
     return None
 
 
@@ -282,11 +337,20 @@ def _confidence(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextStep
 def next_step(pack: Pack, mastery: dict[str, str], done: set[str],
               recos: list[OpenRemediation] | None = None, *, setbacks: dict[str, int] | None = None,
               prereq_results: dict[str, list[bool]] | None = None,
-              confidence_share: float = CONFIDENCE_SHARE) -> NextStep:
+              confidence_share: float = CONFIDENCE_SHARE, capsules: list[CapsuleOffer] | None = None,
+              capsule_today: bool = False, today: date | None = None) -> NextStep:
     """Exercice suivant pour un élève. `mastery` : état par compétence ; `done` : activités déjà faites ;
     `setbacks` : erreurs récentes par compétence ; `prereq_results` : rappels de prérequis faits, dans l'ordre
-    (True : réussi sans indice décisif)."""
+    (True : réussi sans indice décisif) ; `capsules` : capsules validées du chapitre et ce que l'élève en a fait ;
+    `capsule_today` : l'élève a déjà fait une capsule aujourd'hui (pas deux le même jour)."""
     recos = recos or []
+    today = today or date.today()
+    by_target = {(c.target_kind, c.target): c for c in capsules or []}
+
+    def capsule(kind: str, target: str) -> CapsuleOffer | None:
+        c = None if capsule_today else by_target.get((kind, target))
+        return c if c and c.due(today) else None
+
     setbacks = setbacks or {}
     prereq_results = prereq_results or {}
     # 1. une séquence de remédiation déjà commencée va jusqu'au bout
@@ -294,8 +358,10 @@ def next_step(pack: Pack, mastery: dict[str, str], done: set[str],
     # 2. environ 30 % d'exercices « confiance » sur des compétences maîtrisées
     if not step and _confidence_turn(pack, done, confidence_share):
         step = _confidence(pack, mastery, done)
-    # 3. remontée aux prérequis des classes précédentes ; 4. remédiation ; 5. progression
-    step = (step or _prerequisite(pack, mastery, done, setbacks, prereq_results, recos)
+    # 3. capsule sur une erreur type du chapitre qui a résisté à la remédiation ; 4. remontée aux prérequis des
+    # classes précédentes (exercices de rappel) ; 5. remédiation ; 6. progression
+    step = (step or _escalated_capsule(pack, recos, capsule)
+            or _prerequisite(pack, mastery, done, setbacks, prereq_results, recos)
             or _remediation(pack, recos, done) or _progression(pack, mastery, done))
     if step:
         return step

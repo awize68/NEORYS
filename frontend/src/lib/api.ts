@@ -207,7 +207,7 @@ export interface CourseSource {
 
 /** Exercice suivant conseillé (recommandation déterministe, app/core/recommender.py). */
 export interface NextActivity {
-  kind: "remediation" | "prerequisite" | "confidence" | "progress" | "teacher" | "done";
+  kind: "remediation" | "prerequisite" | "capsule" | "confidence" | "progress" | "teacher" | "done";
   activity: string | null;
   title: string | null;
   statement: string | null;
@@ -218,7 +218,27 @@ export interface NextActivity {
   rationale?: string;
   alternatives?: string[] | null;
   prerequisite?: string | null;
+  /** Capsule interactive proposée (kind « capsule ») : `activity` est alors vide. */
+  capsule?: string | null;
 }
+
+/** Capsule interactive : résumé pour l'enseignant (liste, file « À valider »). */
+export interface CapsuleSummary {
+  id: string;
+  code: string;
+  title: string;
+  status: "proposed" | "validated" | "rejected";
+  origin: "ai" | "pack";
+  guard: string | null;
+  target: { kind: "prerequisite" | "misconception"; code: string; label: string; level: string | null };
+  objective: string | null;
+  activities: string[];
+  questions: number;
+  students: number;
+}
+
+/** Brique d'une capsule, lue par le lecteur (public/capsules/lecteur.html). */
+export type Brique = Record<string, unknown>;
 
 /** Réponse de l'orchestrateur à une question libre (POST /api/tutor/ask). */
 export interface AskReply {
