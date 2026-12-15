@@ -197,7 +197,7 @@ def next_hint(pack: Pack, engine: DomainEngine, act: Activity, resp: Response,
               previous: dict[str, int] | None = None) -> Hint:
     """Indice suivant pour la réponse en cours. `previous` : niveau déjà atteint par échelle (focus)."""
     previous = previous or {}
-    res = engine.analyze(act, resp, pack.misconceptions)
+    res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
     if sit.kind == "unreadable":
         return Hint(0, "message", sit.kind, (sit.message or "Je n'arrive pas à lire ta réponse.") +
@@ -269,7 +269,7 @@ def line_check(engine: DomainEngine, act: Activity, resp: Response, pack: Pack) 
     attendue ni nommer l'erreur type (ce sont les niveaux 2 et 3 de l'échelle d'indices). Elle donne aussi
     une marque de progrès concrète (« 2 lignes justes sur 3 ») et un message encourageant.
     """
-    res = engine.analyze(act, resp, pack.misconceptions)
+    res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
     lines = []
     for i, text in enumerate(resp.steps):

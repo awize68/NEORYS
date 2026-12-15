@@ -172,7 +172,8 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
         up.upsert(m.Concept, c.id, c.model_dump(), label=c.label, definition=c.definition, **common)
     # --- prérequis
     for p in pack.prerequisites.values():
-        up.upsert(m.Prerequisite, p.id, p.model_dump(), label=p.label, description=p.description, **_common(p))
+        up.upsert(m.Prerequisite, p.id, p.model_dump(), label=p.label, description=p.description,
+                  level=p.level, capsule=p.capsule, **_common(p))
     # --- compétences
     for c in pack.competencies.values():
         up.upsert(m.Competency, c.id, c.model_dump(), label=c.label, description=c.description,
@@ -199,6 +200,7 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
             expected_boolean=exp.get("boolean"), expected_justification=exp.get("justification"),
             context_answer=exp.get("context_answer"), context_rule=exp.get("context_rule"),
             role=a.role, difficulty=a.difficulty, input_mode=a.input_mode, engine_checked_at=now,
+            prerequisite_id=up.id(m.Prerequisite, a.prerequisite) if a.prerequisite else None,
             **_common(a),
         )
     for k, mt in enumerate(pack.methods.values()):
@@ -467,7 +469,8 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
             competencies=[s.CompetencyLink(id=code[x.competency_id], role=x.role) for x in a_comp.get(a.id, [])
                           if x.competency_id in code],
             difficulty=a.difficulty, role=a.role, discriminates=codes(a_disc.get(a.id, [])),
-            input_mode=a.input_mode, **(extra or {}))
+            input_mode=a.input_mode, prerequisite=code.get(a.prerequisite_id) if a.prerequisite_id else None,
+            **(extra or {}))
 
     items_by_asm: dict[uuid.UUID, list[m.AssessmentItem]] = {}
     for it in db.scalars(select(m.AssessmentItem).order_by(m.AssessmentItem.order)):
@@ -503,7 +506,8 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
                   for c in concepts},
         concept_relations=concept_rel,
         prerequisites={x.code: s.Prerequisite(id=x.code, label=x.label, description=x.description,
-                                              indicators=indic.get(x.id, [])) for x in pres},
+                                              indicators=indic.get(x.id, []), level=x.level, capsule=x.capsule)
+                       for x in pres},
         competencies={c.code: s.Competency(id=c.code, label=c.label, description=c.description,
                                            student_label=c.student_label,
                                            observable_criteria=crit.get(c.id, []),

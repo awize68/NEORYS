@@ -397,12 +397,48 @@ def next_activity(student_id: str, course: str | None = Query(None), db: Session
         diag = db.get(m.Diagnostic, r.diagnostic_id) if r.diagnostic_id else None
         recos.append(OpenRemediation(r.action, code(m.Misconception, diag.misconception_id) if diag else None,
                                      code(m.Activity, r.activity_id), code(m.Intervention, r.intervention_id),
-                                     r.rationale or ""))
-    step = next_step(pack, mastery, done, recos)
+                                     r.rationale or "", started=r.status == "presented"))
+    setbacks, prereq_results = _recent_setbacks_and_prerequisites(db, pack, pack_row.id, student.id, crs.id)
+    step = next_step(pack, mastery, done, recos, setbacks=setbacks, prereq_results=prereq_results)
     act = pack.activities.get(step.activity) if step.activity else None
     out = {"kind": step.kind, "activity": step.activity, "title": act.title if act else None,
            "statement": act.statement if act else None, "why": step.student_message}
     if user.role != "student":
         out |= {"competency": step.competency, "misconception": step.misconception, "rule": step.rule,
-                "rationale": step.rationale, "alternatives": step.alternatives}
+                "rationale": step.rationale, "alternatives": step.alternatives, "prerequisite": step.prerequisite}
     return out
+
+
+def _recent_setbacks_and_prerequisites(db: Session, pack, pack_id, student_id, course_id) -> \
+        tuple[dict[str, int], dict[str, list[bool]]]:
+    """Pour le recommandeur : erreurs parmi les dernières preuves de chaque compétence (fenêtre de la politique
+    de maîtrise), et résultats des rappels de prérequis dans l'ordre (réussi sans indice décisif ou non)."""
+    from app.services.pipeline import hint_usage
+
+    comp_code = dict(db.execute(select(m.Competency.id, m.Competency.code)
+                                .where(m.Competency.pack_id == pack_id)).all())
+    per_comp: dict[str, list[int]] = {}
+    for cid, pol in db.execute(select(m.Evidence.competency_id, m.Evidence.polarity)
+                               .join(m.LearningEvent, m.LearningEvent.id == m.Evidence.event_id)
+                               .where(m.Evidence.student_id == student_id, m.LearningEvent.course_id == course_id)
+                               .order_by(m.Evidence.sequence)):
+        if cid in comp_code:
+            per_comp.setdefault(comp_code[cid], []).append(pol)
+    window = pack.policy.window
+    setbacks = {c: sum(1 for p in pols[-window:] if p < 0) for c, pols in per_comp.items()}
+
+    prereq_acts = {a.id: a.prerequisite for a in pack.activities.values() if a.prerequisite}
+    results: dict[str, list[bool]] = {}
+    if prereq_acts:
+        hints = hint_usage(db, student_id, course_id)
+        rows = db.execute(select(m.LearningEvent, m.Activity.code, m.ResponseAnalysis.core_correct)
+                          .join(m.Activity, m.Activity.id == m.LearningEvent.activity_id)
+                          .join(m.ResponseAnalysis, m.ResponseAnalysis.event_id == m.LearningEvent.id)
+                          .where(m.LearningEvent.student_id == student_id, m.LearningEvent.course_id == course_id,
+                                 m.Activity.pack_id == pack_id, m.Activity.code.in_(list(prereq_acts)))
+                          .order_by(m.LearningEvent.occurred_at))
+        for ev, code, ok in rows:
+            attempt = (ev.client_meta or {}).get("attempt_id")
+            level = hints.get((str(attempt), ev.activity_id), (0, 0))[0] if attempt else 0
+            results.setdefault(prereq_acts[code], []).append(bool(ok) and not pack.policy.assisted(level))
+    return setbacks, results

@@ -1,6 +1,10 @@
 # Prérequis du chapitre (objet Prerequisite).
 # Un prérequis est une compétence d'un chapitre antérieur. Dans la plateforme complète,
 # il pointera vers une compétence d'un autre pack (field: external_competency_ref).
+#   level   : classe où la compétence est enseignée. Quand un élève bloque sur une compétence du chapitre,
+#             le recommandeur remonte vers ces prérequis et propose un exercice de rappel (activities.yaml,
+#             champ `prerequisite`) avant de continuer le chapitre.
+#   capsule : capsule interactive qui reprend le prérequis (data/capsules/<id>.json), si elle existe.
 
 defaults:
   provenance: { type: teacher_authored }
@@ -14,6 +18,7 @@ prerequisites:
       - "(-3) × (-4) = 12"
       - "6 ÷ (-2) = -3"
       - "-7 + 4 = -3"
+    level: "4e"                     # addition en 5e, produit et quotient (règle des signes) en 4e
     external_competency_ref: null   # futur pack « nombres relatifs »
   - id: P2
     label: Développer et réduire une expression littérale
@@ -21,12 +26,15 @@ prerequisites:
     indicators:
       - "2(x + 3) = 2x + 6"
       - "5x - 2x + 4 = 3x + 4"
+    level: "4e"
     external_competency_ref: null
   - id: P3
     label: Respecter les priorités opératoires
     description: "Calculer la valeur d'une expression pour une valeur donnée de la lettre."
     indicators:
       - "Pour x = 2, 3x + 5 = 11"
+    level: "5e"
+    capsule: maths-priorites-operatoires
     external_competency_ref: null
   - id: P4
     label: Comparer et placer des nombres sur une droite graduée
@@ -34,4 +42,5 @@ prerequisites:
     indicators:
       - "-5 < -3"
       - "placer -3 et 7/3 sur une droite graduée"
+    level: "5e"
     external_competency_ref: null
