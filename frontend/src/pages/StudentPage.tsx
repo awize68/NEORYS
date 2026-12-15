@@ -27,12 +27,17 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
+          {self && (
+            <Link to="/moi" className="text-sm text-brand-700 hover:underline">
+              ← Mon parcours
+            </Link>
+          )}
           {!self && courseCode && (
             <Link to={`/cours/${courseCode}${session ? `?seance=${session}` : ""}`} className="text-sm text-brand-700 hover:underline">
               ← {p.course.label}
             </Link>
           )}
-          <h1 className="text-2xl font-semibold text-slate-900">{self ? "Mon parcours" : `Fiche élève : ${name}`}</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">{self ? "Le détail de mes exercices" : `Fiche élève : ${name}`}</h1>
           <p className="text-sm text-slate-500">Profil recalculé à partir des traces ; aucune note globale.</p>
         </div>
         <SessionPicker sessions={p.sessions} value={p.session} onChange={(s) => setParams({ seance: s })} />

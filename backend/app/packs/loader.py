@@ -175,7 +175,7 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
     # --- compétences
     for c in pack.competencies.values():
         up.upsert(m.Competency, c.id, c.model_dump(), label=c.label, description=c.description,
-                  **_common(c, "pack:competencies.yaml"))
+                  student_label=c.student_label, **_common(c, "pack:competencies.yaml"))
     # --- interventions, erreurs types, activités (les liaisons viennent après)
     for i in pack.interventions.values():
         up.upsert(m.Intervention, i.id, i.model_dump(), label=i.label, kind=i.kind, explanation=i.explanation.strip(),
@@ -200,6 +200,11 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
             role=a.role, difficulty=a.difficulty, input_mode=a.input_mode, engine_checked_at=now,
             **_common(a),
         )
+    for k, mt in enumerate(pack.methods.values()):
+        dump = mt.model_dump(exclude_none=True)
+        up.upsert(m.Method, mt.id, dump, kind=mt.kind, label=mt.label, summary=mt.summary.strip(), order=k,
+                  steps=mt.steps, tips=dump.get("tips", []), examples=dump.get("examples", []),
+                  **_common(mt, mt.source_ref))
     for asm in pack.assessments.values():
         dump = asm.model_dump(exclude={"items"}) | {"items": [it.id for it in asm.items]}
         up.upsert(m.Assessment, asm.id, dump, title=asm.title, duration_min=asm.duration_min,
@@ -278,6 +283,12 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
             db.add(m.WorkedSolutionStep(activity_id=act(a.id), order=k, line=line))
         for k, (key, val) in enumerate((a.expected.get("fields") or {}).items()):
             db.add(m.ExpectedField(activity_id=act(a.id), key=key, value=str(val), order=k))
+
+    mt_ids = [up.id(m.Method, x) for x in pack.methods]
+    _clear_links(db, m.MethodCompetency, m.MethodCompetency.method_id, mt_ids)
+    for mt in pack.methods.values():
+        for k, c in enumerate(mt.competencies):
+            db.add(m.MethodCompetency(method_id=up.id(m.Method, mt.id), competency_id=comp(c), order=k))
 
     asm_ids = [up.id(m.Assessment, x) for x in pack.assessments]
     if asm_ids:
@@ -378,7 +389,8 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
 
     concepts, comps, pres = rows(m.Concept), rows(m.Competency), rows(m.Prerequisite)
     miscs, intvs, acts, asms = rows(m.Misconception), rows(m.Intervention), rows(m.Activity), rows(m.Assessment)
-    code = {r.id: r.code for r in [*concepts, *comps, *pres, *miscs, *intvs, *acts, *asms]}
+    methods = sorted(rows(m.Method), key=lambda r: (r.order, r.code))
+    code = {r.id: r.code for r in [*concepts, *comps, *pres, *miscs, *intvs, *acts, *asms, *methods]}
 
     def links(model, key_col, val_col, order_col=None):
         q = select(model)
@@ -405,6 +417,7 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
     a_disc = links(m.ActivityDiscriminates, "activity_id", "misconception_id", m.ActivityDiscriminates.order)
     a_ws = links(m.WorkedSolutionStep, "activity_id", "line", m.WorkedSolutionStep.order)
     a_fld = links(m.ExpectedField, "activity_id", None, m.ExpectedField.order)
+    mt_comp = links(m.MethodCompetency, "method_id", "competency_id", m.MethodCompetency.order)
     codes = lambda ids: [code[i] for i in ids if i in code]  # noqa: E731
 
     def detector(d: m.MisconceptionDetector) -> s.Detector:
@@ -472,6 +485,7 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
         prerequisites={x.code: s.Prerequisite(id=x.code, label=x.label, description=x.description,
                                               indicators=indic.get(x.id, [])) for x in pres},
         competencies={c.code: s.Competency(id=c.code, label=c.label, description=c.description,
+                                           student_label=c.student_label,
                                            observable_criteria=crit.get(c.id, []),
                                            concepts=codes(c_conc.get(c.id, [])),
                                            prerequisites=codes(c_pre.get(c.id, [])),
@@ -491,4 +505,7 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
         activities={a.code: activity(a) for a in acts if a.code not in item_codes and a.role != "assessment"},
         assessments=assessments,
         policy=policy,
+        methods={x.code: s.Method(id=x.code, kind=x.kind, label=x.label, competencies=codes(mt_comp.get(x.id, [])),
+                                  summary=x.summary, steps=x.steps or [], tips=x.tips or [],
+                                  examples=x.examples or [], source_ref=x.provenance_ref) for x in methods},
     )

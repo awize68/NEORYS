@@ -30,6 +30,7 @@ files:
   activities: activities.yaml
   assessments: assessments.yaml
   mastery_policy: mastery_policy.yaml
+  summary: summary.yaml          # fiche « résumé de cours » côté élève : l'essentiel et les méthodes
 
 provenance:
   type: teacher_authored       # pack de référence saisi à la main pour le PoC

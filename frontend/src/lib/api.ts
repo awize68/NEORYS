@@ -353,3 +353,72 @@ export interface ResourceDetail {
   catalog: { code: string; table: string; label: string; status: string }[];
   prompt: { id: string; version: number };
 }
+
+// --------------------------------------------------------------------------- espace élève
+export interface ProgressCompetency {
+  code: string;
+  label: string;
+  teacher_label: string;
+  state: MasteryState;
+  state_label: string;
+  trend: "up" | "down" | "same" | null;
+  message: string;
+  history: { session: string; state: MasteryState; label: string }[];
+  progressed_since: string | null;
+}
+
+export interface ChapterProgress {
+  course: { code: string; label: string };
+  chapter: { code: string; title: string; level: string | null };
+  sessions: SessionRef[];
+  counts: Record<MasteryState, number>;
+  headline: string;
+  competencies: ProgressCompetency[];
+}
+
+export interface StudentProgress {
+  student: { name: string };
+  chapters: ChapterProgress[];
+}
+
+export interface WorkedExampleOut {
+  title: string;
+  statement: string;
+  lines: { text: string; comment: string | null }[];
+  solution: string | null;
+  number_line: NumberLine | null;
+  conclusion: string | null;
+  check: {
+    kind: "substitution" | "test_value";
+    value: string;
+    left: string;
+    left_value: string;
+    right: string;
+    right_value: string;
+    op: string;
+    solution: string;
+  } | null;
+  verified_by: string;
+}
+
+export interface MethodOut {
+  code: string;
+  label: string;
+  summary: string;
+  steps: string[];
+  tips: { text: string; for_you: boolean; overcome: boolean }[];
+  examples: WorkedExampleOut[];
+  competencies: { code: string; label: string; state: MasteryState }[];
+  for_you: boolean;
+  source: string | null;
+}
+
+export interface ChapterSummary {
+  course: { code: string; label: string };
+  chapter: { code: string; title: string; level: string | null };
+  objectives: { code: string; label: string; state: MasteryState; state_label: string }[];
+  essentials: { code: string; label: string; points: string[]; source: string | null }[];
+  vocabulary: { label: string; definition: string }[];
+  focus: { text: string; method: string }[];
+  methods: MethodOut[];
+}

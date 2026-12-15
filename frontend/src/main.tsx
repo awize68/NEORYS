@@ -7,8 +7,10 @@ import { Loading } from "./components/ui";
 import "./index.css";
 import { AuthProvider, homePath, useAuth } from "./lib/auth";
 import Admin from "./pages/Admin";
+import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
+import MyProgress from "./pages/MyProgress";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
 import ResourcesPage from "./pages/Resources";
@@ -40,7 +42,9 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/" element={<Home />} />
               <Route path="/cours/:courseCode" element={<Dashboard />} />
               <Route path="/cours/:courseCode/eleves/:studentId" element={<StudentPage />} />
-              <Route path="/moi" element={<StudentPage self />} />
+              <Route path="/moi" element={<MyProgress />} />
+              <Route path="/moi/exercices" element={<StudentPage self />} />
+              <Route path="/moi/chapitres/:packCode" element={<ChapterSummaryPage />} />
               <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
               <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
               <Route path="/referentiel" element={<ReferentialPage />} />

@@ -17,6 +17,7 @@ from app.packs.schema import (
     ConceptRelation,
     Intervention,
     MasteryPolicy,
+    Method,
     Misconception,
     Pack,
     PackManifest,
@@ -54,6 +55,9 @@ def read_pack_dir(pack_dir: Path | str) -> Pack:
         for a in _with_defaults(raw["assessments"], "assessments"):
             a["items"] = [{**it, "role": "assessment", "assessment_id": a["id"]} for it in a["items"]]
             assessments[a["id"]] = Assessment.model_validate(a)
+        summary_raw = (_load(pack_dir / files["summary"]) if "summary" in files else None) or {}
+        sections = [{**x, "kind": "essential"} for x in _with_defaults(summary_raw, "essentials")]
+        sections += [{**x, "kind": "method"} for x in _with_defaults(summary_raw, "methods")]
         course_path = pack_dir / files.get("course", "course.md")
         pack = Pack(
             manifest=manifest,
@@ -71,6 +75,7 @@ def read_pack_dir(pack_dir: Path | str) -> Pack:
                         for a in _with_defaults(raw["activities"], "activities")},
             assessments=assessments,
             policy=MasteryPolicy.model_validate(raw["mastery_policy"]),
+            methods={x["id"]: Method.model_validate(x) for x in sections},
             course_markdown=course_path.read_text(encoding="utf-8") if course_path.exists() else None,
         )
     except (ValidationError, KeyError, FileNotFoundError) as exc:
@@ -94,7 +99,7 @@ def validate_pack(pack: Pack) -> PackReport:
     comps, miscs, intvs = pack.competencies, pack.misconceptions, pack.interventions
     acts, items = pack.activities, pack.items
 
-    all_ids = [*pack.concepts, *pack.prerequisites, *comps, *miscs, *intvs, *acts, *items]
+    all_ids = [*pack.concepts, *pack.prerequisites, *comps, *miscs, *intvs, *acts, *items, *pack.methods]
     dup = sorted({i for i in all_ids if all_ids.count(i) > 1})
     if dup:
         fail(f"identifiants dupliqués : {dup}")
@@ -133,11 +138,30 @@ def validate_pack(pack: Pack) -> PackReport:
         for m in a.discriminates:
             if m not in miscs:
                 fail(f"{a.id} : erreur type {m} inconnue")
+    for mt in pack.methods.values():
+        for c in mt.competencies:
+            if c not in comps:
+                fail(f"{mt.id} : compétence {c} inconnue")
+        for tip in mt.tips:
+            for x in tip.misconceptions:
+                if x not in miscs:
+                    fail(f"{mt.id} : erreur type {x} inconnue (astuce)")
+        for k, ex in enumerate(mt.examples):
+            if not ex.worked_solution:
+                fail(f"{mt.example_code(k)} : un exemple résolu doit avoir un corrigé ligne à ligne")
+            ctx = ex.expected.get("context_answer")
+            if ctx is not None and str(ctx) not in (ex.conclusion or ""):
+                fail(f"{mt.example_code(k)} : la conclusion doit annoncer la réponse vérifiée ({ctx})")
+            if len(ex.comments) > len(ex.worked_solution):
+                fail(f"{mt.example_code(k)} : plus de commentaires que de lignes de corrigé")
     _check_acyclic(pack, fail)
 
     engine = get_engine(pack.manifest.domain_engine.id)
     for a in list(acts.values()) + list(items.values()):
         r.errors.extend(engine.check_activity(a))
+    for mt in pack.methods.values():
+        for k, ex in enumerate(mt.examples):
+            r.errors.extend(engine.check_activity(ex.as_activity(mt.example_code(k), mt.competencies)))
     for m in miscs.values():
         r.errors.extend(engine.check_misconception(m))
     return r
