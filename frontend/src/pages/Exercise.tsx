@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
 import {
@@ -215,7 +216,15 @@ export default function Exercise() {
           <div className="space-y-4 text-sm">
             {next.data && (
               <div className="rounded-md border border-brand-100 bg-brand-50 p-3">
-                {next.data.activity ? (
+                {next.data.kind === "capsule" && next.data.capsule ? (
+                  <>
+                    <p className="font-medium text-slate-800">Une capsule pour toi : {next.data.title}</p>
+                    <p className="mt-1 text-xs text-slate-600">{next.data.why}</p>
+                    <Link to={`/moi/capsules/${next.data.capsule}`} className="mt-2 inline-block rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700">
+                      Ouvrir la capsule
+                    </Link>
+                  </>
+                ) : next.data.activity ? (
                   <>
                     <p className="font-medium text-slate-800">
                       {next.data.activity === code ? "Exercice conseillé pour toi" : `Conseillé pour toi : ${next.data.title || next.data.activity}`}

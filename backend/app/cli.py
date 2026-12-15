@@ -10,6 +10,8 @@
                                                plongements des passages de cours (recherche RAG)
     python -m app.cli prepare-rephrasings [--provider P] [--model M] [--limit N]
                                                reformulations d'indices préparées par le LLM (à valider)
+    python -m app.cli prepare-capsules [--provider P] [--model M] [--limit N] [--only CODE]
+                                               capsules interactives préparées par le LLM (à valider)
     python -m app.cli eval-retrieval [--embed E] [--k 3]
                                                mesure la recherche dans le cours du pack (sans base)
     python -m app.cli eval-corpus [dossier] [--provider P] [--model M] [--strategy S] [--record] [--json f.json]
@@ -102,6 +104,11 @@ def main(argv: list[str] | None = None) -> int:
     _llm_args(pr)
     pr.add_argument("--limit", type=int, default=None, help="nombre maximal de reformulations à produire")
     pr.add_argument("--pack", default=None, help="code du pack (défaut : NEORYS_DEFAULT_PACK)")
+    pc = sub.add_parser("prepare-capsules")
+    _llm_args(pc)
+    pc.add_argument("--limit", type=int, default=None, help="nombre maximal de capsules à produire")
+    pc.add_argument("--only", default=None, help="un seul besoin : code d'un prérequis (P3) ou d'une erreur type")
+    pc.add_argument("--pack", default=None, help="code du pack (défaut : NEORYS_DEFAULT_PACK)")
     er = sub.add_parser("eval-retrieval")
     er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     er.add_argument("--k", type=int, default=3)
@@ -227,6 +234,30 @@ def main(argv: list[str] | None = None) -> int:
                 db, pack_from_db(db, code), pack_row, svc, get_embedder(), limit=args.limit,
                 on_progress=lambda h, f, row, rep: print(
                     f"  {h.id} {f} : {'écartée (' + row.guard + ')' if row.guard else 'à valider'} "
+                    f"[{time.perf_counter() - t0:.0f} s]"))
+            print(report.summary())
+            print(_usage_line([svc.usage]))
+        elif args.cmd == "prepare-capsules":
+            from sqlalchemy import select
+
+            from app import models as m
+            from app.ai.embeddings import get_embedder
+            from app.llm.provider import LlmService, get_provider
+            from app.packs.loader import pack_from_db
+            from app.services.capsules import prepare_capsules
+
+            code = args.pack or s.default_pack
+            pack_row = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == code))
+            if pack_row is None:
+                print(f"Pack inconnu en base : {code} (python -m app.cli load-pack)")
+                return 1
+            svc = LlmService(get_provider(args.provider, record=args.record, model=args.model), db)
+            print(f"Préparation avec {svc.provider.name}. Sur CPU, compter de 5 à 15 minutes par capsule.")
+            t0 = time.perf_counter()
+            report = prepare_capsules(
+                db, pack_from_db(db, code), pack_row, svc, get_embedder(), limit=args.limit, only=args.only,
+                on_progress=lambda kind, target, row, rep: print(
+                    f"  {target} : {'écartée (' + row.guard + ')' if row.guard else 'à valider'} "
                     f"[{time.perf_counter() - t0:.0f} s]"))
             print(report.summary())
             print(_usage_line([svc.usage]))

@@ -139,7 +139,13 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10p
 <script type="application/json" id="briques">__BRIQUES__</script>
 <script>
 {
-const ALL = JSON.parse(document.getElementById('briques').textContent);
+/* Deux usages : page autonome (briques intégrées à la construction, tools/build_capsules.py) ou lecteur de
+   l'application, qui envoie la brique par postMessage ({type:'capsule:brique', brique, mode}) et reçoit le
+   résultat quand l'élève termine (bouton « J'ai terminé »). */
+const RAW = document.getElementById('briques').textContent.trim();
+const EMBED = RAW === '__BRI' + 'QUES__';
+let ALL = EMBED ? [] : JSON.parse(RAW);
+let MODE = 'eleve';
 const app = document.getElementById('app');
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -188,13 +194,13 @@ function render(){
   <section class="stage" id="s4"></section>
   <section class="stage" id="s5"></section>
   <section class="stage" id="s6"></section>
-  <details class="tech"><summary>Pour l'équipe technique : brique d'entrée et retour au moteur</summary>
+  ${EMBED ? '' : `<details class="tech"><summary>Pour l'équipe technique : brique d'entrée et retour au moteur</summary>
     <div style="display:grid;gap:14px;margin-top:12px">
       <p class="muted">La capsule est entièrement générée à partir de la brique. À la fin du quiz, le résultat part vers la page parente par <code>postMessage</code> (type <code>capsule:resultat</code>) et reste lisible dans <code>window.capsuleResultat</code>.</p>
       <div><p><b>Brique fournie par le moteur</b></p><pre id="jsonIn"></pre></div>
       <div><p><b>Retour vers le moteur (en direct)</b></p><pre id="jsonOut"></pre></div>
-    </div></details>`;
-  $('jsonIn').textContent = JSON.stringify(B, null, 2);
+    </div></details>`}`;
+  if ($('jsonIn')) $('jsonIn').textContent = JSON.stringify(B, null, 2);
   $('defi').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.defi = +b.dataset.v; $('defi').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); update(); };
   situation(); methode(); demonstration(); activites(); quiz(); bilan(); update();
 }
@@ -436,7 +442,13 @@ function bilan(){
   <ul class="recap">${B.retenir.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
   <div class="verdict" id="verdict"><span class="big">En attente du quiz</span><p class="muted">Réponds aux questions du quiz pour voir ton bilan.</p></div>
   <div class="card"><h3>Comment te sens-tu maintenant ?</h3><div class="row" id="ress">${[['pret', 'Ça va, j\'ai compris'], ['flou', 'C\'est encore un peu flou'], ['perdu', 'Je n\'y arrive pas']].map(([k, t]) => `<button class="btn ghost" data-k="${k}" aria-pressed="false">${t}</button>`).join('')}</div><p id="ressFb" class="muted"></p></div>
-  <div class="card"><h3>Dis-le avec tes mots (facultatif)</h3><p class="muted">${esc(B.question_reformulation || 'Explique la règle en une phrase, comme à un camarade.')}</p><textarea id="refo" maxlength="400"></textarea></div>`;
+  <div class="card"><h3>Dis-le avec tes mots (facultatif)</h3><p class="muted">${esc(B.question_reformulation || 'Explique la règle en une phrase, comme à un camarade.')}</p><textarea id="refo" maxlength="400"></textarea></div>
+  ${EMBED ? `<div class="row"><button class="btn" id="finish" disabled>${MODE === 'apercu' ? 'Fin de l\'aperçu' : 'J\'ai terminé'}</button><span class="muted" id="finishNote">Réponds d'abord au quiz.</span></div>` : ''}`;
+  if ($('finish')) $('finish').onclick = () => {
+    const p = payload(); if (p.statut !== 'terminee') return;
+    $('finish').disabled = true; $('finishNote').textContent = MODE === 'apercu' ? 'Aperçu terminé : rien n\'est enregistré.' : 'Envoi de ton bilan…';
+    try { window.parent.postMessage({ ...p, final: true }, location.origin); } catch (e) {}
+  };
   $('ress').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     S.ressenti = b.dataset.k; $('ress').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('ress').querySelectorAll('button').forEach(x => x.className = x === b ? 'btn' : 'btn ghost');
@@ -483,6 +495,7 @@ function update(){
   const p = payload();
   window.capsuleResultat = p;
   if ($('jsonOut')) $('jsonOut').textContent = JSON.stringify(p, null, 2);
+  if (EMBED){ if ($('finish') && p.statut === 'terminee' && !$('finish').dataset.ready){ $('finish').dataset.ready = '1'; $('finish').disabled = false; $('finishNote').textContent = 'Ton bilan sera envoyé à ton parcours.'; } return; }
   if (p.statut === 'terminee' && window.parent !== window){ try { window.parent.postMessage(p, '*'); } catch (e) {} }
 }
 
@@ -496,8 +509,19 @@ function pick(){
   }
   render(); window.scrollTo(0, 0);
 }
-window.addEventListener('hashchange', () => { if (/^s\d$/.test(location.hash.slice(1))) return; pick(); });
-try { pick(); } catch (e) { app.innerHTML = `<p class="fb ko">Cette capsule n'a pas pu s'afficher : ${esc(e.message)}</p>`; }
+window.addEventListener('hashchange', () => { if (!ALL.length || /^s\d$/.test(location.hash.slice(1))) return; pick(); });
+const fail = e => { app.innerHTML = `<p class="fb ko">Cette capsule n'a pas pu s'afficher : ${esc(e.message)}</p>`; };
+if (EMBED){
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent || e.origin !== location.origin) return;
+    const d = e.data || {};
+    if (d.type === 'capsule:brique' && d.brique){ MODE = d.mode || 'eleve'; ALL = [d.brique]; try { pick(); } catch (x) { fail(x); } }
+    if (d.type === 'capsule:enregistre' && $('finishNote')) $('finishNote').textContent = d.message || 'Bilan enregistré.';
+  });
+  try { window.parent.postMessage({ type: 'capsule:pret' }, location.origin); } catch (e) {}
+} else {
+  try { pick(); } catch (e) { fail(e); }
+}
 }
 </script>
 </body></html>

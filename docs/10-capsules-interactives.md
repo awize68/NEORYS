@@ -1,15 +1,17 @@
 # Capsules interactives, toutes matières
 
-*Décembre 2026. Proposition de conception avec un prototype qui fonctionne. Rien n'est encore branché dans l'application.*
+*Décembre 2026. Branchées dans l'application : préparation par l'IA, relecture dans « À valider », proposition par le recommandeur dans les cas opportuns, écran élève et retour du résultat (§ 7).*
 
 Une capsule est un parcours de 8 minutes sur **un besoin précis** d'un élève (une erreur type repérée par le moteur). Elle part de la capsule « Priorités opératoires » proposée par Hafid et la généralise : **un seul lecteur**, **une brique de données par capsule**, et **un petit catalogue de gestes** réutilisés d'une matière à l'autre.
 
 | Élément | Emplacement |
 |---|---|
-| Lecteur générique (une page HTML autonome) | [capsules/lecteur.html](../capsules/lecteur.html) |
+| Lecteur générique (une page HTML autonome, aussi utilisée par l'application) | [frontend/public/capsules/lecteur.html](../frontend/public/capsules/lecteur.html) |
 | Démonstration avec 5 capsules (à ouvrir dans un navigateur) | [capsules/demo.html](../capsules/demo.html) |
 | Briques d'exemple : maths, français, histoire, SVT, anglais | [data/capsules/](../data/capsules/) |
 | Vérification des briques et construction de la démo | [tools/build_capsules.py](../tools/build_capsules.py) |
+| Vérification dans l'application (structure, calculs par SymPy) | [backend/app/core/capsules.py](../backend/app/core/capsules.py) |
+| Préparation par l'IA, relecture, résultats | [backend/app/services/capsules.py](../backend/app/services/capsules.py) |
 
 ```bash
 python tools/build_capsules.py           # vérifie toutes les briques
@@ -94,13 +96,14 @@ Ce que le moteur peut en faire, sans nouvelle règle compliquée :
 
 Le professeur ne rédige aucune capsule. Il **relit**, comme le reste.
 
-1. Le moteur repère un besoin (une erreur type active chez un ou plusieurs élèves).
-2. L'IA rédige la brique à partir du **cours validé** du chapitre (fiches méthodes, exemples, erreurs types), avec le même mécanisme que les reformulations préparées la nuit. Elle reçoit le format de brique et la liste des gestes autorisés.
-3. Le code vérifie la brique (`build_capsules.py`), puis, en maths, chaque calcul avec le moteur de domaine (SymPy). Une brique qui échoue n'est jamais montrée.
-4. La brique arrive au statut `propose` dans la file **« À valider »** existante. Le professeur la parcourt dans le lecteur et valide d'un clic, ou la renvoie. Une brique déjà validée resservira à tous les élèves qui ont le même besoin.
-5. Seules les briques `valide` sont proposées aux élèves.
+1. **Préparation, la nuit** : `python -m app.cli prepare-capsules`. Pour chaque besoin qui n'a pas encore de capsule, l'IA rédige une brique à partir des passages du **cours validé** trouvés par la recherche (RAG), avec le même mécanisme que les reformulations d'indices. Besoins concernés : les **prérequis** des classes antérieures et les **erreurs types qui ont une intervention**. Jamais un exercice.
+2. **Vérification par le code** : structure de la brique, passages cités réellement fournis, et en mathématiques chaque calcul avec SymPy (chaque ligne de la démonstration vaut la précédente, « Combien vaut … ? » a la bonne réponse). Une brique qui échoue est rejetée d'office et n'arrive jamais au professeur.
+3. **Relecture** : la brique arrive au statut « proposée » dans la file **« À valider »**, rubrique « Capsules à relire ». « Relire dans le lecteur » ouvre la capsule telle que l'élève la verra ; un clic la valide ou la rejette. Une capsule se relit toujours une par une, jamais en lot : c'est ce que l'élève verra, mot pour mot.
+4. Seules les capsules **validées** sont proposées aux élèves. Une capsule validée sert à tous les élèves qui ont le même besoin.
 
-Les cinq briques de ce dossier ont été rédigées par Claude pour montrer le format. Elles sont au statut `propose` et doivent être relues par un enseignant de chaque matière.
+Une capsule peut aussi être livrée avec le chapitre : un prérequis qui la nomme (`prerequisites.yaml`, champ `capsule`) reçoit le fichier `data/capsules/<nom>.json` au chargement du pack, au statut « proposée ». C'est le cas de la capsule « priorités opératoires » pour P3.
+
+Les cinq briques de `data/capsules/` ont été rédigées par Claude pour montrer le format. Elles doivent être relues par un enseignant de chaque matière.
 
 ## 6. Proposition de pilote
 
@@ -113,12 +116,57 @@ Valider le format sur **une deuxième matière** avant de généraliser, avec un
 - si le verdict « acquis » se confirme sur les exercices suivants ;
 - temps de relecture d'une brique par le professeur (objectif : moins de 5 minutes).
 
-## 7. Ce qui reste à faire pour l'intégrer
+## 7. Dans l'application
 
-Dans cet ordre, une fois la proposition acceptée :
+### Quand une capsule est proposée (et quand elle ne l'est pas)
 
-1. **Stockage** : une table `capsule` (brique JSON, besoin visé, statut, provenance) et une table des résultats.
-2. **Élève** : une page « Ma capsule » qui affiche le lecteur dans un cadre, récupère le `capsule:resultat` et l'envoie à `POST /api/capsules/{id}/resultat`.
-3. **Moteur** : la recommandation propose une capsule validée quand l'erreur type visée est active, et lit son résultat comme une preuve.
-4. **Professeur** : les briques dans la file « À valider », avec l'aperçu du lecteur.
-5. **IA** : la rédaction automatique des briques à partir du cours validé.
+Tous les exercices n'ont pas de capsule, et un exercice raté ne déclenche jamais de capsule. Le recommandeur (`backend/app/core/recommender.py`) n'en propose une que dans deux cas :
+
+| Règle | Cas opportun | Exemple |
+|---|---|---|
+| `capsule#1` | **Lacune de prérequis confirmée** : la compétence est bloquée (fragile, au moins deux erreurs récentes), le moteur a remonté au prérequis, et l'élève a **raté le rappel**. | Tom fait deux fois la même erreur en résolvant une équation, rate le rappel sur les priorités opératoires (5e) : il reçoit la capsule « Dans quel ordre calculer ? ». |
+| `capsule#2` | **Erreur type qui a résisté à la remédiation** et a été signalée au professeur. | En attendant le professeur, l'élève revoit la méthode autrement. |
+
+Garde-fous : au plus **une capsule par jour** ; une capsule **réussie ne revient pas** ; une capsule « à reprendre » revient **une seule fois**, à la date de révision qu'elle a fixée ; une séquence de remédiation déjà commencée n'est jamais interrompue.
+
+Après la capsule : « acquis » compte comme un rappel réussi sur le prérequis, « à reprendre » comme un rappel raté, « presque acquis » ne tranche pas. Les rappels reprennent donc jusqu'à deux réussites de suite, puis l'élève revient au chapitre. « Je n'y arrive pas » au bilan compte comme « à reprendre ».
+
+### Parcours
+
+- **Élève** : dans « M'exercer », l'encadré « Une capsule pour toi » remplace l'exercice conseillé quand une capsule est proposée. La capsule s'ouvre dans le lecteur (`/moi/capsules/<id>`) ; « J'ai terminé » envoie le bilan, qui est enregistré (table `capsule_result`, immuable).
+- **Professeur** : « À valider » → « Capsules à relire » → aperçu (`/cours/<cours>/capsules/<id>`) → valider ou rejeter. L'élève ne voit jamais le code du besoin ni la règle appliquée ; le professeur les voit dans « Pourquoi cet exercice ? ».
+
+### API
+
+| Route | Rôle |
+|---|---|
+| `GET /api/courses/{cours}/capsules` | Liste des capsules du chapitre (professeur). |
+| `GET /api/courses/{cours}/capsules/{id}` | Aperçu : brique et passages cités (professeur). |
+| `POST /api/courses/{cours}/capsules/{id}/decision` | `validate` ou `reject` (professeur), journalisé. |
+| `GET /api/students/{id\|me}/next` | Peut renvoyer `kind: "capsule"` avec l'identifiant de la capsule. |
+| `GET /api/students/me/capsules/{id}` | Brique d'une capsule validée (élève). |
+| `POST /api/students/me/capsules/{id}/results` | Bilan envoyé par le lecteur (élève seulement). |
+
+### Mettre à jour la VM
+
+```bash
+git pull                                    # à la racine du dépôt
+cd backend
+.venv/bin/alembic upgrade head              # migration 0009 : tables capsule et capsule_result
+.venv/bin/python -m app.cli load-pack       # ajoute la capsule « priorités opératoires » (à relire)
+cd .. && ./scripts/dev.sh
+```
+
+Préparer les capsules des autres besoins avec Qwen, un soir (compter de 5 à 15 minutes par capsule sur CPU) :
+
+```bash
+cd backend                                  # depuis la racine du dépôt
+.venv/bin/python -m app.cli prepare-capsules --provider ollama --only M01   # une seule, pour juger
+.venv/bin/python -m app.cli prepare-capsules --provider ollama              # toutes celles qui manquent
+```
+
+### Pas encore fait
+
+- Le résultat d'une capsule sur une **erreur type** n'agit pas encore sur le diagnostic : le professeur garde la main sur l'erreur signalée.
+- L'analyse des cours est réglée pour les mathématiques ; une capsule de français demandera de la mesurer sur un vrai cours de français (pilote, § 6).
+- La fiche élève côté professeur ne montre pas encore les capsules faites (le nombre d'élèves par capsule est dans `GET /api/courses/{cours}/capsules`).

@@ -2,6 +2,8 @@
 from app.models.base import Base
 from app.models.learning import (
     AuditLog,
+    Capsule,
+    CapsuleResult,
     CompetencyMastery,
     CompetencyMasteryHistory,
     Diagnostic,

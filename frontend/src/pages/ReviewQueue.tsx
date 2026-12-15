@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Tag } from "../components/ui";
-import { api } from "../lib/api";
+import { api, type CapsuleSummary } from "../lib/api";
 import { EXTRACTION_KIND, EXTRACTION_KIND_ORDER, EXTRACTION_KIND_PLURAL } from "../lib/labels";
 
 interface QueueItem {
@@ -35,6 +35,7 @@ export interface ReviewQueue {
   counts: { total: number; batch: number; individual: number };
   items: QueueItem[];
   rephrasings: QueueRephrasing[];
+  capsules: CapsuleSummary[];
 }
 
 export const reviewQueueKey = (course: string | undefined) => ["review-queue", course];
@@ -175,6 +176,32 @@ export default function ReviewQueuePage() {
                   </section>
                 )}
               </div>
+            </Card>
+          )}
+
+          {d!.capsules.length > 0 && (
+            <Card title={`Capsules à relire (${d!.capsules.length})`}>
+              <p className="mb-2 text-xs text-slate-500">
+                Une capsule est un parcours interactif de 8 minutes sur un besoin précis. Elle n'est proposée qu'aux élèves qui en ont besoin. Parcourez-la comme un
+                élève, puis validez-la.
+              </p>
+              <ul className="divide-y divide-slate-100">
+                {d!.capsules.map((c) => (
+                  <li key={c.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+                    <div>
+                      <p className="text-slate-900">{c.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {c.target.kind === "prerequisite" ? `Prérequis${c.target.level ? ` de ${c.target.level}` : ""}` : "Erreur type"} : {c.target.label} ·{" "}
+                        {c.activities.length} activité{c.activities.length > 1 ? "s" : ""}, {c.questions} questions ·{" "}
+                        {c.origin === "ai" ? "préparée par l'IA" : "livrée avec le chapitre"}
+                      </p>
+                    </div>
+                    <Link to={`/cours/${courseCode}/capsules/${c.id}`} className="shrink-0 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                      Relire dans le lecteur
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
 

@@ -7,7 +7,8 @@ L'IA propose, l'enseignant valide. Cette file ne change pas la règle, elle chan
     d'origine n'a pas changé. L'enseignant les relit dans la liste, décoche ce qu'il veut écarter et
     valide d'un geste ;
   - « à revoir une par une » : tout ce qui change la structure du référentiel (nouvel objet), ce qui
-    n'est pas sourcé, ce qu'il a mis de côté (« plus tard »), une reformulation dont l'indice a changé.
+    n'est pas sourcé, ce qu'il a mis de côté (« plus tard »), une reformulation dont l'indice a changé ;
+    les capsules interactives, toujours, parcourues dans le lecteur avant d'être validées.
 
 La validation en lot passe par les mêmes fonctions que la validation unitaire (fusion, traçabilité,
 journal) ; le serveur revérifie chaque élément et refuse ce qui n'est pas « prêt à valider en lot ».
@@ -23,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.api.capsules import capsule_out
 from app.api.common import course_pack_row, get_course, load_pack_cached
 from app.api.referential import FIELD_LABEL
 from app.auth.deps import can_access_course, require_roles
@@ -106,11 +108,17 @@ def review_queue(course_code: str, db: Session = Depends(get_db), user: m.User =
             "target": (h.misconception or h.competency) if h else None,
             "field_label": FIELD_LABEL.get(r.field, r.field), "source_text": r.source_text, "text": r.text,
             "batch": ok, "reason": why})
-    every = items + rephrasings
+    # Capsules : toujours une par une, dans le lecteur (c'est ce que l'élève verra, mot pour mot)
+    caps = [capsule_out(db, c, pack) | {"type": "capsule", "batch": False,
+                                        "reason": "à parcourir dans le lecteur avant de valider"}
+            for c in db.scalars(select(m.Capsule).where(m.Capsule.pack_id == pack_row.id,
+                                                        m.Capsule.status == "proposed")
+                                .order_by(m.Capsule.target_code))]
+    every = items + rephrasings + caps
     return {"course": {"code": course.code, "label": course.label}, "pack": pack_row.code,
             "counts": {"total": len(every), "batch": sum(1 for x in every if x["batch"]),
                        "individual": sum(1 for x in every if not x["batch"])},
-            "items": items, "rephrasings": rephrasings}
+            "items": items, "rephrasings": rephrasings, "capsules": caps}
 
 
 class BatchIn(BaseModel):

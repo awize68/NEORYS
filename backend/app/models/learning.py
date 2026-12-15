@@ -321,3 +321,51 @@ class PreparedRephrasing(Base, Timestamped):
     llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
     decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Capsule(Base, Timestamped):
+    """Capsule interactive (docs/10-capsules-interactives.md) : un parcours de quelques minutes sur UN besoin
+    précis, un prérequis d'une classe antérieure ou une erreur type. Son contenu est une brique JSON, rédigée
+    par l'IA à partir du cours validé (ou fournie avec le pack), vérifiée par le code, puis relue par
+    l'enseignant dans « À valider ». Seule une capsule `validated` est proposée à un élève.
+
+    Les capsules ne sont pas rattachées aux exercices : le recommandeur n'en propose une que dans les cas
+    opportuns (lacune de prérequis confirmée, erreur type qui résiste à la remédiation)."""
+
+    __tablename__ = "capsule"
+    __table_args__ = (enum_check("status", ("proposed", "validated", "rejected")),
+                      enum_check("target_kind", ("prerequisite", "misconception")),
+                      UniqueConstraint("pack_id", "code"))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    pack_id: Mapped[uuid.UUID] = fk("chapter_pack.id", ondelete="CASCADE")
+    code: Mapped[str] = mapped_column(String(120))
+    target_kind: Mapped[str] = mapped_column(String(16))
+    target_code: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    brique: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), default="proposed")
+    origin: Mapped[str] = mapped_column(String(16), default="ai")
+    """`ai` (préparée par le LLM) ou `pack` (fichier data/capsules/ livré avec le pack)."""
+    guard: Mapped[str | None] = mapped_column(Text)
+    """Problèmes trouvés par la vérification automatique (la capsule est alors rejetée d'office)."""
+    sources: Mapped[list[Any] | None] = mapped_column(JSONB)
+    llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
+    decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CapsuleResult(Base, Timestamped):
+    """Résultat d'un passage d'élève dans une capsule (message `capsule:resultat` du lecteur), IMMUABLE."""
+
+    __tablename__ = "capsule_result"
+    __table_args__ = (enum_check("decision", ("valide", "consolidation", "remediation")),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    capsule_id: Mapped[uuid.UUID] = fk("capsule.id", ondelete="CASCADE")
+    student_id: Mapped[uuid.UUID] = fk("app_user.id", ondelete="CASCADE")
+    course_id: Mapped[uuid.UUID] = fk("course.id", ondelete="CASCADE")
+    decision: Mapped[str] = mapped_column(String(16))
+    score: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    help_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    next_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)

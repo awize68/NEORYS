@@ -120,6 +120,108 @@ def _offline_hint(v: dict[str, Any]) -> dict[str, Any]:
     return {"text": v["hint"].strip()}
 
 
+
+# --------------------------------------------------------------------------- capsules interactives
+# Brique de capsule rédigée par le LLM (docs/10-capsules-interactives.md). Le schéma est volontairement plat et
+# borné : le code le convertit en brique (app/services/capsules.py), puis la vérifie (app/core/capsules.py).
+class CapsuleError(BaseModel):
+    code: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9_]+$")
+    libelle: str = Field(min_length=1, max_length=200)
+    """Ce que l'élève doit surveiller, en une phrase (« faire × et ÷ avant + et − »)."""
+
+
+class CapsuleChoice(BaseModel):
+    nom: str = Field(max_length=40)
+    dit: str = Field(max_length=200)
+    correct: bool
+    err: str | None = None
+    explication: str = Field(max_length=400)
+
+
+class CapsuleSituation(BaseModel):
+    texte: str = Field(max_length=600)
+    question: str = Field(max_length=200)
+    choix: list[CapsuleChoice] = Field(min_length=2, max_length=3)
+
+
+class CapsuleRule(BaseModel):
+    titre: str = Field(max_length=120)
+    texte: str = Field(max_length=300)
+    exemple: str | None = Field(default=None, max_length=120)
+
+
+class CapsuleOption(BaseModel):
+    t: str = Field(max_length=200)
+    ok: bool = False
+    err: str | None = None
+
+
+class CapsulePredict(BaseModel):
+    q: str = Field(max_length=200)
+    options: list[CapsuleOption] = Field(min_length=2, max_length=3)
+
+
+class CapsuleStep(BaseModel):
+    ligne: str = Field(max_length=200)
+    dit: str = Field(max_length=300)
+    prevoir: CapsulePredict | None = None
+
+
+class CapsuleLabel(BaseModel):
+    t: str = Field(max_length=100)
+    case: str = Field(max_length=40)
+    err: str | None = None
+    pourquoi: str | None = Field(default=None, max_length=200)
+
+
+class CapsuleBlank(BaseModel):
+    avant: str = Field(max_length=200)
+    apres: str = Field(default="", max_length=200)
+    options: list[CapsuleOption] = Field(min_length=2, max_length=4)
+    expl: str = Field(max_length=300)
+
+
+class CapsuleActivity(BaseModel):
+    geste: Literal["trier", "ordonner", "completer", "associer"]
+    consigne: str = Field(max_length=200)
+    err: str | None = None
+    cases: list[str] = Field(default_factory=list, max_length=4)
+    """trier : intitulés des cases."""
+    etiquettes: list[CapsuleLabel] = Field(default_factory=list, max_length=8)
+    """trier : étiquettes, chacune avec l'intitulé exact de sa case."""
+    dans_l_ordre: list[str] = Field(default_factory=list, max_length=6)
+    """ordonner : éléments dans le BON ordre (le lecteur les mélange)."""
+    phrases: list[CapsuleBlank] = Field(default_factory=list, max_length=4)
+    """completer : phrases à trou."""
+    paires: list[list[str]] = Field(default_factory=list, max_length=6)
+    """associer : paires [gauche, droite]."""
+
+
+class CapsuleQuestion(BaseModel):
+    q: str = Field(max_length=300)
+    options: list[CapsuleOption] = Field(min_length=2, max_length=4)
+    expl: str = Field(max_length=400)
+
+
+class CapsuleDraft(BaseModel):
+    """Contenu d'une capsule, rédigé à partir du cours validé."""
+
+    titre: str = Field(max_length=80)
+    objectif: str = Field(max_length=250)
+    diagnostic: str = Field(max_length=400)
+    erreurs: list[CapsuleError] = Field(min_length=1, max_length=6)
+    situation: CapsuleSituation
+    methode_titre: str = Field(max_length=100)
+    regles: list[CapsuleRule] = Field(min_length=2, max_length=4)
+    demonstration_sujet: str = Field(max_length=200)
+    etapes: list[CapsuleStep] = Field(min_length=2, max_length=6)
+    activites: list[CapsuleActivity] = Field(min_length=1, max_length=2)
+    quiz: list[CapsuleQuestion] = Field(min_length=3, max_length=5)
+    retenir: list[str] = Field(min_length=2, max_length=4)
+    question_reformulation: str = Field(max_length=200)
+    cited: list[str] = Field(default_factory=list)
+    """Identifiants des passages du cours utilisés (« S1 »…) : ils doivent figurer parmi ceux fournis."""
+
 PROMPTS: dict[str, Prompt] = {p.id: p for p in [
     Prompt(
         id="explain_with_sources",
@@ -141,6 +243,41 @@ PROMPTS: dict[str, Prompt] = {p.id: p for p in [
         output_model=SourcedExplanation,
         offline=_offline_sourced,
         max_output_tokens=500,
+    ),
+    Prompt(
+        id="generate_capsule",
+        version=1,
+        system=("Tu es l'assistant pédagogique de NEORYS. Tu prépares une capsule interactive de 8 minutes pour "
+                "des élèves de collège, à partir UNIQUEMENT du cours validé fourni. Un enseignant la relira avant "
+                "qu'un élève la voie. Tu n'inventes aucune règle absente du cours."),
+        template=(
+            "Besoin visé ({target_kind}) : {target_label}\n"
+            "Description : {target_description}\n"
+            "Repères ou exemples du besoin : {target_examples}\n"
+            "Erreurs fréquentes liées : {related_errors}\n"
+            "Matière : {subject} ; niveau des élèves : {level}.\n\n"
+            "Passages du cours validé (seule source autorisée) :\n{passages}\n\n"
+            "Rédige la capsule en tutoyant l'élève, avec des phrases courtes, des prénoms variés et des "
+            "situations de la vie quotidienne.\n"
+            "1. erreurs : 2 à 4 erreurs types visées, code court en minuscules (ex. ordre_ecriture) et une phrase.\n"
+            "2. situation : deux camarades ne sont pas d'accord ; un seul a raison (correct), l'autre fait "
+            "l'erreur type visée (err = son code) ; une explication pour chacun.\n"
+            "3. regles : 3 règles du cours, chacune avec un exemple court.\n"
+            "4. etapes : la démonstration d'un exemple, une ligne par étape, avec ce qu'on dit à l'élève ; "
+            "entoure de [[ ]] ce qu'on fait à cette étape ; pour 1 ou 2 étapes, une question « prevoir » avec "
+            "une seule bonne option (ok).\n"
+            "5. activites : 1 ou 2 gestes parmi trier (cases + etiquettes, chaque étiquette avec l'intitulé exact "
+            "de sa case), ordonner (dans_l_ordre, dans le BON ordre), completer (phrases à trou) et associer "
+            "(paires). Chaque piège porte le code de l'erreur visée (err).\n"
+            "6. quiz : 5 questions, une seule bonne réponse (ok) ; chaque mauvaise réponse porte le code de "
+            "l'erreur qu'elle révèle (err) ; une explication par question.\n"
+            "7. retenir : 3 phrases ; question_reformulation : une consigne « Explique à un camarade… ».\n"
+            "Tous les calculs doivent être justes : ils seront vérifiés. "
+            "Dans `cited`, indique les identifiants (S1, S2…) des passages utilisés.\n"
+            "Réponds en JSON conforme au schéma fourni."
+        ),
+        output_model=CapsuleDraft,
+        max_output_tokens=6000,
     ),
     Prompt(
         id="rephrase_hint",

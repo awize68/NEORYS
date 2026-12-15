@@ -147,6 +147,10 @@ def load_pack(db: Session, pack_dir: Path | str) -> LoadReport:
     _load_policy(db, row, pack.policy)
     _load_course_resource(db, row, pack)
     db.flush()
+    from app.services.capsules import capsules_dir, import_pack_capsules
+
+    for code in import_pack_capsules(db, pack, row, capsules_dir(pack_dir)):
+        report.bump("created", f"capsule {code}")
     db.add(m.AuditLog(actor="system:pack_loader", action="pack.load", object_type="chapter_pack",
                       object_id=row.id, details={"summary": report.summary()}))
     return report
