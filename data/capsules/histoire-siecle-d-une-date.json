@@ -1,0 +1,81 @@
+{
+  "slug": "histoire",
+  "id_besoin": "HIST-6-REPERES-SIECLE-01",
+  "statut": "propose",
+  "niveau": "6e",
+  "matiere": "Histoire",
+  "couleur": "#8A5A12",
+  "chapitre": "Se repérer dans le temps",
+  "besoin": "Le siècle d'une date",
+  "titre": "En quel siècle était-ce ?",
+  "diagnostic": "L'élève prend les deux premiers chiffres de l'année comme numéro du siècle (1515 donne pour lui le XVe siècle) et se trompe sur les années qui finissent par 00.",
+  "objectif": "trouver le siècle d'une date, l'écrire en chiffres romains et placer des dates sur une frise.",
+  "duree_min": 8,
+  "erreurs": {
+    "deux_chiffres": "ajouter 1 au nombre de centaines (1515 → 15 + 1 = XVIe)",
+    "annee_00": "une année en 00 est la dernière de son siècle (1900 → XIXe)",
+    "romains": "revoir l'écriture des chiffres romains",
+    "avant_jc": "avant J.-C., plus le nombre est grand, plus c'est ancien",
+    "calcul": "relire la date"
+  },
+  "situation": {
+    "titre": "Qui a raison ?",
+    "texte": "Pour son exposé, Awa doit dire en quel siècle a eu lieu la bataille de Marignan, en 1515. Ibrahima et Awa ne sont pas d'accord.",
+    "question": "Qui a raison ?",
+    "choix": [
+      {"nom": "Awa", "dit": "XVe siècle", "correct": false, "err": "deux_chiffres", "explication": "elle lit les deux premiers chiffres, 15. Mais en 1515, quinze siècles entiers sont déjà passés : on est dans le seizième."},
+      {"nom": "Ibrahima", "dit": "XVIe siècle", "correct": true, "explication": "il compte les centaines (15) et ajoute 1, comme on dit qu'un enfant de 12 ans est dans sa treizième année."}
+    ]
+  },
+  "methode": {
+    "titre": "Trois réflexes pour trouver le siècle",
+    "regles": [
+      {"titre": "Un siècle, c'est 100 ans, de 1 à 100", "texte": "Le Ier siècle va de l'an 1 à l'an 100, le IIe de 101 à 200… Le XXIe va de 2001 à 2100.", "exemple": "1801 → 1900 = XIXe siècle"},
+      {"titre": "Je prends les centaines et j'ajoute 1", "texte": "Je cache les deux derniers chiffres, je garde le nombre de centaines et j'ajoute 1.", "exemple": "1789 → 17 + 1 = XVIIIe"},
+      {"titre": "Attention aux années en 00", "texte": "Une année qui finit par 00 est la dernière de son siècle : pas de +1.", "exemple": "1900 → XIXe · 2000 → XXe"}
+    ],
+    "habitudes": [
+      {"titre": "Je cache", "texte": "Je cache les deux derniers chiffres avec le doigt."},
+      {"titre": "J'ajoute 1", "texte": "Sauf si la date finit par 00."},
+      {"titre": "J'écris en romain", "texte": "I = 1, V = 5, X = 10 : XVIII = 10 + 5 + 3."}
+    ]
+  },
+  "demonstration": {
+    "titre": "Regarde la méthode au tableau",
+    "sujet": "En quel siècle a eu lieu la Révolution française, en 1789 ?",
+    "etapes": [
+      {"ligne": "[[17]]89", "dit": "Je cache les deux derniers chiffres : il reste 17 centaines entières."},
+      {"ligne": "17 + 1 = [[18]]", "dit": "Dix-sept siècles complets sont passés : on est dans le dix-huitième.",
+       "prevoir": {"q": "Que fait-on avec 17 ?", "options": [{"t": "On le garde : XVIIe siècle"}, {"t": "On ajoute 1", "ok": true}]}},
+      {"ligne": "1789 → [[XVIIIe]] siècle", "dit": "En chiffres romains : X + V + III = XVIII."},
+      {"ligne": "Et 1600 ? → [[XVIe]] siècle", "dit": "1600 finit par 00 : c'est la dernière année du XVIe siècle. Pas de +1.",
+       "prevoir": {"q": "Et l'année 1600 ?", "options": [{"t": "XVIe siècle", "ok": true}, {"t": "XVIIe siècle"}]}}
+    ]
+  },
+  "activites": [
+    {"type": "trier", "consigne": "Range chaque date dans son siècle.", "err": "deux_chiffres",
+     "categories": [{"id": "18", "nom": "XVIIIe siècle"}, {"id": "19", "nom": "XIXe siècle"}, {"id": "20", "nom": "XXe siècle"}],
+     "elements": [
+       {"t": "1789", "cat": "18", "pourquoi": "17 + 1 = 18."},
+       {"t": "1800", "cat": "18", "err": "annee_00", "indice": "1800 finit par 00 : c'est la dernière année du XVIIIe.", "pourquoi": "Dernière année du XVIIIe siècle."},
+       {"t": "1848", "cat": "19", "pourquoi": "18 + 1 = 19."},
+       {"t": "1900", "cat": "19", "err": "annee_00", "indice": "1900 finit par 00 : c'est la dernière année du XIXe.", "pourquoi": "Dernière année du XIXe siècle."},
+       {"t": "1901", "cat": "20", "pourquoi": "Première année du XXe siècle."},
+       {"t": "1960", "cat": "20", "pourquoi": "19 + 1 = 20. C'est l'année de l'indépendance de nombreux pays africains."}
+     ]},
+    {"type": "ordonner", "consigne": "Place ces événements sur la frise, du plus ancien au plus récent.", "err": "avant_jc", "indice": "Avant J.-C., plus le nombre est grand, plus c'est ancien.",
+     "elements": ["Pyramides de Gizeh (vers 2500 av. J.-C.)", "Fondation de Rome (753 av. J.-C.)", "Voyage de Kankou Moussa à La Mecque (1324)", "Bataille de Marignan (1515)", "Révolution française (1789)"],
+     "conclusion": "Les pyramides étaient déjà vieilles de presque 2 000 ans quand Rome a été fondée."}
+  ],
+  "quiz": [
+    {"q": "1515 se situe au…", "options": [{"t": "XVe siècle", "err": "deux_chiffres"}, {"t": "XVIe siècle", "ok": true}, {"t": "XIVe siècle", "err": "calcul"}], "expl": "15 centaines + 1 = XVIe siècle."},
+    {"q": "L'an 2000 appartient au…", "options": [{"t": "XXe siècle", "ok": true}, {"t": "XXIe siècle", "err": "annee_00"}], "expl": "2000 finit par 00 : c'est la dernière année du XXe. Le XXIe commence en 2001."},
+    {"q": "Le XIXe siècle commence en…", "options": [{"t": "1801", "ok": true}, {"t": "1800", "err": "annee_00"}, {"t": "1900", "err": "deux_chiffres"}], "expl": "Un siècle commence par une année en 01 : le XIXe va de 1801 à 1900."},
+    {"q": "Kankou Moussa, empereur du Mali, part en pèlerinage à La Mecque en 1324. C'est au…", "options": [{"t": "XIIIe siècle", "err": "deux_chiffres"}, {"t": "XIVe siècle", "ok": true}, {"t": "XIIe siècle", "err": "calcul"}], "expl": "13 + 1 = XIVe siècle."},
+    {"q": "Comment s'écrit « 21e siècle » en chiffres romains ?", "options": [{"t": "XXI", "ok": true}, {"t": "XIX", "err": "romains"}, {"t": "IXX", "err": "romains"}], "expl": "X + X + I = 21. XIX vaut 19."}
+  ],
+  "retenir": ["Je cache les deux derniers chiffres et j'ajoute 1 : 1789 → XVIIIe siècle.", "Une année en 00 est la dernière de son siècle : 1900 → XIXe siècle.", "Avant J.-C., plus le nombre est grand, plus la date est ancienne."],
+  "question_reformulation": "Explique à un camarade pourquoi 1515 n'est pas au XVe siècle.",
+  "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4},
+  "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}
+}

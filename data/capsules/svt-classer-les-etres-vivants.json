@@ -1,0 +1,87 @@
+{
+  "slug": "svt",
+  "id_besoin": "SVT-6-CLASSIF-ATTRIBUTS-01",
+  "statut": "propose",
+  "niveau": "6e",
+  "matiere": "SVT",
+  "couleur": "#2F7A3A",
+  "chapitre": "La biodiversité",
+  "besoin": "Classer les êtres vivants",
+  "titre": "Avec qui ranger cet animal ?",
+  "diagnostic": "L'élève classe les animaux selon leur milieu de vie, leur façon de se déplacer ou leur alimentation, au lieu des caractères qu'ils possèdent.",
+  "objectif": "classer les êtres vivants selon ce qu'ils possèdent (leurs attributs), et non selon ce qu'ils font ou l'endroit où ils vivent.",
+  "duree_min": 8,
+  "erreurs": {
+    "milieu": "le milieu de vie (eau, terre, air) ne sert pas à classer",
+    "deplacement": "la façon de se déplacer (voler, nager) ne sert pas à classer",
+    "regime": "ce que mange un animal ne sert pas à classer",
+    "attribut": "regarder ce que l'animal possède : plumes, poils, mamelles, écailles, squelette"
+  },
+  "situation": {
+    "titre": "Qui a raison ?",
+    "texte": "En sortie au bord de la mer, la classe observe un dauphin. Mariama et Cheikh ne le rangent pas dans le même groupe.",
+    "question": "Qui a raison ?",
+    "choix": [
+      {"nom": "Mariama", "dit": "Avec les poissons : il vit dans l'eau et il nage.", "correct": false, "err": "milieu", "explication": "elle classe selon le milieu de vie et le déplacement. Or le dauphin respire avec des poumons et allaite ses petits."},
+      {"nom": "Cheikh", "dit": "Avec les mammifères : il a des mamelles.", "correct": true, "explication": "il regarde ce que le dauphin possède. Les mamelles, il les partage avec la vache, le lion et nous."}
+    ]
+  },
+  "methode": {
+    "titre": "Classer, c'est regarder ce qu'on possède",
+    "regles": [
+      {"titre": "On classe selon les attributs", "texte": "Un attribut, c'est ce qu'un être vivant possède : squelette interne, mamelles, plumes, poils, écailles, quatre membres.", "exemple": "possède des plumes"},
+      {"titre": "Pas selon ce qu'il fait ni où il vit", "texte": "Nager, voler, vivre dans l'eau ou manger de l'herbe ne servent pas à classer.", "exemple": "vole · nage · vit dans l'eau"},
+      {"titre": "Plus on partage d'attributs, plus on est proches", "texte": "Les groupes s'emboîtent comme des boîtes : les mammifères sont dans la boîte des vertébrés.", "exemple": "vertébrés ⊃ mammifères"}
+    ],
+    "habitudes": [
+      {"titre": "Je dis « il possède »", "texte": "Si ma phrase commence par « il possède », c'est un attribut."},
+      {"titre": "Je me méfie de l'apparence", "texte": "Ressembler à un poisson ne suffit pas pour en être un."},
+      {"titre": "Je vérifie", "texte": "Je cherche un attribut partagé avec chaque membre du groupe."}
+    ]
+  },
+  "demonstration": {
+    "titre": "Regarde la méthode au tableau",
+    "sujet": "Où ranger la chauve-souris ?",
+    "etapes": [
+      {"ligne": "Elle [[vole]]", "dit": "Voler, c'est ce qu'elle fait. Ce n'est pas un attribut : on ne s'en sert pas.",
+       "prevoir": {"q": "« Elle vole » : est-ce un attribut ?", "options": [{"t": "Oui"}, {"t": "Non, c'est un déplacement", "ok": true}]}},
+      {"ligne": "Elle possède un [[squelette interne]] → vertébré", "dit": "Premier attribut : elle entre dans la boîte des vertébrés."},
+      {"ligne": "Elle possède des [[poils]] et des [[mamelles]] → mammifère", "dit": "Ces deux attributs la placent avec les mammifères.",
+       "prevoir": {"q": "Alors, la chauve-souris est…", "options": [{"t": "un oiseau"}, {"t": "un mammifère", "ok": true}]}},
+      {"ligne": "Chauve-souris : plus proche du [[lion]] que du pigeon", "dit": "Elle partage plus d'attributs avec le lion (poils, mamelles) qu'avec le pigeon (plumes)."}
+    ]
+  },
+  "activites": [
+    {"type": "trier", "consigne": "Attribut ou pas ? Range chaque étiquette.", "err": "attribut",
+     "categories": [{"id": "oui", "nom": "C'est un attribut"}, {"id": "non", "nom": "Ce n'est pas un attribut"}],
+     "elements": [
+       {"t": "possède des plumes", "cat": "oui", "pourquoi": "C'est quelque chose qu'il possède."},
+       {"t": "vit dans l'eau", "cat": "non", "err": "milieu", "pourquoi": "C'est un milieu de vie."},
+       {"t": "vole", "cat": "non", "err": "deplacement", "pourquoi": "C'est un déplacement."},
+       {"t": "possède des mamelles", "cat": "oui", "pourquoi": "C'est un attribut des mammifères."},
+       {"t": "mange de l'herbe", "cat": "non", "err": "regime", "pourquoi": "C'est un régime alimentaire."},
+       {"t": "possède un squelette interne", "cat": "oui", "pourquoi": "C'est l'attribut des vertébrés."}
+     ]},
+    {"type": "trier", "consigne": "Range ces animaux dans leur groupe.", "err": "attribut",
+     "categories": [{"id": "mam", "nom": "Mammifères (mamelles, poils)"}, {"id": "ois", "nom": "Oiseaux (plumes)"}, {"id": "poi", "nom": "Poissons (nageoires)"}],
+     "elements": [
+       {"t": "baleine", "cat": "mam", "err": "milieu", "indice": "Elle vit dans l'eau, mais qu'est-ce qu'elle possède ?", "pourquoi": "Elle a des mamelles."},
+       {"t": "chauve-souris", "cat": "mam", "err": "deplacement", "indice": "Elle vole, mais a-t-elle des plumes ?", "pourquoi": "Poils et mamelles."},
+       {"t": "manchot", "cat": "ois", "err": "milieu", "indice": "Il nage, mais regarde ce qui couvre son corps.", "pourquoi": "Il a des plumes."},
+       {"t": "autruche", "cat": "ois", "err": "deplacement", "indice": "Elle ne vole pas, mais elle a…", "pourquoi": "Elle a des plumes."},
+       {"t": "requin", "cat": "poi", "pourquoi": "Nageoires, pas de mamelles."},
+       {"t": "hippopotame", "cat": "mam", "err": "milieu", "pourquoi": "Mamelles et quelques poils."}
+     ]}
+  ],
+  "quiz": [
+    {"q": "La baleine est…", "options": [{"t": "un mammifère", "ok": true}, {"t": "un poisson", "err": "milieu"}], "expl": "Elle possède des mamelles et allaite ses petits."},
+    {"q": "Lequel de ces caractères permet de classer ?", "options": [{"t": "possède des écailles", "ok": true}, {"t": "nage vite", "err": "deplacement"}, {"t": "vit dans la mer", "err": "milieu"}], "expl": "Seul « possède des écailles » décrit ce que l'animal possède."},
+    {"q": "L'autruche ne vole pas. Est-ce un oiseau ?", "options": [{"t": "Oui, elle a des plumes", "ok": true}, {"t": "Non, puisqu'elle ne vole pas", "err": "deplacement"}], "expl": "Ce sont les plumes qui font l'oiseau, pas le vol."},
+    {"q": "Pour classer le crocodile, on regarde…", "options": [{"t": "ses écailles et son squelette", "ok": true}, {"t": "son milieu de vie", "err": "milieu"}, {"t": "ce qu'il mange", "err": "regime"}], "expl": "On classe toujours d'après les attributs."},
+    {"q": "Qui est le plus proche de la chauve-souris ?", "options": [{"t": "le chat", "ok": true}, {"t": "le pigeon", "err": "deplacement"}, {"t": "le papillon", "err": "deplacement"}], "expl": "Le chat partage avec elle les poils et les mamelles."}
+  ],
+  "retenir": ["On classe les êtres vivants selon ce qu'ils possèdent : leurs attributs.", "Le milieu de vie, le déplacement et l'alimentation ne servent pas à classer.", "Plus deux êtres vivants partagent d'attributs, plus ils sont proches."],
+  "question_reformulation": "Explique à un camarade pourquoi le dauphin n'est pas un poisson.",
+  "seuils": {"valide": 0.8, "consolidation": 0.5, "erreurs_activites": 4},
+  "revision_jours": {"valide": 7, "consolidation": 2, "remediation": 1}
+}
