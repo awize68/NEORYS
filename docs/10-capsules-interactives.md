@@ -96,14 +96,14 @@ Ce que le moteur peut en faire, sans nouvelle règle compliquée :
 
 Le professeur ne rédige aucune capsule. Il **relit**, comme le reste.
 
-1. **Préparation, la nuit** : `python -m app.cli prepare-capsules`. Pour chaque besoin qui n'a pas encore de capsule, l'IA rédige une brique à partir des passages du **cours validé** trouvés par la recherche (RAG), avec le même mécanisme que les reformulations d'indices. Besoins concernés : les **prérequis** des classes antérieures et les **erreurs types qui ont une intervention**. Jamais un exercice.
+1. **Préparation, la nuit** : `python -m app.cli prepare-capsules`. Pour chaque besoin qui n'a pas encore de capsule, l'IA rédige une brique à partir des passages du **cours validé** trouvés par la recherche (RAG), avec le même mécanisme que les reformulations d'indices. Besoins concernés : les **erreurs types du chapitre qui ont une intervention**. Jamais un exercice, jamais un prérequis d'une classe antérieure (ceux-ci ont leurs exercices de rappel).
 2. **Vérification par le code** : structure de la brique, passages cités réellement fournis, et en mathématiques chaque calcul avec SymPy (chaque ligne de la démonstration vaut la précédente, « Combien vaut … ? » a la bonne réponse). Une brique qui échoue est rejetée d'office et n'arrive jamais au professeur.
 3. **Relecture** : la brique arrive au statut « proposée » dans la file **« À valider »**, rubrique « Capsules à relire ». « Relire dans le lecteur » ouvre la capsule telle que l'élève la verra ; un clic la valide ou la rejette. Une capsule se relit toujours une par une, jamais en lot : c'est ce que l'élève verra, mot pour mot.
 4. Seules les capsules **validées** sont proposées aux élèves. Une capsule validée sert à tous les élèves qui ont le même besoin.
 
-Une capsule peut aussi être livrée avec le chapitre : un prérequis qui la nomme (`prerequisites.yaml`, champ `capsule`) reçoit le fichier `data/capsules/<nom>.json` au chargement du pack, au statut « proposée ». C'est le cas de la capsule « priorités opératoires » pour P3.
+Une capsule peut aussi être livrée avec le chapitre : une brique de `data/capsules/` dont le champ `cible` nomme le pack et une de ses erreurs types (`{"pack": "maths-equations-inequations-1", "type": "misconception", "code": "M02"}`) est importée au chargement du pack, au statut « proposée ». C'est le cas de la capsule « Quand le sens de l'inégalité change-t-il ? » pour M02 (diviser une inéquation par un nombre négatif sans changer le sens).
 
-Les cinq briques de `data/capsules/` ont été rédigées par Claude pour montrer le format. Elles doivent être relues par un enseignant de chaque matière.
+Les cinq autres briques de `data/capsules/` ont été rédigées par Claude pour montrer le format. Elles doivent être relues par un enseignant de chaque matière.
 
 ## 6. Proposition de pilote
 
@@ -120,16 +120,15 @@ Valider le format sur **une deuxième matière** avant de généraliser, avec un
 
 ### Quand une capsule est proposée (et quand elle ne l'est pas)
 
-Tous les exercices n'ont pas de capsule, et un exercice raté ne déclenche jamais de capsule. Le recommandeur (`backend/app/core/recommender.py`) n'en propose une que dans deux cas :
+Une capsule porte toujours sur **une erreur type du chapitre**. Tous les exercices n'ont pas de capsule, et un exercice raté ne déclenche jamais de capsule. Le recommandeur (`backend/app/core/recommender.py`) n'en propose une que dans un cas :
 
 | Règle | Cas opportun | Exemple |
 |---|---|---|
-| `capsule#1` | **Lacune de prérequis confirmée** : la compétence est bloquée (fragile, au moins deux erreurs récentes), le moteur a remonté au prérequis, et l'élève a **raté le rappel**. | Tom fait deux fois la même erreur en résolvant une équation, rate le rappel sur les priorités opératoires (5e) : il reçoit la capsule « Dans quel ordre calculer ? ». |
-| `capsule#2` | **Erreur type qui a résisté à la remédiation** et a été signalée au professeur. | En attendant le professeur, l'élève revoit la méthode autrement. |
+| `capsule#1` | **Erreur type du chapitre qui a résisté à la remédiation** : elle a été confirmée, l'intervention prévue a été faite, l'erreur revient, et elle est signalée au professeur. | Tom a déjà suivi l'intervention I02, puis écrit encore « −2x < 6 donc x < −3 » : il reçoit la capsule « Quand le sens de l'inégalité change-t-il ? », en attendant le professeur. |
 
-Garde-fous : au plus **une capsule par jour** ; une capsule **réussie ne revient pas** ; une capsule « à reprendre » revient **une seule fois**, à la date de révision qu'elle a fixée ; une séquence de remédiation déjà commencée n'est jamais interrompue.
+Les **prérequis des classes précédentes n'ont pas de capsule** : quand l'élève bloque, le moteur remonte au prérequis avec des exercices de rappel (`prereq#1`, `prereq#2`), puis revient au chapitre. La capsule passe avant cette remontée, puisqu'elle porte sur le chapitre lui-même.
 
-Après la capsule : « acquis » compte comme un rappel réussi sur le prérequis, « à reprendre » comme un rappel raté, « presque acquis » ne tranche pas. Les rappels reprennent donc jusqu'à deux réussites de suite, puis l'élève revient au chapitre. « Je n'y arrive pas » au bilan compte comme « à reprendre ».
+Garde-fous : au plus **une capsule par jour** ; une capsule **réussie ne revient pas** ; une capsule « à reprendre » revient **une seule fois**, à la date de révision qu'elle a fixée ; une séquence de remédiation déjà commencée n'est jamais interrompue. Le résultat de la capsule est gardé et montré au professeur, qui a déjà été prévenu.
 
 ### Parcours
 
@@ -153,11 +152,11 @@ Après la capsule : « acquis » compte comme un rappel réussi sur le prérequi
 git pull                                    # à la racine du dépôt
 cd backend
 .venv/bin/alembic upgrade head              # migration 0009 : tables capsule et capsule_result
-.venv/bin/python -m app.cli load-pack       # ajoute la capsule « priorités opératoires » (à relire)
+.venv/bin/python -m app.cli load-pack       # ajoute la capsule du chapitre sur M02 (à relire)
 cd .. && ./scripts/dev.sh
 ```
 
-Voir une capsule tout de suite, sans Qwen : la commande suivante valide la capsule « priorités opératoires » et rejoue pour Tom le parcours qui la déclenche (deux erreurs de distributivité, rappel de 4e réussi, rappel de 5e raté). Tom voit ensuite « Une capsule pour toi » dans « M'exercer ».
+Voir une capsule tout de suite, sans Qwen : la commande suivante valide la capsule du chapitre sur M02 et rejoue pour Tom le parcours qui la déclenche (l'erreur « −2x < 6 donc x < −3 » revient sur E10 alors qu'il a déjà suivi l'intervention I02). Tom voit ensuite « Une capsule pour toi » dans « M'exercer ».
 
 ```bash
 cd backend

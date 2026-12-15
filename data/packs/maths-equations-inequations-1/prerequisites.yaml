@@ -4,7 +4,6 @@
 #   level   : classe où la compétence est enseignée. Quand un élève bloque sur une compétence du chapitre,
 #             le recommandeur remonte vers ces prérequis et propose un exercice de rappel (activities.yaml,
 #             champ `prerequisite`) avant de continuer le chapitre.
-#   capsule : capsule interactive qui reprend le prérequis (data/capsules/<id>.json), si elle existe.
 
 defaults:
   provenance: { type: teacher_authored }
@@ -34,7 +33,6 @@ prerequisites:
     indicators:
       - "Pour x = 2, 3x + 5 = 11"
     level: "5e"
-    capsule: maths-priorites-operatoires
     external_competency_ref: null
   - id: P4
     label: Comparer et placer des nombres sur une droite graduée

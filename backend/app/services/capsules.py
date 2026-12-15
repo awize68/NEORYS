@@ -1,8 +1,8 @@
 """Capsules interactives dans l'application (docs/10-capsules-interactives.md).
 
-  - Livrées avec le pack (`import_pack_capsules`, au chargement du pack) : un prérequis qui nomme une capsule
-    (`prerequisites.yaml`, champ `capsule`) reçoit le fichier `data/capsules/<capsule>.json`, au statut
-    « proposée ». Un rechargement ne touche jamais une capsule déjà décidée par l'enseignant.
+  - Livrées avec le pack (`import_pack_capsules`, au chargement du pack) : une brique de `data/capsules/` dont le
+    champ `cible` nomme le pack et une de ses erreurs types est importée au statut « proposée ». Un rechargement
+    ne touche jamais une capsule déjà décidée par l'enseignant.
   - Préparées à froid par le LLM (`prepare_capsules`, commande `prepare-capsules`, la nuit) : une brique par
     besoin qui n'en a pas encore, à partir des passages du cours validé (RAG). Le code la vérifie
     (app/core/capsules.py) ; une brique qui échoue est rejetée d'office et n'est jamais montrée.
@@ -10,8 +10,9 @@
   - Proposée à l'élève par le recommandeur, seulement dans les cas opportuns (`offers`, core/recommender.py).
   - Résultat de l'élève (`record_result`) : gardé tel quel, et relu par le recommandeur.
 
-Besoins qui peuvent recevoir une capsule : les prérequis des classes antérieures et les erreurs types qui ont
-une intervention prévue. Jamais un exercice : tous les exercices n'ont pas de capsule.
+Besoins qui peuvent recevoir une capsule : les erreurs types DU CHAPITRE qui ont une intervention prévue ; la
+capsule est proposée quand l'erreur a résisté à la remédiation. Jamais un exercice : tous les exercices n'ont pas
+de capsule. Les prérequis des classes antérieures n'ont pas de capsule : ils ont leurs exercices de rappel.
 """
 from __future__ import annotations
 
@@ -57,33 +58,38 @@ def _target_of(pack: Pack, kind: str, code: str) -> tuple[str, str]:
 
 
 def import_pack_capsules(db: Session, pack: Pack, pack_row: m.ChapterPack, folder: Path) -> list[str]:
-    """Capsules nommées par les prérequis du pack. Renvoie les codes ajoutés."""
+    """Capsules livrées pour ce chapitre : les briques de `folder` dont le champ `cible` nomme ce pack et une
+    erreur type du chapitre (`{"pack": …, "type": "misconception", "code": "M02"}`). Renvoie les codes ajoutés."""
     added = []
-    for p in pack.prerequisites.values():
-        if not p.capsule:
+    for path in sorted(Path(folder).glob("*.json")) if Path(folder).is_dir() else []:
+        try:
+            brique = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
             continue
-        path = folder / f"{p.capsule}.json"
-        if not path.exists():
+        cible = brique.get("cible") if isinstance(brique, dict) else None
+        if not isinstance(cible, dict) or cible.get("pack") != pack.manifest.id:
             continue
-        exists = db.scalar(select(m.Capsule.id).where(m.Capsule.pack_id == pack_row.id,
-                                                      m.Capsule.code == p.capsule))
-        if exists:
+        kind, target = cible.get("type"), cible.get("code")
+        if kind != "misconception" or target not in pack.misconceptions:
+            continue  # une capsule porte sur le chapitre ; les prérequis ont leurs exercices de rappel
+        code = path.stem
+        if db.scalar(select(m.Capsule.id).where(m.Capsule.pack_id == pack_row.id, m.Capsule.code == code)):
             continue
-        brique = json.loads(path.read_text(encoding="utf-8"))
         problems = verify(brique)
-        db.add(m.Capsule(pack_id=pack_row.id, code=p.capsule, target_kind="prerequisite", target_code=p.id,
-                         title=brique.get("titre") or p.label, brique=brique, origin="pack",
-                         status="rejected" if problems else "proposed", guard="; ".join(problems) or None))
-        added.append(p.capsule)
+        db.add(m.Capsule(pack_id=pack_row.id, code=code, target_kind=kind, target_code=target,
+                         title=brique.get("titre") or pack.misconceptions[target].label, brique=brique,
+                         origin="pack", status="rejected" if problems else "proposed",
+                         guard="; ".join(problems) or None))
+        added.append(code)
     db.flush()
     return added
 
 
 # --------------------------------------------------------------------------- préparées par le LLM
 def candidate_targets(pack: Pack) -> list[tuple[str, str]]:
-    """Besoins qui peuvent recevoir une capsule : prérequis, puis erreurs types qui ont une intervention."""
-    return ([("prerequisite", p) for p in sorted(pack.prerequisites)]
-            + [("misconception", c) for c in sorted(pack.misconceptions) if pack.misconceptions[c].interventions])
+    """Besoins qui peuvent recevoir une capsule : les erreurs types du chapitre qui ont une intervention (une
+    capsule sert quand la remédiation n'a pas suffi). Les prérequis n'en reçoivent pas : exercices de rappel."""
+    return [("misconception", c) for c in sorted(pack.misconceptions) if pack.misconceptions[c].interventions]
 
 
 def _slug(text: str) -> str:
@@ -112,7 +118,8 @@ def to_brique(d: CapsuleDraft, pack: Pack, kind: str, code: str) -> dict[str, An
         else:
             acts.append(base | {"paires": a.paires})
     return {
-        "id_besoin": f"{pack.manifest.id}:{code}", "statut": "propose", "niveau": level, "matiere": subject,
+        "id_besoin": f"{pack.manifest.id}:{code}", "cible": {"pack": pack.manifest.id, "type": kind, "code": code},
+        "statut": "propose", "niveau": level, "matiere": subject,
         "couleur": color, "chapitre": pack.manifest.title, "besoin": label, "titre": d.titre,
         "diagnostic": d.diagnostic, "objectif": d.objectif, "duree_min": 8,
         "erreurs": {e.code: e.libelle for e in d.erreurs},

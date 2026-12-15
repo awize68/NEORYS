@@ -22,7 +22,7 @@ BRIQUES = ROOT / "data" / "capsules"
 LECTEUR = ROOT / "frontend" / "public" / "capsules" / "lecteur.html"
 SORTIE = ROOT / "capsules" / "demo.html"
 
-ORDRE = ["maths", "francais", "histoire", "svt", "anglais"]
+ORDRE = ["inequations", "maths", "francais", "histoire", "svt", "anglais"]
 
 
 def charger() -> list[dict]:

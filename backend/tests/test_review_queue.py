@@ -60,9 +60,9 @@ def test_queue_separates_batch_from_one_by_one(client, db):
     _extract(client, h)
     ok_id, changed_id = _add_rephrasing(db), _add_rephrasing(db, changed=True)
     q = client.get(QUEUE, headers=h).json()
-    # + la capsule « priorités opératoires » livrée avec le pack, toujours relue une par une
+    # + la capsule du chapitre (erreur type M02) livrée avec le pack, toujours relue une par une
     assert q["counts"] == {"total": 54, "batch": 50, "individual": 4}
-    assert [c["target"]["code"] for c in q["capsules"]] == ["P3"] and not q["capsules"][0]["batch"]
+    assert [c["target"]["code"] for c in q["capsules"]] == ["M02"] and not q["capsules"][0]["batch"]
     one_by_one = {i["label"]: i["reason"] for i in q["items"] if not i["batch"]}
     assert one_by_one == {"Image de la balance": "créerait un nouvel objet dans le référentiel",
                           "Utiliser une équation ou une inéquation pour résoudre un problème":

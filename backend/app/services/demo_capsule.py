@@ -2,9 +2,10 @@
 
   - `capsules-status [--student tom]` : version de la base, capsules du chapitre et leur statut, puis l'exercice
     que le moteur conseille à l'élève, avec la règle appliquée et sa justification.
-  - `demo-capsule [--student tom]` : valide la capsule « priorités opératoires » livrée avec le pack, puis rejoue
-    pour l'élève le parcours qui la déclenche (deux erreurs de distributivité sur E05, rappel de 4e réussi,
-    rappel de 5e raté). Ensuite, l'élève voit « Une capsule pour toi » dans « M'exercer ».
+  - `demo-capsule [--student tom]` : valide la capsule du chapitre livrée avec le pack (erreur type M02 : diviser
+    une inéquation par un nombre négatif sans changer le sens), puis rejoue pour l'élève le parcours qui la
+    déclenche : l'erreur M02 revient sur E10 alors que l'intervention I02 a déjà été faite, elle est signalée au
+    professeur, et la capsule est proposée. Ensuite, l'élève voit « Une capsule pour toi » dans « M'exercer ».
 
 Les deux commandes passent par les mêmes fonctions que l'API : rien n'est simulé à côté du moteur.
 """
@@ -15,8 +16,9 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 
-DEMO_CAPSULE_TARGET = "P3"
-WRONG_E05 = ["2(x + 3) = 14", "2x + 3 = 14", "2x = 11", "x = 11/2"]
+DEMO_CAPSULE_TARGET = "M02"
+WRONG_M02 = {"E10": ["-2x < 6", "x < -3"], "E12": ["-x <= 5", "x <= -5"], "V03": ["-5x >= 15", "x >= -3"]}
+"""Réponses avec l'erreur M02 : on divise par un nombre négatif sans changer le sens."""
 
 
 def _user(db: Session, username: str) -> m.User:
@@ -72,17 +74,23 @@ def status(db: Session, username: str = "tom") -> list[str]:
     return out
 
 
+def _answer(act) -> list[str]:
+    sol = str(act.expected.get("solution", ""))
+    return [sol if "x" in sol else f"x = {sol}"]
+
+
 def prepare(db: Session, username: str = "tom") -> list[str]:
-    """Capsule P3 validée, et l'élève amené au cas où elle lui est proposée."""
+    """Capsule M02 validée, et l'élève amené au cas où elle lui est proposée."""
+    from app.api.common import course_pack_row, load_pack_cached
     from app.api.students import AttemptIn, submit_attempt
     from app.services.capsules import decide
 
     out = []
-    cap = db.scalar(select(m.Capsule).where(m.Capsule.target_kind == "prerequisite",
+    cap = db.scalar(select(m.Capsule).where(m.Capsule.target_kind == "misconception",
                                             m.Capsule.target_code == DEMO_CAPSULE_TARGET,
                                             m.Capsule.origin == "pack"))
     if cap is None:
-        raise LookupError("Capsule « priorités opératoires » absente : lancer d'abord "
+        raise LookupError("Capsule « Quand le sens de l'inégalité change-t-il ? » absente : lancer d'abord "
                           ".venv/bin/python -m app.cli load-pack")
     student = _user(db, username)
     if cap.status == "proposed":
@@ -98,26 +106,21 @@ def prepare(db: Session, username: str = "tom") -> list[str]:
     def attempt(activity: str, steps: list[str]) -> None:
         submit_attempt(str(student.id), AttemptIn(activity=activity, steps=steps), None, db, student)
 
+    pack = load_pack_cached(db, course_pack_row(db, _course(db, student)))
     if _next(db, student)["kind"] != "capsule":
-        for _ in range(2):
-            attempt("E05", WRONG_E05)
-        out.append(f"{username} : deux fois la même erreur sur E05 (2(x + 3) devient 2x + 3).")
-        for _ in range(6):
+        attempt("E10", WRONG_M02["E10"])
+        out.append(f"{username} : -2x < 6 donne « x < -3 » (le sens n'a pas changé), erreur type M02.")
+        for _ in range(8):
             nxt = _next(db, student)
-            if nxt["kind"] == "capsule":
-                break
             act = nxt.get("activity")
-            if nxt["kind"] == "prerequisite" and nxt.get("prerequisite") == DEMO_CAPSULE_TARGET:
-                attempt(act, ["x = 16"])
-                out.append(f"{username} : rappel de 5e {act} raté (x = 16 au lieu de 13).")
-            elif act:
-                from app.api.common import course_pack_row, load_pack_cached
-
-                a = load_pack_cached(db, course_pack_row(db, _course(db, student))).activities[act]
-                attempt(act, [f"x = {a.expected['solution']}"])
-                out.append(f"{username} : {act} réussi.")
-            else:
+            if nxt["kind"] == "capsule" or not act:
                 break
+            if nxt.get("misconception") == DEMO_CAPSULE_TARGET and act in WRONG_M02:
+                attempt(act, WRONG_M02[act])
+                out.append(f"{username} : {act} raté, encore l'erreur M02.")
+            else:
+                attempt(act, _answer(pack.activities[act]))
+                out.append(f"{username} : {act} réussi.")
     nxt = _next(db, student)
     if nxt["kind"] == "capsule":
         out.append(f"OK : la prochaine étape de {username} est la capsule « {nxt['title']} ». "
