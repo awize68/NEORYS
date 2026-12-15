@@ -207,7 +207,7 @@ export interface CourseSource {
 
 /** Exercice suivant conseillé (recommandation déterministe, app/core/recommender.py). */
 export interface NextActivity {
-  kind: "remediation" | "progress" | "teacher" | "done";
+  kind: "remediation" | "prerequisite" | "confidence" | "progress" | "teacher" | "done";
   activity: string | null;
   title: string | null;
   statement: string | null;
@@ -217,6 +217,7 @@ export interface NextActivity {
   rule?: string;
   rationale?: string;
   alternatives?: string[] | null;
+  prerequisite?: string | null;
 }
 
 /** Réponse de l'orchestrateur à une question libre (POST /api/tutor/ask). */

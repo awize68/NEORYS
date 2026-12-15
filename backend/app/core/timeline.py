@@ -112,7 +112,7 @@ class StudentTimeline:
     def process(self, tr: TraceInput) -> ProcessedTrace:
         pack = self.pack
         act = pack.activity_or_item(tr.activity)
-        res = self.engine.analyze(act, tr.response, pack.misconceptions)
+        res = self.engine.analyze(act, tr.response, pack.misconceptions_for(act))
         self.done_activities.add(act.id)
         evs = evidences_for(tr.id, tr.session, act, res, pack.misconceptions, pack.policy, tr.hint_level)
         for e in evs:

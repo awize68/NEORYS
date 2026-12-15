@@ -51,7 +51,7 @@ def preview(body: PreviewIn, db: Session = Depends(get_db), user: m.User = Depen
     resp = Response(steps=[s for s in (body.steps or []) if s.strip()], final_answer=body.final_answer,
                     number_line=body.number_line, context_answer=body.context_answer, boolean=body.boolean,
                     fields=body.fields)
-    a = engine.analyze(act, resp, pack.misconceptions)
+    a = engine.analyze(act, resp, pack.misconceptions_for(act))
     mis = pack.misconceptions.get(a.misconception) if a.misconception else None
     evs = evidences_for("preview", None, act, a, pack.misconceptions, pack.policy) if a.message is None else []
     return {
