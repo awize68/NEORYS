@@ -1,6 +1,15 @@
 // Client HTTP minimal de l'API NEORYS. Le jeton est conservé dans le stockage local du navigateur.
 
 const TOKEN_KEY = "neorys.token";
+const LOGOUT_KEY = "neorys.logout";
+
+/** Après une connexion par l'ENT : adresse de déconnexion de Keycloak (ferme aussi la session ENT, indispensable
+ * sur un poste partagé de la salle informatique). */
+export const ssoLogoutStore = {
+  get: () => localStorage.getItem(LOGOUT_KEY),
+  set: (u: string) => localStorage.setItem(LOGOUT_KEY, u),
+  clear: () => localStorage.removeItem(LOGOUT_KEY),
+};
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),

@@ -187,7 +187,9 @@ def test_teacher_reviews_then_student_meets_the_capsule_when_it_helps(seeded_db,
     """La capsule M02 livrée avec le pack attend la relecture. Une fois validée, Tom ne la reçoit que quand
     l'erreur type M02 du chapitre a résisté à la remédiation (I02 déjà faite, signalée au professeur)."""
     from fastapi.testclient import TestClient
+    from sqlalchemy import select
 
+    from app import models as m
     from app.db import session_factory
     from app.main import app
     from app.services.seed import reset_demo
@@ -250,6 +252,11 @@ def test_teacher_reviews_then_student_meets_the_capsule_when_it_helps(seeded_db,
         assert nxt()["kind"] != "capsule"
         listed = client.get(f"/api/courses/{course}/capsules", headers=prof).json()
         assert listed[0]["students"] == 1
+        # trace xAPI de la capsule terminée (docs/11)
+        with session_factory(seeded_db)() as db:
+            st = db.scalar(select(m.XapiStatement.statement).where(m.XapiStatement.source_type == "capsule_result"))
+            assert st["verb"]["id"].endswith("/completed") and st["result"]["success"] is True
+            assert st["result"]["score"]["scaled"] == 1.0
     finally:
         with session_factory(seeded_db)() as db:
             reset_demo(db, DATA_DIR)

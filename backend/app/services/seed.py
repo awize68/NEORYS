@@ -16,6 +16,7 @@ from app import models as m
 from app.auth.security import hash_password
 from app.config import get_settings
 from app.packs.loader import LoadReport, load_pack, pack_from_db
+from app.services import xapi
 from app.services.demo_data import read_demo
 from app.services.pipeline import recompute_student
 
@@ -123,11 +124,44 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
                          **({"via_intervention": e["via_intervention"]} if e.get("via_intervention") else {})}))
     db.flush()
 
+    apply_ent_links(db, inst_data)
     pack = pack_from_db(db, pack_code)
     for uid in demo.student_ids:
         recompute_student(db, users[uid].id, course.id, pack)
+    db.flush()
+    xapi.backfill(db)
     db.add(m.AuditLog(actor="system:seed", action="demo.reset", details={"pack": pack_code}))
     return report
+
+
+def apply_ent_links(db: Session, inst_data: dict | None = None) -> int:
+    """Relie l'établissement, la classe et les comptes de démonstration à l'ENT simulé (UAI, code de classe,
+    identifiants opaques). Sans effet si c'est déjà fait ; utilisable sur une base existante (`ent-demo-links`)."""
+    if inst_data is None:
+        inst_data = read_demo(get_settings().data_dir / "demo").institution
+    provider = get_settings().oidc_provider_name
+    i = inst_data["institution"]
+    inst = db.scalar(select(m.Institution).where(m.Institution.code == i["id"]))
+    if inst is None:
+        return 0
+    if i.get("uai"):
+        inst.uai = i["uai"]
+    for g in inst_data["groups"]:
+        grp = db.scalar(select(m.Group).where(m.Group.code == g["id"]))
+        if grp is not None and g.get("ent_code"):
+            grp.ent_code = g["ent_code"]
+    n = 0
+    for u in inst_data["users"]:
+        user = db.scalar(select(m.User).where(m.User.code == u["id"]))
+        if user is None or not u.get("ent_ido"):
+            continue
+        exists = db.scalar(select(m.ExternalIdentity).where(m.ExternalIdentity.provider == provider,
+                                                            m.ExternalIdentity.subject == u["ent_ido"]))
+        if exists is None:
+            db.add(m.ExternalIdentity(provider=provider, subject=u["ent_ido"], user_id=user.id))
+            n += 1
+    db.flush()
+    return n
 
 
 def reset_demo(db: Session, data_dir: Path | None = None) -> LoadReport:

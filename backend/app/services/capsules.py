@@ -266,6 +266,9 @@ def record_result(db: Session, capsule: m.Capsule, student: m.User, course: m.Co
                           payload=payload)
     db.add(row)
     db.flush()
+    from app.services import xapi  # import tardif : xapi ne dépend pas des capsules
+
+    xapi.record_capsule(db, row)
     return row
 
 

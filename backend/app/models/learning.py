@@ -90,6 +90,31 @@ class HintRequest(Base, Timestamped):
     llm_call_id: Mapped[uuid.UUID | None] = fk("llm_call.id", nullable=True, ondelete="SET NULL")
 
 
+class XapiStatement(Base):
+    """Trace au format xAPI 1.0.3, écrite en même temps que la trace d'apprentissage dont elle dérive.
+
+    L'élève y est désigné par un pseudonyme (HMAC), jamais par son nom. C'est la matière d'un futur modèle
+    appris (BKT, DKT) et ce qui part vers un LRS externe. Une ligne par trace source (`source_type`, `source_id`).
+    """
+
+    __tablename__ = "xapi_statement"
+    __table_args__ = (UniqueConstraint("source_type", "source_id", name="uq_xapi_statement_source"),)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    """Identifiant de la déclaration xAPI (`statement.id`), déterministe : uuid5 de la trace source."""
+    source_type: Mapped[str] = mapped_column(String(32))
+    source_id: Mapped[uuid.UUID] = mapped_column()
+    student_id: Mapped[uuid.UUID] = fk("app_user.id", ondelete="CASCADE")
+    """Pour l'effacement des données d'un élève ; n'est pas exporté."""
+    actor: Mapped[str] = mapped_column(String(64), index=True)
+    verb: Mapped[str] = mapped_column(String(255))
+    object_id: Mapped[str] = mapped_column(String(512))
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    statement: Mapped[dict[str, Any]]
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    forwarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Envoi au LRS externe (NULL : pas encore envoyé)."""
+
+
 class ResponseAnalysis(Base):
     """Analyse (dérivée) d'une trace par un moteur de domaine. La plus récente fait foi."""
 

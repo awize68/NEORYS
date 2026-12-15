@@ -41,6 +41,7 @@ from app.db import get_db
 from app.domain_engines import Response, get_engine
 from app.llm.provider import LlmService, get_provider
 from app.packs.schema import Activity, Pack
+from app.services import xapi
 from app.services.rephrasing import rephrase_hint_request
 
 router = APIRouter(prefix="/api/tutor", tags=["tuteur"])
@@ -195,6 +196,7 @@ def give_hint(db: Session, user: m.User, body: HintIn, agent: dict | None = None
             details={**hint.details, "max_level": hint.max_level, **({"agent": agent} if agent else {})})
         db.add(row)
         db.flush()
+        xapi.record_hint(db, row)
         db.add(m.AuditLog(actor=f"user:{user.username}", action="hint_request.create", object_type="hint_request",
                           object_id=row.id, details={"activity": act.id, "level": hint.level}))
         db.commit()
@@ -247,6 +249,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
             details={"reason": state["reason"], "twin": twin.id if twin else None})
         db.add(row)
         db.flush()
+        xapi.record_hint(db, row)
         db.add(m.AuditLog(actor=f"user:{user.username}", action="hint_request.solution", object_type="hint_request",
                           object_id=row.id, details={"activity": act.id, "reason": state["reason"]}))
         db.commit()

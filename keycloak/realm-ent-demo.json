@@ -1,0 +1,420 @@
+{
+  "realm": "ent-demo",
+  "displayName": "ENT simulé (comptes fictifs)",
+  "enabled": true,
+  "sslRequired": "none",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr"
+  ],
+  "defaultLocale": "fr",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionMaxLifespan": 28800,
+  "accessTokenLifespan": 300,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}, {\"name\": \"ent_ido\", \"displayName\": \"ent_ido\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}, {\"name\": \"ent_uai\", \"displayName\": \"ent_uai\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}, {\"name\": \"ent_profils\", \"displayName\": \"ent_profils\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": true}, {\"name\": \"ent_classes\", \"displayName\": \"ent_classes\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": true}, {\"name\": \"ent_matieres\", \"displayName\": \"ent_matieres\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": true}, {\"name\": \"ent_civilite\", \"displayName\": \"ent_civilite\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}, \"multivalued\": false}], \"groups\": []}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "neorys-broker",
+      "name": "NEORYS (ressource)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "__BROKER_SECRET__",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "__KC_URL__/realms/neorys/broker/ent-demo/endpoint*",
+        "http://localhost:8080/realms/neorys/broker/ent-demo/endpoint*"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "prénom",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "nom",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "ent_ido",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "ent_ido",
+            "claim.name": "ent_ido",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "ent_uai",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "ent_uai",
+            "claim.name": "ent_uai",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "ent_profils",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "ent_profils",
+            "claim.name": "ent_profils",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "aggregate.attrs": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "ent_classes",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "ent_classes",
+            "claim.name": "ent_classes",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "aggregate.attrs": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "ent_matieres",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "ent_matieres",
+            "claim.name": "ent_matieres",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "aggregate.attrs": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "ent_civilite",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "ent_civilite",
+            "claim.name": "ent_civilite",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "martin",
+      "enabled": true,
+      "firstName": "Claire",
+      "lastName": "Martin",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-0001"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_ens"
+        ],
+        "ent_classes": [
+          "3A##3e A"
+        ],
+        "ent_matieres": [
+          "MATHEMATIQUES"
+        ],
+        "ent_civilite": [
+          "Mme"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bernard",
+      "enabled": true,
+      "firstName": "Paul",
+      "lastName": "Bernard",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-0002"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_ens"
+        ],
+        "ent_classes": [
+          "3B##3e B"
+        ],
+        "ent_matieres": [
+          "MATHEMATIQUES"
+        ],
+        "ent_civilite": [
+          "M."
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "ines",
+      "enabled": true,
+      "firstName": "Inès",
+      "lastName": "Fictif",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-1001"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_elv"
+        ],
+        "ent_classes": [
+          "3A##3e A"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "tom",
+      "enabled": true,
+      "firstName": "Tom",
+      "lastName": "Fictif",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-1002"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_elv"
+        ],
+        "ent_classes": [
+          "3A##3e A"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sami",
+      "enabled": true,
+      "firstName": "Sami",
+      "lastName": "Fictif",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-1003"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_elv"
+        ],
+        "ent_classes": [
+          "3A##3e A"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "lina",
+      "enabled": true,
+      "firstName": "Lina",
+      "lastName": "Exemple",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-1004"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_elv"
+        ],
+        "ent_classes": [
+          "3A##3e A"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "noe",
+      "enabled": true,
+      "firstName": "Noé",
+      "lastName": "Exemple",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-1005"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_elv"
+        ],
+        "ent_classes": [
+          "3B##3e B"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "parent",
+      "enabled": true,
+      "firstName": "Alex",
+      "lastName": "Exemple",
+      "emailVerified": false,
+      "attributes": {
+        "ent_ido": [
+          "ent-demo-9001"
+        ],
+        "ent_uai": [
+          "0999999Z"
+        ],
+        "ent_profils": [
+          "National_tut"
+        ],
+        "ent_classes": []
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
