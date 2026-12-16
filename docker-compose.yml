@@ -22,7 +22,10 @@ services:
   backend:
     build: ./backend
     environment:
-      NEORYS_DATABASE_URL: postgresql+psycopg://neorys:neorys@db:5432/neorys
+      # Compte applicatif (RLS active) et compte propriétaire (migrations). Le compte applicatif est créé ou mis
+      # à jour au démarrage du backend (docker-entrypoint.sh) ; changer NEORYS_APP_DB_PASSWORD dans .env en production.
+      NEORYS_DATABASE_URL: postgresql+psycopg://neorys_app:${NEORYS_APP_DB_PASSWORD:-neorys_app}@db:5432/neorys
+      NEORYS_MIGRATION_DATABASE_URL: postgresql+psycopg://neorys:neorys@db:5432/neorys
       NEORYS_TEST_DATABASE_URL: postgresql+psycopg://neorys:neorys@db:5432/neorys_test
       NEORYS_DATA_DIR: /data
       NEORYS_JWT_SECRET: ${NEORYS_JWT_SECRET:-dev-only-secret-change-me-in-production-please}

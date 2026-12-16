@@ -188,3 +188,47 @@ def test_migration_0011_moves_existing_data(migrated_db):
             c.execute(text("DROP DATABASE IF EXISTS neorys_test_migration WITH (FORCE)"))
         admin.dispose()
 
+
+
+# --------------------------------------------------------------------------- compte applicatif (RLS active)
+def test_app_role_is_subject_to_rls_and_the_api_still_works(seeded_db):
+    """L'application tourne avec un compte dédié : la RLS s'applique et les écrans fonctionnent."""
+    from fastapi.testclient import TestClient
+    from sqlalchemy.engine import make_url
+
+    from app.db import get_db
+    from app.main import app
+    from app.tenancy.dbrole import ensure_app_role, role_status
+
+    app_url = make_url(seeded_db).set(username="neorys_app_test", password="test-app-pw") \
+        .render_as_string(hide_password=False)
+    assert "créé" in ensure_app_role(seeded_db, app_url) or "mis à jour" in ensure_app_role(seeded_db, app_url)
+    st_ = role_status(app_url)
+    assert st_.rls_active and not st_.superuser
+
+    from sqlalchemy.orm import sessionmaker
+
+    eng = create_engine(app_url)
+    factory = sessionmaker(bind=eng, expire_on_commit=False)
+
+    def app_db():
+        s = factory()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = app_db
+    try:
+        client = TestClient(app)
+        for user, path in (("martin", "/api/courses/CRS-MATH-3A/dashboard"), ("ines", "/api/auth/me")):
+            tok = client.post("/api/auth/login", json={"username": user, "password": "demo"}).json()["access_token"]
+            r = client.get(path, headers={"Authorization": f"Bearer {tok}"})
+            assert r.status_code == 200, (user, r.text)
+        # Sans périmètre posé, le compte applicatif ne voit aucune classe.
+        with eng.connect() as c:
+            c.execute(text("SELECT set_config('neorys.scope', '', false)"))
+            assert c.scalar(text("SELECT count(*) FROM student_group")) == 0
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        eng.dispose()

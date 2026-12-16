@@ -126,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     er.add_argument("--k", type=int, default=3)
     er.add_argument("--pack", default=None)
+    sub.add_parser("ensure-app-role", help="crée ou met à jour le compte de base applicatif (RLS)")
+    sub.add_parser("check-rls", help="indique si la RLS s'applique au compte applicatif")
     sub.add_parser("ent-demo-links")
     xb = sub.add_parser("xapi-backfill")
     xb.add_argument("--quiet", action="store_true")
@@ -143,6 +145,17 @@ def main(argv: list[str] | None = None) -> int:
     get_settings.cache_clear()
     s = get_settings()
 
+    if args.cmd in ("ensure-app-role", "check-rls"):
+        from app.tenancy.dbrole import ensure_app_role, role_status
+
+        cfg = get_settings()
+        if args.cmd == "ensure-app-role":
+            print(ensure_app_role(cfg.migration_database_url or cfg.database_url, cfg.database_url))
+            return 0
+        st = role_status(cfg.database_url)
+        print(f"Compte {st.user} : superutilisateur={st.superuser}, contourne la RLS={st.bypass_rls}, "
+              f"propriétaire des tables={st.owns_tables} -> RLS {'ACTIVE' if st.rls_active else 'INACTIVE'}")
+        return 0 if st.rls_active else 1
     if args.cmd == "validate-pack":
         from app.packs.yaml_source import PackInvalid, read_pack_dir, validate_pack
 

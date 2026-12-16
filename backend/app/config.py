@@ -26,6 +26,9 @@ class Settings(BaseSettings):
                                       populate_by_name=True)
 
     database_url: str = "postgresql+psycopg://neorys:neorys@localhost:5432/neorys"
+    """Compte APPLICATIF. En production : un compte dédié (ex. neorys_app) pour que la RLS s'applique."""
+    migration_database_url: str | None = None
+    """Compte PROPRIÉTAIRE des tables, pour les migrations et `ensure-app-role` ; vide : `database_url`."""
     data_dir: Path = _default_data_dir()
     default_pack: str = "maths-equations-inequations-1"
 

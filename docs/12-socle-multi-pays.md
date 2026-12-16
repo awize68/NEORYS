@@ -48,16 +48,36 @@ Les tables `institution`, `school_year`, `student_group`, `course` et `app_user`
 - Chaque transaction pose `neorys.scope` (`app/tenancy/rls.py`) : `*` par défaut (amorçage, CLI, connexion),
   puis, dès que `current_user` a identifié le compte, la liste de ses établissements.
 - Sans `neorys.scope`, aucune ligne n'est visible.
-- **PostgreSQL n'applique pas la RLS au propriétaire des tables ni à un superutilisateur.** En développement
-  (Docker Compose, compte `neorys` propriétaire), elle est donc inactive. En production, les migrations tournent
-  avec le compte propriétaire et l'application se connecte avec un rôle dédié, par exemple :
+- **PostgreSQL n'applique pas la RLS au propriétaire des tables ni à un superutilisateur.** On utilise donc deux
+  comptes : le **propriétaire** (`NEORYS_MIGRATION_DATABASE_URL`, migrations) et le **compte applicatif**
+  (`NEORYS_DATABASE_URL`, par défaut `neorys_app`, sans privilège particulier).
+  `python -m app.cli ensure-app-role` crée ou met à jour le compte applicatif (mot de passe lu dans
+  `NEORYS_DATABASE_URL`) et lui donne les droits sur les tables actuelles et futures ; c'est idempotent.
+  `python -m app.cli check-rls` indique si la RLS s'applique bien au compte de l'application.
+  Avec Docker Compose, le backend le fait seul au démarrage (`docker-entrypoint.sh`).
 
-  ```sql
-  CREATE ROLE neorys_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS;
-  GRANT USAGE ON SCHEMA public TO neorys_app;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO neorys_app;
-  GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO neorys_app;
-  ```
+### Mise en place sur un serveur existant (Docker Compose)
+
+```bash
+cd /opt/NEORYS
+git pull
+# Mot de passe du compte applicatif (à générer une fois) :
+echo "NEORYS_APP_DB_PASSWORD=$(openssl rand -hex 24)" >> .env
+docker compose up -d --build backend      # migrations, création du compte neorys_app, démarrage
+docker compose exec backend python -m app.cli check-rls   # doit afficher « RLS ACTIVE »
+```
+
+### Mise en place sans Docker (scripts/setup-ubuntu.sh)
+
+Dans `backend/.env`, remplacer `NEORYS_DATABASE_URL` par le compte applicatif et ajouter le propriétaire :
+
+```
+NEORYS_DATABASE_URL=postgresql+psycopg://neorys_app:MOT_DE_PASSE@localhost:5432/neorys
+NEORYS_MIGRATION_DATABASE_URL=postgresql+psycopg://neorys:neorys@localhost:5432/neorys
+```
+
+puis `cd backend && alembic upgrade head && python -m app.cli ensure-app-role && python -m app.cli check-rls`,
+et redémarrer le service.
 
 - Le contrôle d'accès applicatif (`app/auth/deps.py`) reste en place ; la RLS est une seconde barrière.
 - Les tables de traces et de profils (`learning_event`, `evidence`…) n'ont pas encore de colonne
