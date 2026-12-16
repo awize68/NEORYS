@@ -58,6 +58,7 @@ export interface Me {
   display_name: string;
   pseudonym: string | null;
   username: string;
+  institution?: string | null;
   courses: { code: string; label: string }[];
 }
 

@@ -34,7 +34,9 @@ def user_out(db: Session, u: m.User) -> dict:
     else:
         courses = list(db.scalars(select(m.Course).where(m.Course.institution_id == u.institution_id)
                                   .order_by(m.Course.code)))
+    inst = db.get(m.Institution, u.institution_id) if u.institution_id else None
     return {"id": str(u.id), "code": u.code, "role": u.role, "display_name": u.display_name,
+            "institution": inst.name if inst else None,
             "pseudonym": u.pseudonym, "username": u.username,
             "courses": [{"code": c.code, "label": c.label} for c in courses]}
 

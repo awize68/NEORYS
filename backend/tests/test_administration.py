@@ -153,3 +153,12 @@ def test_levels_give_each_class_one_folder_per_subject(client):
     assert sorted(x["subject"]["label"] for x in home["subjects"]) == ["Français", "Mathématiques", "SVT"]
     card = client.get("/api/home", headers=login(client, t["username"], t["code"])).json()["classes"][0]
     assert card["level"]["label"] == "Sixième" and card["subject"]["label"] == "SVT"
+
+
+def test_school_name_can_be_edited_and_is_shown_to_users(client):
+    admin = login(client, "admin")
+    assert client.patch("/api/administration/institution", headers=admin, json={"name": "Lycée Ibn Khaldoun"}).json() \
+        == {"name": "Lycée Ibn Khaldoun"}
+    assert client.get("/api/auth/me", headers=login(client, "ines")).json()["institution"] == "Lycée Ibn Khaldoun"
+    assert client.patch("/api/administration/institution", headers=login(client, "martin"),
+                        json={"name": "X Y"}).status_code == 403

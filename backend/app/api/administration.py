@@ -64,6 +64,22 @@ def overview(institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_
     return out
 
 
+class InstitutionIn(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+
+
+@router.patch("/institution")
+def rename_institution(body: InstitutionIn, institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_db),
+                       user: m.User = Depends(current_user)):
+    """Nom de l'établissement, affiché dans l'en-tête de l'application."""
+    inst = _inst(db, user, "institution.manage", institution_id)
+    inst.name = body.name.strip()
+    db.add(m.AuditLog(actor=f"user:{user.id}", action="institution.rename", object_type="institution",
+                      object_id=inst.id, details={"name": inst.name}))
+    db.commit()
+    return {"name": inst.name}
+
+
 class YearIn(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     label: str = Field(min_length=1, max_length=100)

@@ -71,7 +71,11 @@ export default function Layout() {
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3">
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold tracking-tight text-brand-900">NEORYS</span>
-            <span className="hidden text-xs text-slate-400 2xl:inline">Intelligence Beyond Learning</span>
+            {user.institution ? (
+              <span className="hidden max-w-56 truncate text-sm text-slate-500 md:inline" title={user.institution}>{user.institution}</span>
+            ) : (
+              <span className="hidden text-xs text-slate-400 2xl:inline">Intelligence Beyond Learning</span>
+            )}
           </div>
           <nav className="flex items-center gap-1 text-sm">
             {links.map((l) => (

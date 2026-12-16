@@ -20,6 +20,7 @@ interface CourseCard {
   chapters: Chapter[];
   teacher?: string | null;
   level: { code: string; label: string; order: number } | null;
+  advice_open?: number;
 }
 interface HomeOut { role: string; classes?: CourseCard[]; subjects?: CourseCard[] }
 
@@ -58,7 +59,10 @@ export function MyClasses() {
                       <li key={c.code}>
                         <Link to={`/mes-classes/${c.code}`} className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-brand-50">
                           <span className="font-medium text-brand-800">{c.group?.label ?? c.label}</span>
-                          <span className="text-xs text-slate-500">{c.students} élèves · {pub}/{c.chapters.length} publiés</span>
+                          <span className="text-xs text-slate-500">
+                            {!!c.advice_open && <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800" title="Conseils pour la classe">💡 {c.advice_open}</span>}
+                            {c.students} élèves · {pub}/{c.chapters.length} publiés
+                          </span>
                         </Link>
                       </li>
                     );
@@ -128,6 +132,7 @@ export function CourseChapters() {
           <Link to={`/cours/${course.code}/ressources`} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">Déposer un document</Link>
         </div>
       </div>
+      <AdviceBox courseCode={course.code} />
       <Card title="Chapitres, dans l'ordre de ma progression">
         {chapters.length === 0 && <p className="text-sm text-slate-500">Aucun chapitre pour l'instant.</p>}
         <ol className="divide-y divide-slate-100">
@@ -172,6 +177,85 @@ export function CourseChapters() {
         </div>
       </Card>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ conseils pour la classe (S2 bis) */
+interface Person { id: string; name: string }
+interface Aid { id: string; label: string; content: string; activities?: { code: string; statement: string }[]; expected?: string | null }
+interface Advice {
+  id: string; kind: "misconception" | "activity"; target: string; status: string; share_at_open: number; students: number;
+  title: string; detail: string; concerned: Person[]; others: Person[]; aids: Aid[]; capsule?: { id: string; title: string };
+  aid: string | null; note: string | null; effect?: { before: number | null; now: number };
+}
+const pct = (x: number | null | undefined) => `${Math.round(100 * (x ?? 0))} %`;
+
+function AdviceBox({ courseCode }: { courseCode: string }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["advice", courseCode], queryFn: () => api<{ open: Advice[]; followed: Advice[] }>(`/api/courses/${courseCode}/advice`) });
+  const decide = useMutation({
+    mutationFn: ({ id, decision, aid }: { id: string; decision: string; aid?: string }) =>
+      api(`/api/courses/${courseCode}/advice/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, aid }) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["advice", courseCode] }); void qc.invalidateQueries({ queryKey: ["home"] }); },
+  });
+  const [open, setOpen] = useState<string | null>(null);
+  if (q.isLoading || !q.data) return null;
+  const { open: list, followed } = q.data;
+  if (list.length === 0 && followed.length === 0) return null;
+  return (
+    <Card title="💡 Conseils pour la classe">
+      {list.map((a) => (
+        <div key={a.id} className="mb-4 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+          <p className="text-sm font-semibold text-slate-900">
+            {a.kind === "misconception" ? `${a.students} élèves sur ${Math.round(a.students / a.share_at_open)} (${pct(a.share_at_open)}) : ${a.title}` : a.title}
+          </p>
+          {a.detail && <p className="mt-1 text-xs text-slate-600">{a.detail}</p>}
+          <p className="mt-1 text-xs text-slate-500">Élèves concernés : {a.concerned.map((p) => p.name).join(", ")}</p>
+          <div className="mt-3 space-y-2">
+            {a.aids.map((x) => (
+              <div key={x.id} className="rounded-md border border-slate-200 bg-white p-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" className="text-left text-sm font-medium text-brand-800 hover:underline" onClick={() => setOpen(open === a.id + x.id ? null : a.id + x.id)}>
+                    {x.label}
+                  </button>
+                  <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ id: a.id, decision: "accept", aid: x.id })} className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                    {x.id === "remediation" ? "Assigner aux élèves concernés" : "Je fais ça"}
+                  </button>
+                </div>
+                {open === a.id + x.id && (
+                  <div className="mt-2 text-sm text-slate-700">
+                    <p>{x.content}</p>
+                    {x.expected && <p className="mt-1 text-xs text-slate-500">Réponse attendue : {x.expected}</p>}
+                    {x.activities && <ul className="mt-1 list-disc pl-5 text-xs">{x.activities.map((ac) => <li key={ac.code}>{ac.statement}</li>)}</ul>}
+                  </div>
+                )}
+              </div>
+            ))}
+            {a.capsule && <Link to={`/cours/${courseCode}/capsules/${a.capsule.id}`} className="inline-block text-sm text-brand-700 hover:underline">Projeter la capsule « {a.capsule.title} » →</Link>}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => decide.mutate({ id: a.id, decision: "postpone" })} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:bg-slate-50">Plus tard (7 jours)</button>
+            <button type="button" onClick={() => decide.mutate({ id: a.id, decision: "dismiss" })} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:bg-slate-50">Écarter</button>
+          </div>
+        </div>
+      ))}
+      {decide.error && <ErrorBox error={decide.error} />}
+      {followed.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Aides lancées</p>
+          <ul className="space-y-1 text-sm">
+            {followed.map((a) => (
+              <li key={a.id}>
+                {a.title} — <span className="text-slate-500">{a.aids.find((x) => x.id === a.aid)?.label ?? a.aid}</span> :{" "}
+                <span className={a.effect && a.effect.now < (a.effect.before ?? 0) ? "text-emerald-700" : "text-slate-600"}>
+                  {pct(a.effect?.before)} des élèves concernés avant, {pct(a.effect?.now)} maintenant
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
   );
 }
 

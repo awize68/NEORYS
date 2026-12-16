@@ -18,6 +18,7 @@ from app.api.common import get_course
 from app.auth.deps import can_access_course, current_user
 from app.db import get_db
 from app.models.organization import CHAPTER_STATUSES
+from app.services import teacher_advice as ta
 from app.services.student_view import course_packs
 from app.tenancy import settings as st
 
@@ -74,8 +75,12 @@ def home(db: Session = Depends(get_db), user: m.User = Depends(current_user)):
             tiles.append({**_course_card(db, c), "teacher": teacher.display_name if teacher else None,
                           "chapters": _chapters(db, c, published_only=True)})
         return {"role": "student", "subjects": tiles}
-    return {"role": user.role,
-            "classes": [{**_course_card(db, c), "chapters": _chapters(db, c)} for c in _teacher_courses(db, user)]}
+    classes = []
+    for c in _teacher_courses(db, user):
+        open_advice = sum(1 for a in ta.refresh(db, c) if a.status == "open")
+        classes.append({**_course_card(db, c), "chapters": _chapters(db, c), "advice_open": open_advice})
+    db.commit()
+    return {"role": user.role, "classes": classes}
 
 
 def _own_course(db: Session, user: m.User, code: str) -> m.Course:
@@ -151,3 +156,50 @@ def update_chapter(course_code: str, pack_code: str, body: ChapterPatch, db: Ses
             row.position = pos
     db.commit()
     return {"chapters": _chapters(db, crs)}
+
+
+# --------------------------------------------------------------------------- conseils à l'enseignant (S2 bis)
+def _advice_out(db: Session, crs: m.Course, a: m.TeacherAdvice) -> dict:
+    out = {"id": str(a.id), "kind": a.kind, "target": a.target_code, "status": a.status,
+           "share_at_open": a.share_at_open, "students": len(a.students_at_open), "aid": a.aid, "note": a.note,
+           "opened_at": a.created_at, "decided_at": a.decided_at, **ta.aids(db, crs, a)}
+    if a.status == "accepted":
+        out["effect"] = {"before": a.share_at_decision, "now": ta.current_share(db, crs, a)}
+    return out
+
+
+@router.get("/courses/{course_code}/advice")
+def advice(course_code: str, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Conseils pour la classe : difficultés partagées ouvertes, et aides déjà lancées avec leur effet."""
+    crs = _own_course(db, user, course_code)
+    rows = ta.refresh(db, crs)
+    db.commit()
+    return {"open": [_advice_out(db, crs, a) for a in rows if a.status == "open"],
+            "followed": [_advice_out(db, crs, a) for a in rows if a.status == "accepted"]}
+
+
+class DecisionIn(BaseModel):
+    decision: str
+    aid: str | None = None
+    note: str | None = None
+
+
+@router.post("/courses/{course_code}/advice/{advice_id}/decision")
+def advice_decision(course_code: str, advice_id: str, body: DecisionIn, db: Session = Depends(get_db),
+                    user: m.User = Depends(current_user)):
+    """L'enseignant accepte une aide, reporte ou écarte le conseil. Rien n'est envoyé aux élèves sans lui."""
+    import uuid as _uuid
+
+    crs = _own_course(db, user, course_code)
+    a = db.get(m.TeacherAdvice, _uuid.UUID(advice_id))
+    if a is None or a.course_id != crs.id:
+        raise HTTPException(404, "Conseil inconnu")
+    if a.status != "open":
+        raise HTTPException(409, "Conseil déjà traité")
+    try:
+        assigned = ta.decide(db, crs, a, body.decision, user, body.aid, body.note)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    db.commit()
+    return {"status": a.status, "assigned": assigned}

@@ -17,6 +17,7 @@ from app.models.learning import (
     Recommendation,
     ResponseAnalysis,
     StudentProfile,
+    TeacherAdvice,
     Validation,
     XapiStatement,
 )

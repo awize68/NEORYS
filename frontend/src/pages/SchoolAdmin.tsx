@@ -41,7 +41,7 @@ export default function SchoolAdmin() {
   return (
     <div className="space-y-6">
       <div className="print:hidden">
-        <h1 className="text-2xl font-semibold text-slate-900">{d.institution.name}</h1>
+        <SchoolName name={d.institution.name} onDone={refresh} />
         <p className="text-sm text-slate-500">
           {d.institution.country} · {year ? year.label : "aucune année active"} · {d.groups.length} classes · {d.users.filter((u) => u.role === "student").length} élèves · {d.users.filter((u) => u.role === "teacher").length} enseignants
         </p>
@@ -63,6 +63,27 @@ export default function SchoolAdmin() {
       </div>
       <Cards cards={cards} onClear={() => setCards([])} />
     </div>
+  );
+}
+
+function SchoolName({ name, onDone }: { name: string; onDone: () => void }) {
+  const [edit, setEdit] = useState(false);
+  const [value, setValue] = useState(name);
+  const m = useMutation({ mutationFn: () => post("/api/administration/institution", { name: value }, "PATCH"), onSuccess: () => { setEdit(false); onDone(); window.location.reload(); } });
+  if (!edit)
+    return (
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-semibold text-slate-900">{name}</h1>
+        <button type="button" className="text-sm text-brand-700 hover:underline" onClick={() => { setValue(name); setEdit(true); }}>Modifier le nom</button>
+      </div>
+    );
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
+      <input className={`${input} w-96 text-lg`} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Nom de l'établissement" />
+      <button className={btn} disabled={value.trim().length < 2 || m.isPending}>Enregistrer</button>
+      <button type="button" className={btn2} onClick={() => setEdit(false)}>Annuler</button>
+      {m.error && <ErrorBox error={m.error} />}
+    </form>
   );
 }
 
