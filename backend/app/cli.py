@@ -95,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     lp = sub.add_parser("load-pack")
     lp.add_argument("path", nargs="?")
     sub.add_parser("reset-demo")
+    sub.add_parser("demo-advice", help="prépare la démo des conseils à l'enseignant (pastille 💡)")
     sd = sub.add_parser("seed-demo")
     sd.add_argument("--if-empty", action="store_true")
     ev = sub.add_parser("eval-extraction")
@@ -306,6 +307,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(exc)
                 return 1
             print("\n".join(lines))
+        elif args.cmd == "demo-advice":
+            from app.services import teacher_advice
+
+            try:
+                print("\n".join(teacher_advice.demo(db)))
+            except LookupError as exc:
+                print(exc)
+                return 1
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 

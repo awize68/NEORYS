@@ -74,3 +74,19 @@ def test_teacher_assigns_the_remediation_then_sees_the_effect(env):
     assert out["followed"][0]["effect"]["now"] == 0 and out["open"] == []
     assert client.post(f"/api/courses/CRS-MATH-3A/advice/{adv['id']}/decision", headers=prof,
                        json={"decision": "dismiss"}).status_code == 409
+
+
+def test_demo_command_makes_the_badge_appear(seeded_db):
+    from app.db import session_factory
+    from app.main import app
+    from app.services import teacher_advice as ta
+    from app.services.seed import reset_demo
+
+    with session_factory(seeded_db)() as db:
+        reset_demo(db)
+        assert "1 difficulté" in ta.demo(db)[0]
+        assert "1 difficulté" in ta.demo(db)[0]  # relancer ne change rien
+    client = TestClient(app)
+    assert client.get("/api/home", headers=login(client, "martin")).json()["classes"][0]["advice_open"] == 1
+    with session_factory(seeded_db)() as db:
+        reset_demo(db)

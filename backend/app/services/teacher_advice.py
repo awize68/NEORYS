@@ -261,3 +261,28 @@ def decide(db: Session, course: m.Course, adv: m.TeacherAdvice, decision: str, u
                       object_id=course.id, details={"target": adv.target_code, "aid": aid, "assigned": assigned}))
     db.flush()
     return assigned
+
+
+def demo(db: Session, course_code: str = "CRS-MATH-3A") -> list[str]:
+    """Prépare la démo des conseils : deux élèves sur trois gardent l'erreur M02 (sens de l'inégalité).
+
+    Abaisse aussi les seuils de l'établissement (2 élèves, 50 %), la classe de démo n'ayant que 3 élèves.
+    `reset-demo` remet la démo dans son état d'origine.
+    """
+    crs = db.scalar(select(m.Course).where(m.Course.code == course_code))
+    mis = db.scalar(select(m.Misconception).where(m.Misconception.code == "M02"))
+    a = db.scalar(select(m.User).where(m.User.code == "U-S-A"))
+    if crs is None or mis is None or a is None:
+        raise LookupError("Démo introuvable : lancez d'abord `python -m app.cli reset-demo`.")
+    for d in db.scalars(select(m.Diagnostic).where(m.Diagnostic.misconception_id == mis.id)):
+        d.status = "confirmed"
+    if not db.scalar(select(m.Diagnostic).where(m.Diagnostic.student_id == a.id,
+                                                m.Diagnostic.misconception_id == mis.id)):
+        db.add(m.Diagnostic(student_id=a.id, course_id=crs.id, misconception_id=mis.id, status="confirmed",
+                            confidence="high"))
+    st.put(db, "institution", str(crs.institution_id), "teacher_advice.min_students", 2)
+    st.put(db, "institution", str(crs.institution_id), "teacher_advice.threshold", 0.5)
+    db.commit()
+    n = len(detect(db, crs))
+    return [f"Démo des conseils prête : {n} difficulté(s) partagée(s) sur {crs.code}.",
+            "Connectez-vous avec l'enseignant « martin » (mot de passe « demo ») puis ouvrez « Mes classes »."]

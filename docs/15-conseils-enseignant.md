@@ -29,3 +29,6 @@ Tirées du contenu **validé** du chapitre : réexpliquer la notion (explication
 
 ## Nom de l'établissement
 `PATCH /api/administration/institution` `{name}` (droit `institution.manage`). Le nom est saisi dans « Mon établissement » et affiché dans l'en-tête à côté de NEORYS.
+
+## Voir la pastille sur la démo
+La classe de démo n'a que 3 élèves, sous le seuil de 5. `python -m app.cli demo-advice` met 2 élèves sur 3 en erreur M02 et abaisse les seuils de l'établissement de démo (2 élèves, 50 %). Se connecter ensuite avec `martin` / `demo`. `python -m app.cli reset-demo` remet la démo d'origine.
