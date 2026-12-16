@@ -12,6 +12,7 @@ from app.api import (
     auth,
     capsules,
     courses,
+    home,
     referential,
     resources,
     review,
@@ -31,7 +32,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"])
     for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router,
-              resources.router, tutor.router, review.router, capsules.router, administration.router):
+              resources.router, tutor.router, review.router, capsules.router, administration.router, home.router):
         app.include_router(r)
 
     @app.get("/api/health", tags=["santé"])

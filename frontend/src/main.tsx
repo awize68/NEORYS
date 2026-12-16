@@ -8,6 +8,7 @@ import "./index.css";
 import { AuthProvider, homePath, useAuth } from "./lib/auth";
 import Admin from "./pages/Admin";
 import SchoolAdmin from "./pages/SchoolAdmin";
+import { CourseChapters, MyClasses, StudentChapter, StudentHome } from "./pages/Home";
 import { StudentCapsulePage, TeacherCapsulePage } from "./pages/CapsulePage";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
@@ -55,7 +56,11 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/" element={<Home />} />
               <Route path="/cours/:courseCode" element={<Dashboard />} />
               <Route path="/cours/:courseCode/eleves/:studentId" element={<StudentPage />} />
-              <Route path="/moi" element={<MyProgress />} />
+              <Route path="/moi" element={<StudentHome />} />
+              <Route path="/moi/parcours" element={<MyProgress />} />
+              <Route path="/moi/cours/:courseCode/chapitres/:packCode" element={<StudentChapter />} />
+              <Route path="/mes-classes" element={<MyClasses />} />
+              <Route path="/mes-classes/:courseCode" element={<CourseChapters />} />
               <Route path="/moi/exercices" element={<StudentPage self />} />
               <Route path="/moi/chapitres/:packCode" element={<ChapterSummaryPage />} />
               <Route path="/moi/capsules/:capsuleId" element={<StudentCapsulePage />} />

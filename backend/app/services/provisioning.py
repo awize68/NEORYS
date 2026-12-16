@@ -201,7 +201,7 @@ def _sync_courses(db: Session, inst: m.Institution, teacher: m.User, groups: lis
             db.add(crs)
             db.flush()
             db.add(m.CourseTeacher(course_id=crs.id, user_id=teacher.id, role="main"))
-            db.add(m.CoursePack(course_id=crs.id, pack_id=pack.id, pack_version=pack.version))
+            db.add(m.CoursePack(course_id=crs.id, pack_id=pack.id, pack_version=pack.version, status="published"))
             db.add(m.LearningSession(course_id=crs.id, code="S1", label="Séance 1", date=date.today()))
             db.add(m.AuditLog(actor="system:ent", action="course.provision", object_type="course",
                               object_id=crs.id, details={"group": g.code, "discipline": disc, "pack": pack.code}))

@@ -58,9 +58,13 @@ def student_courses(db: Session, student: m.User) -> list[m.Course]:
                            .where(m.GroupMember.user_id == student.id).order_by(m.Course.code)))
 
 
-def course_packs(db: Session, course: m.Course) -> list[m.ChapterPack]:
-    return list(db.scalars(select(m.ChapterPack).join(m.CoursePack, m.CoursePack.pack_id == m.ChapterPack.id)
-                           .where(m.CoursePack.course_id == course.id).order_by(m.ChapterPack.code)))
+def course_packs(db: Session, course: m.Course, published_only: bool = False) -> list[m.ChapterPack]:
+    """Chapitres de l'enseignement dans l'ordre de la progression ; l'élève ne voit que les chapitres publiés."""
+    q = select(m.ChapterPack).join(m.CoursePack, m.CoursePack.pack_id == m.ChapterPack.id) \
+        .where(m.CoursePack.course_id == course.id)
+    if published_only:
+        q = q.where(m.CoursePack.status == "published")
+    return list(db.scalars(q.order_by(m.CoursePack.position, m.ChapterPack.code)))
 
 
 def _student_label(c: m.Competency) -> str:
@@ -148,10 +152,11 @@ def _headline(counts: dict[str, int], comps: list[dict]) -> str:
     return text
 
 
-def student_progress(db: Session, student: m.User, courses: list[m.Course]) -> list[dict[str, Any]]:
+def student_progress(db: Session, student: m.User, courses: list[m.Course],
+                     published_only: bool = True) -> list[dict[str, Any]]:
     out = []
     for course in courses:
-        for pack_row in course_packs(db, course):
+        for pack_row in course_packs(db, course, published_only):
             out.append(chapter_progress(db, student, course, pack_row))
     return out
 

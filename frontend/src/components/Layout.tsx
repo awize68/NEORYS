@@ -35,7 +35,7 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const course = user?.courses[0]?.code;
+  const course = pathname.match(/^\/(?:cours|mes-classes)\/([^/]+)/)?.[1] ?? user?.courses[0]?.code;
   const isTeacher = !!user && user.role !== "student";
   const queue = useQuery({
     queryKey: reviewQueueKey(course),
@@ -46,12 +46,14 @@ export default function Layout() {
   const links: { to: string; label: string; badge?: number }[] = [];
   const tools: { to: string; label: string }[] = [];
   if (user.role === "student") {
-    links.push({ to: "/moi", label: "Mon parcours" });
+    links.push({ to: "/moi", label: "Accueil" });
+    links.push({ to: "/moi/parcours", label: "Mon parcours" });
     links.push({ to: "/essai", label: "M'exercer" });
   } else {
     // Trois entrées pour le quotidien : suivre la classe, préparer un chapitre, valider ce que l'IA propose.
+    links.push({ to: "/mes-classes", label: "Mes classes" });
     if (course) {
-      links.push({ to: `/cours/${course}`, label: "Ma classe" });
+      links.push({ to: `/cours/${course}`, label: "Suivre la classe" });
       links.push({ to: `/cours/${course}/ressources`, label: "Préparer un chapitre" });
       links.push({ to: `/cours/${course}/a-valider`, label: "À valider", badge: queue.data?.counts.total ?? 0 });
     }
@@ -76,7 +78,7 @@ export default function Layout() {
               <NavLink
                 key={l.to}
                 to={l.to}
-                end={l.to !== "/moi"}
+                end
                 title={l.badge ? `${l.badge} proposition${l.badge > 1 ? "s" : ""} de l'IA à valider` : undefined}
                 className={linkCls}
               >

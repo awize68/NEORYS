@@ -71,6 +71,5 @@ export function useAuth(): AuthState {
 
 export function homePath(user: Me): string {
   if (user.role === "student") return "/moi";
-  const course = user.courses[0]?.code;
-  return course ? `/cours/${course}` : "/referentiel";
+  return "/mes-classes";
 }

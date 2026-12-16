@@ -1,0 +1,222 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Card, ErrorBox, Loading } from "../components/ui";
+import { api, type NextActivity, type StudentProgress } from "../lib/api";
+import ChapterSummaryPage from "./ChapterSummaryPage";
+import Exercise from "./Exercise";
+import { ChapterCard } from "./MyProgress";
+
+/* Tableau de bord unique (lot S2) : Classe → Matière → Chapitres. */
+
+type Status = "draft" | "to_validate" | "published";
+interface Chapter { code: string; title: string; status: Status; position: number; published_at: string | null }
+interface CourseCard {
+  code: string;
+  label: string;
+  subject: { code: string; label: string };
+  group: { label: string; level: string | null } | null;
+  students: number;
+  chapters: Chapter[];
+  teacher?: string | null;
+}
+interface HomeOut { role: string; classes?: CourseCard[]; subjects?: CourseCard[] }
+
+const STATUS: Record<Status, { label: string; cls: string }> = {
+  draft: { label: "Brouillon", cls: "bg-slate-100 text-slate-700 ring-slate-200" },
+  to_validate: { label: "À valider", cls: "bg-amber-50 text-amber-800 ring-amber-200" },
+  published: { label: "Publié", cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
+};
+const pill = (s: Status) => <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${STATUS[s].cls}`}>{STATUS[s].label}</span>;
+const useHome = () => useQuery({ queryKey: ["home"], queryFn: () => api<HomeOut>("/api/home") });
+
+/* ------------------------------------------------------------------ enseignant */
+export function MyClasses() {
+  const q = useHome();
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const classes = q.data?.classes ?? [];
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Mes classes</h1>
+        <p className="text-sm text-slate-500">Une carte par classe et par matière. Ouvrez-la pour organiser vos chapitres.</p>
+      </div>
+      {classes.length === 0 && <p className="text-sm text-slate-500">Aucune classe ne vous est encore attribuée. Votre responsable d'établissement vous l'affecte dans « Mon établissement ».</p>}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {classes.map((c) => {
+          const n = (s: Status) => c.chapters.filter((x) => x.status === s).length;
+          return (
+            <Link key={c.code} to={`/mes-classes/${c.code}`} className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300 hover:shadow">
+              <div className="text-xs uppercase tracking-wide text-slate-500">{c.subject.label}</div>
+              <div className="mt-1 text-lg font-semibold text-slate-900">{c.group?.label ?? c.label}</div>
+              <div className="text-sm text-slate-500">{c.group?.level ? `${c.group.level} · ` : ""}{c.students} élève{c.students > 1 ? "s" : ""}</div>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                <span className="text-slate-600">{c.chapters.length} chapitre{c.chapters.length > 1 ? "s" : ""}</span>
+                {n("published") > 0 && <span className="text-emerald-700">{n("published")} publié{n("published") > 1 ? "s" : ""}</span>}
+                {n("to_validate") > 0 && <span className="text-amber-700">{n("to_validate")} à valider</span>}
+                {n("draft") > 0 && <span className="text-slate-500">{n("draft")} brouillon{n("draft") > 1 ? "s" : ""}</span>}
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface ChaptersOut { course: CourseCard; chapters: Chapter[]; available: { code: string; title: string }[] }
+
+export function CourseChapters() {
+  const { courseCode } = useParams();
+  const qc = useQueryClient();
+  const key = ["chapters", courseCode];
+  const q = useQuery({ queryKey: key, queryFn: () => api<ChaptersOut>(`/api/courses/${courseCode}/chapters`) });
+  const [pick, setPick] = useState("");
+  const done = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["home"] }); };
+  const patch = useMutation({
+    mutationFn: ({ code, body }: { code: string; body: { status?: Status; move?: number } }) =>
+      api(`/api/courses/${courseCode}/chapters/${code}`, { method: "PATCH", body: JSON.stringify(body) }),
+    onSuccess: done,
+  });
+  const add = useMutation({
+    mutationFn: () => api(`/api/courses/${courseCode}/chapters`, { method: "POST", body: JSON.stringify({ pack: pick }) }),
+    onSuccess: () => { setPick(""); done(); },
+  });
+  if (q.isLoading) return <Loading />;
+  if (q.error || !q.data) return <ErrorBox error={q.error} />;
+  const { course, chapters, available } = q.data;
+  const next: Record<Status, { to: Status; label: string } | null> = {
+    draft: { to: "to_validate", label: "Passer à valider" },
+    to_validate: { to: "published", label: "Publier" },
+    published: null,
+  };
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Link to="/mes-classes" className="text-sm text-brand-700 hover:underline">← Mes classes</Link>
+          <h1 className="text-2xl font-semibold text-slate-900">{course.subject.label} — {course.group?.label}</h1>
+          <p className="text-sm text-slate-500">{course.students} élèves. Les élèves ne voient que les chapitres publiés.</p>
+        </div>
+        <div className="flex gap-2">
+          <Link to={`/cours/${course.code}`} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">Suivre la classe</Link>
+          <Link to={`/cours/${course.code}/ressources`} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">Déposer un document</Link>
+        </div>
+      </div>
+      <Card title="Chapitres, dans l'ordre de ma progression">
+        {chapters.length === 0 && <p className="text-sm text-slate-500">Aucun chapitre pour l'instant.</p>}
+        <ol className="divide-y divide-slate-100">
+          {chapters.map((ch, i) => (
+            <li key={ch.code} className="flex flex-wrap items-center gap-3 py-2">
+              <span className="w-6 text-sm text-slate-400">{i + 1}.</span>
+              <span className="flex-1 text-sm font-medium text-slate-800">{ch.title}</span>
+              {pill(ch.status)}
+              <div className="flex items-center gap-1">
+                <button type="button" aria-label="Monter" disabled={i === 0 || patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { move: -1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↑</button>
+                <button type="button" aria-label="Descendre" disabled={i === chapters.length - 1 || patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { move: 1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↓</button>
+                {next[ch.status] && (
+                  <button type="button" disabled={patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { status: next[ch.status]!.to } })} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                    {next[ch.status]!.label}
+                  </button>
+                )}
+                {ch.status !== "draft" && (
+                  <button type="button" disabled={patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { status: "draft" } })} className="rounded-md border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">
+                    {ch.status === "published" ? "Retirer" : "Brouillon"}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {patch.error && <ErrorBox error={patch.error} />}
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <p className="mb-2 text-sm font-medium text-slate-700">+ Ajouter un chapitre</p>
+          {available.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              <select value={pick} onChange={(e) => setPick(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                <option value="">Chapitre de la bibliothèque…</option>
+                {available.map((a) => <option key={a.code} value={a.code}>{a.title}</option>)}
+              </select>
+              <button type="button" disabled={!pick || add.isPending} onClick={() => add.mutate()} className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">Ajouter en brouillon</button>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500">Tous les chapitres disponibles dans cette matière sont déjà dans votre progression.</p>
+          )}
+          <p className="mt-2 text-xs text-slate-500">Pour un chapitre à partir de votre propre cours, déposez votre document : NEORYS en propose les compétences et les erreurs types, que vous validez.</p>
+          {add.error && <ErrorBox error={add.error} />}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ élève */
+export function StudentHome() {
+  const q = useHome();
+  const next = useQuery({ queryKey: ["next"], queryFn: () => api<NextActivity>("/api/students/me/next"), retry: false });
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const subjects = q.data?.subjects ?? [];
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-semibold text-slate-900">Bonjour !</h1>
+      {next.data && next.data.kind !== "done" && (
+        <div className="rounded-xl border border-brand-200 bg-brand-50 p-4">
+          <div className="text-xs font-semibold uppercase tracking-wide text-brand-700">Ta prochaine étape</div>
+          <p className="mt-1 text-sm text-slate-800">{next.data.title ?? next.data.why}</p>
+          {next.data.title && <p className="text-xs text-slate-600">{next.data.why}</p>}
+          <Link to="/essai" className="mt-3 inline-block rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">Y aller</Link>
+        </div>
+      )}
+      {subjects.length === 0 && <p className="text-sm text-slate-500">Tu n'es inscrit dans aucune classe pour l'instant.</p>}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {subjects.map((s) => (
+          <Card key={s.code} title={s.subject.label}>
+            <p className="mb-2 text-xs text-slate-500">{s.group?.label}{s.teacher ? ` · ${s.teacher}` : ""}</p>
+            {s.chapters.length === 0 ? (
+              <p className="text-sm text-slate-500">Ton professeur n'a pas encore publié de chapitre.</p>
+            ) : (
+              <ul className="space-y-1">
+                {s.chapters.map((ch) => (
+                  <li key={ch.code}>
+                    <Link to={`/moi/cours/${s.code}/chapitres/${ch.code}`} className="block rounded-md px-2 py-1.5 text-sm text-brand-800 hover:bg-brand-50">{ch.title} →</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TABS = [
+  { id: "cours", label: "Cours" },
+  { id: "exercer", label: "M'exercer avec mon tuteur" },
+  { id: "progression", label: "Ma progression" },
+] as const;
+
+export function StudentChapter() {
+  const { courseCode, packCode } = useParams();
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cours");
+  const prog = useQuery({ queryKey: ["progress", "me"], queryFn: () => api<StudentProgress>("/api/students/me/progress"), enabled: tab === "progression" });
+  const ch = prog.data?.chapters.find((c) => c.chapter.code === packCode && c.course.code === courseCode);
+  return (
+    <div className="space-y-4">
+      <Link to="/moi" className="text-sm text-brand-700 hover:underline print:hidden">← Mes matières</Link>
+      <div role="tablist" className="flex flex-wrap gap-1 border-b border-slate-200 print:hidden">
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} type="button" onClick={() => setTab(t.id)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t.id ? "border-brand-600 font-medium text-brand-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "cours" && <ChapterSummaryPage />}
+      {tab === "exercer" && <Exercise />}
+      {tab === "progression" && (prog.isLoading ? <Loading /> : prog.error ? <ErrorBox error={prog.error} /> : ch ? <ChapterCard ch={ch} /> : <p className="text-sm text-slate-500">Pas encore de progression sur ce chapitre.</p>)}
+    </div>
+  );
+}

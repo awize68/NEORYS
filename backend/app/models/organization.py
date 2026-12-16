@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -210,13 +210,21 @@ class CourseTeacher(Base):
     role: Mapped[str] = mapped_column(String(16), default="main")
 
 
+CHAPTER_STATUSES = ("draft", "to_validate", "published")
+
+
 class CoursePack(Base):
-    """Packs utilisés par un cours, avec la version du pack."""
+    """Chapitres (packs) d'un enseignement, dans l'ordre de la progression de l'enseignant, avec leur état :
+    brouillon, à valider, publié. L'élève ne voit que les chapitres publiés."""
 
     __tablename__ = "course_pack"
+    __table_args__ = (enum_check("status", CHAPTER_STATUSES),)
     course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), primary_key=True)
     pack_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chapter_pack.id", ondelete="CASCADE"), primary_key=True)
     pack_version: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LearningSession(Base, Timestamped):

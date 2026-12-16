@@ -110,7 +110,7 @@ def progress(student_id: str, db: Session = Depends(get_db), user: m.User = Depe
     """« Mon parcours » : état de chaque compétence, chapitre par chapitre, formulé pour l'élève."""
     student, courses = _student_and_courses(db, user, student_id)
     return {"student": {"name": student.pseudonym or student.display_name},
-            "chapters": student_progress(db, student, courses)}
+            "chapters": student_progress(db, student, courses, published_only=user.role == "student")}
 
 
 @router.get("/{student_id}/chapters/{pack_code}/summary")
@@ -123,7 +123,7 @@ def summary(student_id: str, pack_code: str, course: str | None = Query(None),
     for crs in courses:
         if course and crs.code != course:
             continue
-        for pack_row in course_packs(db, crs):
+        for pack_row in course_packs(db, crs, published_only=user.role == "student"):
             if pack_row.code == pack_code:
                 return chapter_summary(db, student, crs, pack_row, session)
     raise HTTPException(404, "Chapitre inconnu pour cet élève")

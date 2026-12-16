@@ -101,7 +101,7 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
         db.add(m.CourseTeacher(course_id=crs.id, user_id=crs.teacher_id, role="main"))
         for pcode in c.get("packs", []):
             p = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == pcode))
-            db.add(m.CoursePack(course_id=crs.id, pack_id=p.id, pack_version=p.version))
+            db.add(m.CoursePack(course_id=crs.id, pack_id=p.id, pack_version=p.version, status="published"))
         courses[c["id"]] = crs
 
     # Les documents de démonstration passent par l'import réel (module 2) : stockage, découpage en blocs.

@@ -51,7 +51,7 @@ export default function MyProgress() {
   );
 }
 
-function ChapterCard({ ch }: { ch: ChapterProgress }) {
+export function ChapterCard({ ch }: { ch: ChapterProgress }) {
   const total = ch.competencies.length || 1;
   const order: MasteryState[] = ["mastered", "in_progress", "fragile", "not_observed"];
   const sessionLabel = (code: string) => ch.sessions.find((s) => s.code === code)?.label.split("—")[0].trim() ?? code;
