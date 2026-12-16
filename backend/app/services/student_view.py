@@ -60,11 +60,9 @@ def student_courses(db: Session, student: m.User) -> list[m.Course]:
 
 def course_packs(db: Session, course: m.Course, published_only: bool = False) -> list[m.ChapterPack]:
     """Chapitres de l'enseignement dans l'ordre de la progression ; l'élève ne voit que les chapitres publiés."""
-    q = select(m.ChapterPack).join(m.CoursePack, m.CoursePack.pack_id == m.ChapterPack.id) \
-        .where(m.CoursePack.course_id == course.id)
-    if published_only:
-        q = q.where(m.CoursePack.status == "published")
-    return list(db.scalars(q.order_by(m.CoursePack.position, m.ChapterPack.code)))
+    from app.services.plans import ordered_chapters
+
+    return [p for cp, p, _ in ordered_chapters(db, course) if not published_only or cp.status == "published"]
 
 
 def _student_label(c: m.Competency) -> str:

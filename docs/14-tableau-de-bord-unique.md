@@ -34,14 +34,25 @@ Limite connue : créer un chapitre entièrement nouveau à partir d'un document 
   classes ; il gère seul les chapitres de son dossier (brouillon, à valider, publié, ordre).
 - **L'élève** : menu **Ma classe** avec un dossier par matière ; en ouvrant un dossier, les chapitres publiés.
 
-## Sous-dossiers gérés par l'enseignant
-Le responsable crée la racine : le dossier de la matière d'une classe (par niveau, voir plus haut). L'enseignant complète :
-il crée, renomme, ordonne et supprime ses sous-dossiers (ex. « Physique » et « Chimie » dans Physique-chimie, « Analyse »
-et « Géométrie » en mathématiques), puis range chaque chapitre à la racine ou dans un sous-dossier.
-- Un seul niveau de sous-dossiers : lisible sur un téléphone, et suffisant pour les parties d'un programme.
-- Un sous-dossier qui contient des chapitres n'est jamais supprimé (réponse 409) : ils peuvent porter le travail des élèves.
-  L'enseignant les déplace d'abord. La base le garantit aussi (`ON DELETE RESTRICT`).
-- L'élève voit la même organisation, sans les sous-dossiers vides ni les chapitres non publiés.
-- API : `POST /api/courses/{code}/sections {title}`, `PATCH .../sections/{id} {title?, move?}`, `DELETE .../sections/{id}`,
-  `PATCH .../chapters/{pack} {section}` (null : racine). `move` d'un chapitre le déplace parmi ceux du même sous-dossier.
-- Table `course_section` et colonne `course_pack.section_id` (migration 0015).
+## Progressions par niveau et matière, sous-dossiers gérés par l'enseignant
+Un enseignant intervient souvent sur plusieurs niveaux (de la 6e à la terminale) et plusieurs matières, avec plusieurs
+classes par niveau. Ses dossiers vivent donc au niveau **niveau × matière**, pas classe par classe :
+- **Progression** (`teaching_plan`) : un enseignant principal × un niveau × une matière × une année. Toutes ses classes
+  de ce niveau dans cette matière la partagent : mêmes sous-dossiers, mêmes chapitres, même ordre (`plan_chapter`).
+- **Publication par classe** (`course_pack.status`) : chaque chapitre se publie pour toutes les classes de la
+  progression ou classe par classe (`PATCH .../chapters/{pack} {status, classes?}`).
+- Le responsable crée seulement les racines : niveaux, matières de chaque niveau, classes, et l'enseignant de chaque
+  classe × matière. L'enseignant complète : sous-dossiers (un niveau, ex. « Physique » et « Chimie », « Analyse » et
+  « Géométrie ») et chapitres.
+- Navigation de l'enseignant : Mes classes → niveau → matière (la progression, avec ses classes) → sous-dossiers →
+  chapitres. L'élève : Ma classe → matière → sous-dossiers → chapitres publiés pour sa classe (sans sous-dossier vide).
+- Une classe rejoint seule la bonne progression si le responsable change son niveau ou son enseignant ; les chapitres
+  qu'elle n'avait pas y arrivent en brouillon. Rien n'est supprimé.
+- Un sous-dossier qui contient des chapitres n'est jamais supprimé (réponse 409, `ON DELETE RESTRICT`) : l'enseignant
+  déplace d'abord ses chapitres.
+- Un co-enseignant d'une classe travaille dans la progression de l'enseignant principal de cette classe.
+- API : `GET /api/courses/{code}/chapters` (progression, classes, état par classe), `POST .../chapters {pack, section?}`,
+  `POST .../sections {title}`, `PATCH .../sections/{id} {title?, move?}`, `DELETE .../sections/{id}`,
+  `PATCH .../chapters/{pack} {status?, classes?, section?, move?}`.
+- Migrations 0015 (sous-dossiers) et 0016 (progressions, reprise des données : sous-dossiers de même nom fusionnés,
+  retour arrière testé).

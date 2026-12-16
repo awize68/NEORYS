@@ -44,3 +44,33 @@ def test_teacher_organises_the_folder_and_student_sees_the_same_tree(client):
     assert [s["title"] for s in client.get(f"{base}/chapters", headers=prof).json()["sections"]] == ["Géométrie plane"]
     # Un élève ne gère pas les sous-dossiers.
     assert client.post(f"{base}/sections", headers=login(client, "ines"), json={"title": "X"}).status_code == 403
+
+
+def test_classes_of_the_same_level_share_the_teachers_folders_and_publish_separately(client):
+
+    admin, prof = login(client, "admin"), login(client, "martin")
+    me = client.get("/api/auth/me", headers=prof).json()
+    g = client.post("/api/administration/groups", headers=admin, json={"label": "3e B", "level": "3e"}).json()
+    c = client.post("/api/administration/courses", headers=admin,
+                    json={"group_id": g["id"], "discipline": "mathematiques", "teacher_ids": [me["id"]]}).json()
+    base = "/api/courses/CRS-MATH-3A"
+    sec = client.post(f"{base}/sections", headers=prof, json={"title": "Analyse"}).json()["id"]
+    # Même progression vue depuis la nouvelle classe : même sous-dossier, même chapitre, en brouillon pour 3e B.
+    other = client.get(f"/api/courses/{c['code']}/chapters", headers=prof).json()
+    assert other["plan"]["id"] == client.get(f"{base}/chapters", headers=prof).json()["plan"]["id"]
+    assert any(s["id"] == sec for s in other["sections"])
+    ch = other["chapters"][0]
+    assert ch["status"] == "draft" and ch["classes"]["CRS-MATH-3A"]["status"] == "published"
+    assert {x["code"] for x in other["classes"]} == {"CRS-MATH-3A", c["code"]}
+    # Publier pour une seule classe, puis pour toutes.
+    url = f"/api/courses/{c['code']}/chapters/{ch['code']}"
+    client.patch(url, headers=prof, json={"status": "draft", "classes": ["CRS-MATH-3A"]})
+    st = client.get(f"{base}/chapters", headers=prof).json()["chapters"][0]["classes"]
+    assert st["CRS-MATH-3A"]["status"] == "draft" and st[c["code"]]["status"] == "draft"
+    client.patch(url, headers=prof, json={"status": "published"})
+    st = client.get(f"{base}/chapters", headers=prof).json()["chapters"][0]["classes"]
+    assert {v["status"] for v in st.values()} == {"published"}
+    assert client.patch(url, headers=prof, json={"status": "published", "classes": ["X"]}).status_code == 404
+    # « Mes classes » : les deux classes pointent vers la même progression.
+    cards = client.get("/api/home", headers=prof).json()["classes"]
+    assert len({x["plan"]["id"] for x in cards if x["subject"]["code"] == "mathematiques"}) == 1

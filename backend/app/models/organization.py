@@ -200,6 +200,23 @@ class Course(Base, Timestamped):
     label: Mapped[str] = mapped_column(String(200))
     group_id: Mapped[uuid.UUID | None] = fk("student_group.id", nullable=True, ondelete="SET NULL")
     teacher_id: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+    plan_id: Mapped[uuid.UUID | None] = fk("teaching_plan.id", nullable=True, ondelete="SET NULL")
+    """Progression partagée avec les autres classes du même niveau et de la même matière de l'enseignant."""
+
+
+class TeachingPlan(Base, Timestamped):
+    """Progression d'un enseignant pour un niveau et une matière, sur une année : ses sous-dossiers et ses
+    chapitres, dans son ordre. Toutes ses classes de ce niveau dans cette matière la partagent ; chaque chapitre
+    est publié classe par classe (`course_pack.status`). Clé : établissement, année, niveau, matière, enseignant
+    principal (`owner_id`, None pour les dossiers pas encore confiés)."""
+
+    __tablename__ = "teaching_plan"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    institution_id: Mapped[uuid.UUID] = fk("institution.id")
+    school_year_id: Mapped[uuid.UUID | None] = fk("school_year.id", nullable=True, ondelete="SET NULL")
+    level: Mapped[str | None] = mapped_column(String(32))
+    discipline: Mapped[str] = mapped_column(String(64))
+    owner_id: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
 
 
 class CourseTeacher(Base):
@@ -215,21 +232,32 @@ class CourseTeacher(Base):
 CHAPTER_STATUSES = ("draft", "to_validate", "published")
 
 
-class CourseSection(Base):
-    """Sous-dossier d'un dossier de matière (ex. « Physique » et « Chimie » dans Physique-chimie), créé et géré
-    par l'enseignant. Un seul niveau : le dossier de la matière, puis ses sous-dossiers, puis les chapitres."""
+class PlanSection(Base):
+    """Sous-dossier d'une progression (ex. « Physique » et « Chimie » dans Physique-chimie), créé et géré par
+    l'enseignant. Un seul niveau : la matière, puis ses sous-dossiers, puis les chapitres."""
 
-    __tablename__ = "course_section"
-    __table_args__ = (UniqueConstraint("course_id", "title", name="uq_course_section_title"),)
+    __tablename__ = "plan_section"
+    __table_args__ = (UniqueConstraint("plan_id", "title", name="uq_plan_section_title"),)
     id: Mapped[uuid.UUID] = uuid_pk()
-    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), index=True)
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teaching_plan.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(120))
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class PlanChapter(Base):
+    """Chapitre d'une progression : sa place et son sous-dossier, communs à toutes les classes de la progression."""
+
+    __tablename__ = "plan_chapter"
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teaching_plan.id", ondelete="CASCADE"), primary_key=True)
+    pack_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chapter_pack.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("plan_section.id", ondelete="RESTRICT"))
+    """None : à la racine de la matière. Un sous-dossier qui contient des chapitres ne peut pas être supprimé."""
+
+
 class CoursePack(Base):
-    """Chapitres (packs) d'un enseignement, dans l'ordre de la progression de l'enseignant, avec leur état :
-    brouillon, à valider, publié. L'élève ne voit que les chapitres publiés."""
+    """État d'un chapitre pour UNE classe : brouillon, à valider, publié. L'élève ne voit que les chapitres publiés
+    pour sa classe. L'ordre et le sous-dossier viennent de la progression (`plan_chapter`)."""
 
     __tablename__ = "course_pack"
     __table_args__ = (enum_check("status", CHAPTER_STATUSES),)
@@ -237,10 +265,7 @@ class CoursePack(Base):
     pack_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chapter_pack.id", ondelete="CASCADE"), primary_key=True)
     pack_version: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="draft")
-    position: Mapped[int] = mapped_column(Integer, default=0)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("course_section.id", ondelete="RESTRICT"))
-    """Sous-dossier où l'enseignant a rangé le chapitre (None : à la racine du dossier de la matière)."""
 
 
 class LearningSession(Base, Timestamped):

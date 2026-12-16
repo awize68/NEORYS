@@ -25,8 +25,12 @@ def get_course(db: Session, code: str) -> m.Course:
 
 def course_pack_row(db: Session, course: m.Course) -> m.ChapterPack:
     # Chapitre de travail : le dernier chapitre publié de la progression, sinon le premier chapitre.
-    pid = db.scalar(select(m.CoursePack.pack_id).where(m.CoursePack.course_id == course.id)
-                    .order_by((m.CoursePack.status == "published").desc(), m.CoursePack.position.desc()).limit(1))
+    pid = db.scalar(select(m.CoursePack.pack_id)
+                    .outerjoin(m.PlanChapter, (m.PlanChapter.pack_id == m.CoursePack.pack_id)
+                               & (m.PlanChapter.plan_id == course.plan_id))
+                    .where(m.CoursePack.course_id == course.id)
+                    .order_by((m.CoursePack.status == "published").desc(), m.PlanChapter.position.desc().nulls_last())
+                    .limit(1))
     if pid is None:
         raise HTTPException(409, "Aucun pack associé à ce cours")
     return db.get(m.ChapterPack, pid)

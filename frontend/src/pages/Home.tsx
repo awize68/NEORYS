@@ -11,7 +11,7 @@ import { ChapterCard } from "./MyProgress";
 /* Tableau de bord unique (lot S2) : Classe → Matière → Chapitres. */
 
 type Status = "draft" | "to_validate" | "published";
-interface Chapter { code: string; title: string; status: Status; position: number; published_at: string | null; section: string | null }
+interface Chapter { code: string; title: string; status: Status; position: number; published_at: string | null; section: string | null; classes?: Record<string, { status: Status }> }
 interface Section { id: string; title: string }
 interface CourseCard {
   code: string;
@@ -24,6 +24,7 @@ interface CourseCard {
   level: { code: string; label: string; order: number } | null;
   advice_open?: number;
   sections?: Section[];
+  plan?: { id: string; owner: string | null };
 }
 interface HomeOut { role: string; classes?: CourseCard[]; subjects?: CourseCard[] }
 
@@ -52,9 +53,12 @@ export function MyClasses() {
         <section key={lv.code} className="space-y-2">
           <h2 className="text-lg font-semibold text-slate-800">{lv.label}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {subjectsOf(items).map(([subject, cs]) => (
-              <div key={subject} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-center gap-2 text-base font-semibold text-slate-900"><span aria-hidden>📁</span>{subject}</div>
+            {subjectsOf(items).map(([plan, cs]) => (
+              <div key={plan} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <Link to={`/mes-classes/${cs[0].code}`} className="flex items-center gap-2 text-base font-semibold text-slate-900 hover:text-brand-800">
+                  <span aria-hidden>📁</span>{cs[0].subject.label}
+                  {cs[0].plan?.owner && <span className="text-xs font-normal text-slate-500">· {cs[0].plan.owner}</span>}
+                </Link>
                 <ul className="mt-2 space-y-1">
                   {cs.map((c) => {
                     const pub = c.chapters.filter((x) => x.status === "published").length;
@@ -90,13 +94,20 @@ function levelsOf(cards: CourseCard[]): [NonNullable<CourseCard["level"]>, Cours
   }
   return [...by.values()].sort((x, y) => x[0].order - y[0].order);
 }
+/** Une carte par progression (niveau × matière de l'enseignant), avec ses classes. */
 function subjectsOf(cards: CourseCard[]): [string, CourseCard[]][] {
   const by = new Map<string, CourseCard[]>();
-  for (const c of cards) by.set(c.subject.label, [...(by.get(c.subject.label) ?? []), c]);
+  for (const c of cards) {
+    const k = c.plan?.id ?? c.code;
+    by.set(k, [...(by.get(k) ?? []), c]);
+  }
   return [...by.entries()];
 }
 
-interface ChaptersOut { course: CourseCard; chapters: Chapter[]; sections: Section[]; available: { code: string; title: string }[] }
+interface ChaptersOut {
+  course: CourseCard; plan: { id: string; level: string | null }; classes: { code: string; label: string; students: number }[];
+  chapters: Chapter[]; sections: Section[]; available: { code: string; title: string }[];
+}
 
 /** Chapitres rangés : d'abord ceux de la racine du dossier, puis chaque sous-dossier dans l'ordre. */
 function tree(chapters: Chapter[], sections: Section[]): { section: Section | null; chapters: Chapter[] }[] {
@@ -111,7 +122,7 @@ export function CourseChapters() {
   const [pick, setPick] = useState("");
   const done = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["home"] }); };
   const patch = useMutation({
-    mutationFn: ({ code, body }: { code: string; body: { status?: Status; move?: number; section?: string | null } }) =>
+    mutationFn: ({ code, body }: { code: string; body: { status?: Status; move?: number; section?: string | null; classes?: string[] } }) =>
       api(`/api/courses/${courseCode}/chapters/${code}`, { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: done,
   });
@@ -127,7 +138,8 @@ export function CourseChapters() {
   });
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
-  const { course, chapters, sections, available } = q.data;
+  const { course, chapters, sections, available, classes } = q.data;
+  const many = classes.length > 1;
   const busy = patch.isPending || sectionCall.isPending;
   const next: Record<Status, { to: Status; label: string } | null> = {
     draft: { to: "to_validate", label: t("home.toValidateAction") },
@@ -139,15 +151,19 @@ export function CourseChapters() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link to="/mes-classes" className="text-sm text-brand-700 hover:underline">{t("common.backTo", { label: t("nav.myClasses") })}</Link>
-          <h1 className="text-2xl font-semibold text-slate-900">{course.subject.label} — {course.group?.label}</h1>
-          <p className="text-sm text-slate-500">{t("home.studentsOnlyPublished", { students: course.students })}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">{course.subject.label}{course.level ? ` — ${course.level.label}` : ""}</h1>
+          <p className="text-sm text-slate-500">
+            {classes.length > 1
+              ? t("plan.sharedBy", { classes: classes.map((c) => c.label).join(", ") })
+              : t("home.studentsOnlyPublished", { students: course.students })}
+          </p>
         </div>
         <div className="flex gap-2">
           <Link to={`/cours/${course.code}`} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">{t("nav.followClass")}</Link>
           <Link to={`/cours/${course.code}/ressources`} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">{t("home.uploadDocument")}</Link>
         </div>
       </div>
-      <AdviceBox courseCode={course.code} />
+      {classes.map((c) => <AdviceBox key={c.code} courseCode={c.code} classLabel={many ? c.label : undefined} />)}
       <Card title={t("home.chaptersInOrder")}>
         {chapters.length === 0 && <p className="text-sm text-slate-500">{t("home.noChapter")}</p>}
         {tree(chapters, sections).map((group, gi) => (
@@ -163,8 +179,24 @@ export function CourseChapters() {
           {group.chapters.map((ch, i) => (
             <li key={ch.code} className="flex flex-wrap items-center gap-3 py-2">
               <span className="w-6 text-sm text-slate-400">{i + 1}.</span>
-              <span className="flex-1 text-sm font-medium text-slate-800">{ch.title}</span>
-              {pill(ch.status)}
+              <span className="flex-1 text-sm font-medium text-slate-800">
+                {ch.title}
+                {many && (
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {classes.map((c) => {
+                      const st = ch.classes?.[c.code]?.status ?? "draft";
+                      return (
+                        <button key={c.code} type="button" disabled={busy} title={t("plan.toggle", { label: c.label })}
+                          onClick={() => patch.mutate({ code: ch.code, body: { status: st === "published" ? "draft" : "published", classes: [c.code] } })}
+                          className={`rounded-full px-2 py-0.5 text-xs font-normal ring-1 ${STATUS[st]}`}>
+                          {c.label} · {t(`chapter.${st}`)}
+                        </button>
+                      );
+                    })}
+                  </span>
+                )}
+              </span>
+              {!many && pill(ch.status)}
               <div className="flex items-center gap-1">
                 {sections.length > 0 && (
                   <select aria-label={t("folders.moveTo")} value={ch.section ?? ""} disabled={busy} onChange={(e) => patch.mutate({ code: ch.code, body: { section: e.target.value || null } })} className="max-w-40 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs">
@@ -176,12 +208,12 @@ export function CourseChapters() {
                 <button type="button" aria-label={t("home.moveDown")} disabled={i === group.chapters.length - 1 || busy} onClick={() => patch.mutate({ code: ch.code, body: { move: 1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↓</button>
                 {next[ch.status] && (
                   <button type="button" disabled={patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { status: next[ch.status]!.to } })} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-                    {next[ch.status]!.label}
+                    {many ? t("plan.forAll", { action: next[ch.status]!.label }) : next[ch.status]!.label}
                   </button>
                 )}
                 {ch.status !== "draft" && (
                   <button type="button" disabled={patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { status: "draft" } })} className="rounded-md border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">
-                    {ch.status === "published" ? t("home.unpublish") : t("home.backToDraft")}
+                    {(() => { const l = ch.status === "published" ? t("home.unpublish") : t("home.backToDraft"); return many ? t("plan.forAll", { action: l }) : l; })()}
                   </button>
                 )}
               </div>
@@ -254,7 +286,7 @@ interface Advice {
 }
 const pct = (x: number | null | undefined) => fmtPercent(x ?? 0);
 
-function AdviceBox({ courseCode }: { courseCode: string }) {
+function AdviceBox({ courseCode, classLabel }: { courseCode: string; classLabel?: string }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["advice", courseCode], queryFn: () => api<{ open: Advice[]; followed: Advice[] }>(`/api/courses/${courseCode}/advice`) });
   const decide = useMutation({
@@ -267,7 +299,7 @@ function AdviceBox({ courseCode }: { courseCode: string }) {
   const { open: list, followed } = q.data;
   if (list.length === 0 && followed.length === 0) return null;
   return (
-    <Card title={`💡 ${t("home.adviceTitle")}`}>
+    <Card title={`💡 ${t("home.adviceTitle")}${classLabel ? ` · ${classLabel}` : ""}`}>
       {list.map((a) => (
         <div key={a.id} className="mb-4 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
           <p className="text-sm font-semibold text-slate-900">

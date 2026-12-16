@@ -16,7 +16,7 @@ from app import models as m
 from app.auth.security import hash_password
 from app.config import get_settings
 from app.packs.loader import LoadReport, load_pack, pack_from_db
-from app.services import xapi
+from app.services import plans, xapi
 from app.services.demo_data import read_demo
 from app.services.pipeline import recompute_student
 from app.tenancy import refs
@@ -105,6 +105,8 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
         for pcode in c.get("packs", []):
             p = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == pcode))
             db.add(m.CoursePack(course_id=crs.id, pack_id=p.id, pack_version=p.version, status="published"))
+        db.flush()
+        plans.ensure_plan(db, crs)
         courses[c["id"]] = crs
 
     # Les documents de démonstration passent par l'import réel (module 2) : stockage, découpage en blocs.

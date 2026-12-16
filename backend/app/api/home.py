@@ -19,8 +19,8 @@ from app.api.common import get_course
 from app.auth.deps import can_access_course, current_user
 from app.db import get_db
 from app.models.organization import CHAPTER_STATUSES
+from app.services import plans
 from app.services import teacher_advice as ta
-from app.services.student_view import course_packs
 from app.tenancy import settings as st
 
 router = APIRouter(prefix="/api", tags=["tableau de bord unique"])
@@ -40,18 +40,17 @@ def _teacher_courses(db: Session, user: m.User) -> list[m.Course]:
 
 
 def _chapters(db: Session, course: m.Course, published_only: bool = False) -> list[dict]:
-    rows = db.execute(select(m.CoursePack, m.ChapterPack).join(m.ChapterPack, m.ChapterPack.id == m.CoursePack.pack_id)
-                      .where(m.CoursePack.course_id == course.id)
-                      .order_by(m.CoursePack.position, m.ChapterPack.code)).all()
-    return [{"code": p.code, "title": p.title, "status": cp.status, "position": cp.position,
-             "published_at": cp.published_at, "section": str(cp.section_id) if cp.section_id else None}
-            for cp, p in rows if not published_only or cp.status == "published"]
+    """Chapitres d'une classe, dans l'ordre de sa progression, avec leur sous-dossier et leur état pour la classe."""
+    return [{"code": p.code, "title": p.title, "status": cp.status, "position": pc.position if pc else 0,
+             "published_at": cp.published_at, "section": str(pc.section_id) if pc and pc.section_id else None}
+            for cp, p, pc in plans.ordered_chapters(db, course) if not published_only or cp.status == "published"]
 
 
-def _sections(db: Session, course: m.Course, chapters: list[dict] | None = None) -> list[dict]:
-    """Sous-dossiers du dossier, dans l'ordre. Avec `chapters` (vue élève) : seulement ceux qui ont un chapitre."""
-    rows = db.scalars(select(m.CourseSection).where(m.CourseSection.course_id == course.id)
-                      .order_by(m.CourseSection.position, m.CourseSection.title))
+def _sections(db: Session, plan_id, chapters: list[dict] | None = None) -> list[dict]:
+    """Sous-dossiers de la progression, dans l'ordre. Avec `chapters` (vue élève) : seulement ceux qui ont un
+    chapitre."""
+    rows = db.scalars(select(m.PlanSection).where(m.PlanSection.plan_id == plan_id)
+                      .order_by(m.PlanSection.position, m.PlanSection.title))
     used = {c["section"] for c in chapters} if chapters is not None else None
     return [{"id": str(x.id), "title": x.title} for x in rows if used is None or str(x.id) in used]
 
@@ -82,14 +81,19 @@ def home(db: Session = Depends(get_db), user: m.User = Depends(current_user)):
         tiles = []
         for c in courses:
             teacher = db.get(m.User, c.teacher_id) if c.teacher_id else None
+            plans.ensure_plan(db, c)
             chs = _chapters(db, c, published_only=True)
             tiles.append({**_course_card(db, c), "teacher": teacher.display_name if teacher else None,
-                          "chapters": chs, "sections": _sections(db, c, chs)})
+                          "chapters": chs, "sections": _sections(db, c.plan_id, chs)})
+        db.commit()
         return {"role": "student", "subjects": tiles}
     classes = []
     for c in _teacher_courses(db, user):
+        plan = plans.ensure_plan(db, c)
+        owner = db.get(m.User, plan.owner_id) if plan.owner_id and plan.owner_id != user.id else None
         open_advice = sum(1 for a in ta.refresh(db, c) if a.status == "open")
-        classes.append({**_course_card(db, c), "chapters": _chapters(db, c), "advice_open": open_advice})
+        classes.append({**_course_card(db, c), "chapters": _chapters(db, c), "advice_open": open_advice,
+                        "plan": {"id": str(plan.id), "owner": owner.display_name if owner else None}})
     db.commit()
     return {"role": user.role, "classes": classes}
 
@@ -101,15 +105,39 @@ def _own_course(db: Session, user: m.User, code: str) -> m.Course:
     return crs
 
 
+def _plan_of(db: Session, user: m.User, code: str) -> tuple[m.Course, m.TeachingPlan, list[m.Course]]:
+    """Cours demandé, sa progression, et les classes de la progression que cet enseignant peut gérer."""
+    crs = _own_course(db, user, code)
+    plan = plans.ensure_plan(db, crs)
+    classes = [c for c in plans.plan_courses(db, plan) if c.id == crs.id or can_access_course(db, user, c)]
+    for c in classes:
+        plans.ensure_plan(db, c)
+    return crs, plan, classes
+
+
+def _plan_out(db: Session, crs: m.Course, plan: m.TeachingPlan, classes: list[m.Course]) -> dict:
+    by_class = {c.code: {x["code"]: x for x in _chapters(db, c)} for c in classes}
+    chapters = []
+    for x in _chapters(db, crs):
+        chapters.append({**x, "classes": {code: {"status": chs[x["code"]]["status"]} for code, chs in by_class.items()
+                                          if x["code"] in chs}})
+    return {"course": _course_card(db, crs), "plan": {"id": str(plan.id), "level": plan.level},
+            "classes": [{"code": c.code, "label": (_course_card(db, c)["group"] or {}).get("label") or c.label,
+                         "students": _course_card(db, c)["students"]} for c in classes],
+            "chapters": chapters, "sections": _sections(db, plan.id)}
+
+
 @router.get("/courses/{course_code}/chapters")
 def chapters(course_code: str, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
-    """Chapitres de l'enseignement, et chapitres de la même matière qu'on peut y ajouter."""
-    crs = _own_course(db, user, course_code)
-    used = {p.id for p in course_packs(db, crs)}
+    """Progression de l'enseignant pour ce niveau et cette matière (partagée par ses classes), état de chaque
+    chapitre par classe, et chapitres de la matière qu'on peut y ajouter."""
+    crs, plan, classes = _plan_of(db, user, course_code)
+    used = set(db.scalars(select(m.PlanChapter.pack_id).where(m.PlanChapter.plan_id == plan.id)))
     available = db.scalars(select(m.ChapterPack).where(m.ChapterPack.discipline == crs.discipline)
                            .order_by(m.ChapterPack.title))
-    return {"course": _course_card(db, crs), "chapters": _chapters(db, crs), "sections": _sections(db, crs),
-            "available": [{"code": p.code, "title": p.title} for p in available if p.id not in used]}
+    out = _plan_out(db, crs, plan, classes)
+    db.commit()
+    return {**out, "available": [{"code": p.code, "title": p.title} for p in available if p.id not in used]}
 
 
 class AddChapterIn(BaseModel):
@@ -120,59 +148,72 @@ class AddChapterIn(BaseModel):
 @router.post("/courses/{course_code}/chapters", status_code=201)
 def add_chapter(course_code: str, body: AddChapterIn, db: Session = Depends(get_db),
                 user: m.User = Depends(current_user)):
-    """Ajoute un chapitre existant de la matière, en brouillon, à la fin de la progression."""
-    crs = _own_course(db, user, course_code)
+    """Ajoute un chapitre de la matière à la progression : en brouillon dans chacune de ses classes."""
+    crs, plan, classes = _plan_of(db, user, course_code)
     pack = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == body.pack))
     if pack is None or pack.discipline != crs.discipline:
         raise HTTPException(404, "Chapitre inconnu pour cette matière")
-    if db.get(m.CoursePack, (crs.id, pack.id)) is not None:
+    if db.get(m.PlanChapter, (plan.id, pack.id)) is not None:
         raise HTTPException(409, "Chapitre déjà présent")
-    section = _section(db, crs, body.section) if body.section else None
-    last = db.scalar(select(func.max(m.CoursePack.position)).where(m.CoursePack.course_id == crs.id))
-    db.add(m.CoursePack(course_id=crs.id, pack_id=pack.id, pack_version=pack.version, status="draft",
-                        position=(last + 1) if last is not None else 0, section_id=section.id if section else None))
+    section = _section(db, plan, body.section) if body.section else None
+    last = db.scalar(select(func.max(m.PlanChapter.position)).where(m.PlanChapter.plan_id == plan.id))
+    db.add(m.PlanChapter(plan_id=plan.id, pack_id=pack.id, position=(last + 1) if last is not None else 0,
+                         section_id=section.id if section else None))
+    for c in plans.plan_courses(db, plan):
+        if db.get(m.CoursePack, (c.id, pack.id)) is None:
+            db.add(m.CoursePack(course_id=c.id, pack_id=pack.id, pack_version=pack.version, status="draft"))
     db.commit()
     return {"chapters": _chapters(db, crs)}
 
 
 class ChapterPatch(BaseModel):
     status: str | None = None
+    classes: list[str] | None = None
+    """Classes (codes de cours) concernées par le changement d'état ; absent : toutes les classes de la
+    progression que l'enseignant gère."""
     move: int | None = None
     """-1 : remonter d'un cran ; +1 : descendre (parmi les chapitres du même sous-dossier)."""
     section: str | None = None
-    """Sous-dossier où ranger le chapitre ; null (envoyé explicitement) : à la racine du dossier."""
+    """Sous-dossier où ranger le chapitre ; null (envoyé explicitement) : à la racine de la matière."""
 
 
 @router.patch("/courses/{course_code}/chapters/{pack_code}")
 def update_chapter(course_code: str, pack_code: str, body: ChapterPatch, db: Session = Depends(get_db),
                    user: m.User = Depends(current_user)):
-    """Change l'état d'un chapitre (brouillon → à valider → publié) ou sa place dans la progression."""
-    crs = _own_course(db, user, course_code)
-    rows = list(db.execute(select(m.CoursePack, m.ChapterPack.code).join(m.ChapterPack)
-                           .where(m.CoursePack.course_id == crs.id)
-                           .order_by(m.CoursePack.position, m.ChapterPack.code)).all())
-    idx = next((i for i, (_, code) in enumerate(rows) if code == pack_code), None)
-    if idx is None:
+    """Publie (ou remet en brouillon) un chapitre pour toutes les classes ou certaines ; le range ou le déplace
+    dans la progression."""
+    crs, plan, classes = _plan_of(db, user, course_code)
+    rows = list(db.execute(select(m.PlanChapter, m.ChapterPack.code)
+                           .join(m.ChapterPack, m.ChapterPack.id == m.PlanChapter.pack_id)
+                           .where(m.PlanChapter.plan_id == plan.id)
+                           .order_by(m.PlanChapter.position, m.ChapterPack.code)).all())
+    pc = next((r for r, code in rows if code == pack_code), None)
+    if pc is None:
         raise HTTPException(404, "Chapitre inconnu dans ce cours")
-    cp = rows[idx][0]
     if body.status is not None:
         if body.status not in CHAPTER_STATUSES:
             raise HTTPException(422, "État inconnu")
-        if body.status == "published" and cp.status != "published":
-            cp.published_at = datetime.now(UTC)
-        cp.status = body.status
-        db.add(m.AuditLog(actor=f"user:{user.id}", action=f"chapter.{body.status}", object_type="course",
-                          object_id=crs.id, details={"pack": pack_code}))
+        codes = set(body.classes) if body.classes is not None else {c.code for c in classes}
+        targets = [c for c in classes if c.code in codes]
+        if len(targets) != len(codes):
+            raise HTTPException(404, "Classe inconnue dans cette progression")
+        for c in targets:
+            cp = db.get(m.CoursePack, (c.id, pc.pack_id))
+            if body.status == "published" and cp.status != "published":
+                cp.published_at = datetime.now(UTC)
+            cp.status = body.status
+            db.add(m.AuditLog(actor=f"user:{user.id}", action=f"chapter.{body.status}", object_type="course",
+                              object_id=c.id, details={"pack": pack_code}))
     if "section" in body.model_fields_set:
-        cp.section_id = _section(db, crs, body.section).id if body.section else None
+        pc.section_id = _section(db, plan, body.section).id if body.section else None
     if body.move:
-        order = [r[0] for r in rows]
-        siblings = [r for r in order if r.section_id == cp.section_id]
-        k = siblings.index(cp)
+        order = [r for r, _ in rows]
+        siblings = [r for r in order if r.section_id == pc.section_id]
+        k = siblings.index(pc)
         j = max(0, min(len(siblings) - 1, k + (1 if body.move > 0 else -1)))
         siblings.insert(j, siblings.pop(k))
         it = iter(siblings)
-        order = [next(it) if r.section_id == cp.section_id else r for r in order]
+        order = [next(it) if r.section_id == pc.section_id else r for r in order]
         for pos, row in enumerate(order):
             row.position = pos
     db.commit()
@@ -180,12 +221,12 @@ def update_chapter(course_code: str, pack_code: str, body: ChapterPatch, db: Ses
 
 
 # ------------------------------------------------------------------ sous-dossiers (gérés par l'enseignant)
-def _section(db: Session, crs: m.Course, section_id: str) -> m.CourseSection:
+def _section(db: Session, plan: m.TeachingPlan, section_id: str) -> m.PlanSection:
     try:
-        sec = db.get(m.CourseSection, uuid.UUID(section_id))
+        sec = db.get(m.PlanSection, uuid.UUID(section_id))
     except ValueError:
         sec = None
-    if sec is None or sec.course_id != crs.id:
+    if sec is None or sec.plan_id != plan.id:
         raise HTTPException(404, "Sous-dossier inconnu dans ce dossier")
     return sec
 
@@ -199,12 +240,12 @@ class SectionPatch(BaseModel):
     move: int | None = None
 
 
-def _title(db: Session, crs: m.Course, title: str, except_id: uuid.UUID | None = None) -> str:
+def _title(db: Session, plan: m.TeachingPlan, title: str, except_id: uuid.UUID | None = None) -> str:
     title = " ".join(title.split())
     if not 1 <= len(title) <= 120:
         raise HTTPException(422, "Nom de sous-dossier vide ou trop long")
-    clash = db.scalar(select(m.CourseSection).where(m.CourseSection.course_id == crs.id,
-                                                    func.lower(m.CourseSection.title) == title.lower()))
+    clash = db.scalar(select(m.PlanSection).where(m.PlanSection.plan_id == plan.id,
+                                                  func.lower(m.PlanSection.title) == title.lower()))
     if clash is not None and clash.id != except_id:
         raise HTTPException(409, "Un sous-dossier porte déjà ce nom")
     return title
@@ -213,34 +254,34 @@ def _title(db: Session, crs: m.Course, title: str, except_id: uuid.UUID | None =
 @router.post("/courses/{course_code}/sections", status_code=201)
 def add_section(course_code: str, body: SectionIn, db: Session = Depends(get_db),
                 user: m.User = Depends(current_user)):
-    """Crée un sous-dossier (ex. « Physique », « Analyse ») à la fin du dossier de la matière."""
-    crs = _own_course(db, user, course_code)
-    last = db.scalar(select(func.max(m.CourseSection.position)).where(m.CourseSection.course_id == crs.id))
-    sec = m.CourseSection(course_id=crs.id, title=_title(db, crs, body.title),
-                          position=(last + 1) if last is not None else 0)
+    """Crée un sous-dossier (ex. « Physique », « Analyse ») dans la progression, pour toutes ses classes."""
+    _, plan, _ = _plan_of(db, user, course_code)
+    last = db.scalar(select(func.max(m.PlanSection.position)).where(m.PlanSection.plan_id == plan.id))
+    sec = m.PlanSection(plan_id=plan.id, title=_title(db, plan, body.title),
+                        position=(last + 1) if last is not None else 0)
     db.add(sec)
     db.commit()
-    return {"id": str(sec.id), "sections": _sections(db, crs)}
+    return {"id": str(sec.id), "sections": _sections(db, plan.id)}
 
 
 @router.patch("/courses/{course_code}/sections/{section_id}")
 def update_section(course_code: str, section_id: str, body: SectionPatch, db: Session = Depends(get_db),
                    user: m.User = Depends(current_user)):
     """Renomme un sous-dossier ou change sa place."""
-    crs = _own_course(db, user, course_code)
-    sec = _section(db, crs, section_id)
+    _, plan, _ = _plan_of(db, user, course_code)
+    sec = _section(db, plan, section_id)
     if body.title is not None:
-        sec.title = _title(db, crs, body.title, except_id=sec.id)
+        sec.title = _title(db, plan, body.title, except_id=sec.id)
     if body.move:
-        order = list(db.scalars(select(m.CourseSection).where(m.CourseSection.course_id == crs.id)
-                                .order_by(m.CourseSection.position, m.CourseSection.title)))
+        order = list(db.scalars(select(m.PlanSection).where(m.PlanSection.plan_id == plan.id)
+                                .order_by(m.PlanSection.position, m.PlanSection.title)))
         k = order.index(sec)
         j = max(0, min(len(order) - 1, k + (1 if body.move > 0 else -1)))
         order.insert(j, order.pop(k))
         for pos, row in enumerate(order):
             row.position = pos
     db.commit()
-    return {"sections": _sections(db, crs)}
+    return {"sections": _sections(db, plan.id)}
 
 
 @router.delete("/courses/{course_code}/sections/{section_id}")
@@ -248,17 +289,16 @@ def delete_section(course_code: str, section_id: str, db: Session = Depends(get_
                    user: m.User = Depends(current_user)):
     """Supprime un sous-dossier VIDE. Un sous-dossier qui contient des chapitres (et donc, peut-être, le travail
     des élèves) n'est jamais supprimé : l'enseignant déplace d'abord ses chapitres."""
-    crs = _own_course(db, user, course_code)
-    sec = _section(db, crs, section_id)
-    n = db.scalar(select(func.count()).select_from(m.CoursePack).where(m.CoursePack.section_id == sec.id))
+    _, plan, _ = _plan_of(db, user, course_code)
+    sec = _section(db, plan, section_id)
+    n = db.scalar(select(func.count()).select_from(m.PlanChapter).where(m.PlanChapter.section_id == sec.id))
     if n:
         raise HTTPException(409, f"Ce sous-dossier contient {n} chapitre(s) : déplacez-les avant de le supprimer")
     db.delete(sec)
     db.commit()
-    return {"sections": _sections(db, crs)}
+    return {"sections": _sections(db, plan.id)}
 
 
-# --------------------------------------------------------------------------- conseils à l'enseignant (S2 bis)
 def _advice_out(db: Session, crs: m.Course, a: m.TeacherAdvice) -> dict:
     out = {"id": str(a.id), "kind": a.kind, "target": a.target_code, "status": a.status,
            "share_at_open": a.share_at_open, "students": len(a.students_at_open), "aid": a.aid, "note": a.note,

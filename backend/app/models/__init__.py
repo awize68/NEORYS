@@ -25,7 +25,6 @@ from app.models.organization import (
     Country,
     Course,
     CoursePack,
-    CourseSection,
     CourseTeacher,
     ExternalIdentity,
     ExternalRef,
@@ -34,9 +33,12 @@ from app.models.organization import (
     Institution,
     LearningSession,
     Organization,
+    PlanChapter,
+    PlanSection,
     RoleAssignment,
     SchoolYear,
     Setting,
+    TeachingPlan,
     User,
 )
 from app.models.referential import (

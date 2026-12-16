@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.auth.security import hash_password
+from app.services import plans
 from app.tenancy import refs
 from app.tenancy import settings as st
 from app.tenancy.permissions import grant
@@ -202,6 +203,7 @@ def create_course(db: Session, inst: m.Institution, group: m.Group, discipline: 
         db.add(m.CoursePack(course_id=crs.id, pack_id=pack.id, pack_version=pack.version))
     db.add(m.LearningSession(course_id=crs.id, code="S1", label="Séance 1", date=date.today()))
     db.flush()
+    plans.ensure_plan(db, crs)
     return crs
 
 
