@@ -1,4 +1,4 @@
-// Généré depuis les tables de traduction ; langue source. Ajouter une clé ici, puis dans en.ts (obligatoire).
+// Langue source de l'interface. Ajouter une clé ici, puis dans en.ts (obligatoire, vérifié à la compilation) et, si possible, ar.ts.
 export const fr = {
   "common.loading": "Chargement…",
   "common.save": "Enregistrer",
