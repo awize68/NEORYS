@@ -19,6 +19,7 @@ interface CourseCard {
   students: number;
   chapters: Chapter[];
   teacher?: string | null;
+  level: { code: string; label: string; order: number } | null;
 }
 interface HomeOut { role: string; classes?: CourseCard[]; subjects?: CourseCard[] }
 
@@ -40,29 +41,52 @@ export function MyClasses() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Mes classes</h1>
-        <p className="text-sm text-slate-500">Une carte par classe et par matière. Ouvrez-la pour organiser vos chapitres.</p>
+        <p className="text-sm text-slate-500">Vos niveaux, et dans chaque niveau le dossier de votre matière. Ouvrez une classe pour organiser ses chapitres.</p>
       </div>
       {classes.length === 0 && <p className="text-sm text-slate-500">Aucune classe ne vous est encore attribuée. Votre responsable d'établissement vous l'affecte dans « Mon établissement ».</p>}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {classes.map((c) => {
-          const n = (s: Status) => c.chapters.filter((x) => x.status === s).length;
-          return (
-            <Link key={c.code} to={`/mes-classes/${c.code}`} className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300 hover:shadow">
-              <div className="text-xs uppercase tracking-wide text-slate-500">{c.subject.label}</div>
-              <div className="mt-1 text-lg font-semibold text-slate-900">{c.group?.label ?? c.label}</div>
-              <div className="text-sm text-slate-500">{c.group?.level ? `${c.group.level} · ` : ""}{c.students} élève{c.students > 1 ? "s" : ""}</div>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span className="text-slate-600">{c.chapters.length} chapitre{c.chapters.length > 1 ? "s" : ""}</span>
-                {n("published") > 0 && <span className="text-emerald-700">{n("published")} publié{n("published") > 1 ? "s" : ""}</span>}
-                {n("to_validate") > 0 && <span className="text-amber-700">{n("to_validate")} à valider</span>}
-                {n("draft") > 0 && <span className="text-slate-500">{n("draft")} brouillon{n("draft") > 1 ? "s" : ""}</span>}
+      {levelsOf(classes).map(([lv, items]) => (
+        <section key={lv.code} className="space-y-2">
+          <h2 className="text-lg font-semibold text-slate-800">{lv.label}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {subjectsOf(items).map(([subject, cs]) => (
+              <div key={subject} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2 text-base font-semibold text-slate-900"><span aria-hidden>📁</span>{subject}</div>
+                <ul className="mt-2 space-y-1">
+                  {cs.map((c) => {
+                    const pub = c.chapters.filter((x) => x.status === "published").length;
+                    return (
+                      <li key={c.code}>
+                        <Link to={`/mes-classes/${c.code}`} className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-brand-50">
+                          <span className="font-medium text-brand-800">{c.group?.label ?? c.label}</span>
+                          <span className="text-xs text-slate-500">{c.students} élèves · {pub}/{c.chapters.length} publiés</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-            </Link>
-          );
-        })}
-      </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
+}
+
+const NO_LEVEL = { code: "", label: "Autres classes", order: 1e9 };
+function levelsOf(cards: CourseCard[]): [NonNullable<CourseCard["level"]>, CourseCard[]][] {
+  const by = new Map<string, [NonNullable<CourseCard["level"]>, CourseCard[]]>();
+  for (const c of cards) {
+    const lv = c.level ?? NO_LEVEL;
+    if (!by.has(lv.code)) by.set(lv.code, [lv, []]);
+    by.get(lv.code)![1].push(c);
+  }
+  return [...by.values()].sort((x, y) => x[0].order - y[0].order);
+}
+function subjectsOf(cards: CourseCard[]): [string, CourseCard[]][] {
+  const by = new Map<string, CourseCard[]>();
+  for (const c of cards) by.set(c.subject.label, [...(by.get(c.subject.label) ?? []), c]);
+  return [...by.entries()];
 }
 
 interface ChaptersOut { course: CourseCard; chapters: Chapter[]; available: { code: string; title: string }[] }
@@ -160,7 +184,7 @@ export function StudentHome() {
   const subjects = q.data?.subjects ?? [];
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Bonjour !</h1>
+      <h1 className="text-2xl font-semibold text-slate-900">Ma classe</h1>
       {next.data && next.data.kind !== "done" && (
         <div className="rounded-xl border border-brand-200 bg-brand-50 p-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-brand-700">Ta prochaine étape</div>
@@ -170,24 +194,45 @@ export function StudentHome() {
         </div>
       )}
       {subjects.length === 0 && <p className="text-sm text-slate-500">Tu n'es inscrit dans aucune classe pour l'instant.</p>}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {subjects.map((s) => (
-          <Card key={s.code} title={s.subject.label}>
-            <p className="mb-2 text-xs text-slate-500">{s.group?.label}{s.teacher ? ` · ${s.teacher}` : ""}</p>
-            {s.chapters.length === 0 ? (
-              <p className="text-sm text-slate-500">Ton professeur n'a pas encore publié de chapitre.</p>
-            ) : (
-              <ul className="space-y-1">
-                {s.chapters.map((ch) => (
-                  <li key={ch.code}>
-                    <Link to={`/moi/cours/${s.code}/chapitres/${ch.code}`} className="block rounded-md px-2 py-1.5 text-sm text-brand-800 hover:bg-brand-50">{ch.title} →</Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <Link key={s.code} to={`/moi/dossiers/${s.code}`} className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-4 text-center shadow-sm hover:border-brand-300 hover:shadow">
+            <span className="text-4xl" aria-hidden>📁</span>
+            <span className="mt-2 font-semibold text-slate-900">{s.subject.label}</span>
+            <span className="text-xs text-slate-500">{s.chapters.length} chapitre{s.chapters.length > 1 ? "s" : ""}</span>
+          </Link>
         ))}
       </div>
+    </div>
+  );
+}
+
+export function StudentFolder() {
+  const { courseCode } = useParams();
+  const q = useHome();
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const s = q.data?.subjects?.find((x) => x.code === courseCode);
+  if (!s) return <p className="text-sm text-slate-500">Dossier introuvable.</p>;
+  return (
+    <div className="space-y-4">
+      <Link to="/moi" className="text-sm text-brand-700 hover:underline">← Ma classe</Link>
+      <h1 className="text-2xl font-semibold text-slate-900">📁 {s.subject.label}</h1>
+      <p className="text-sm text-slate-500">{s.group?.label}{s.teacher ? ` · ${s.teacher}` : ""}</p>
+      {s.chapters.length === 0 ? (
+        <p className="text-sm text-slate-500">Ton professeur n'a pas encore publié de chapitre dans ce dossier.</p>
+      ) : (
+        <ol className="space-y-2">
+          {s.chapters.map((ch, i) => (
+            <li key={ch.code}>
+              <Link to={`/moi/cours/${s.code}/chapitres/${ch.code}`} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-brand-300">
+                <span className="text-sm text-slate-400">{i + 1}.</span>
+                <span className="font-medium text-brand-800">{ch.title}</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -205,7 +250,7 @@ export function StudentChapter() {
   const ch = prog.data?.chapters.find((c) => c.chapter.code === packCode && c.course.code === courseCode);
   return (
     <div className="space-y-4">
-      <Link to="/moi" className="text-sm text-brand-700 hover:underline print:hidden">← Mes matières</Link>
+      <Link to={`/moi/dossiers/${courseCode}`} className="text-sm text-brand-700 hover:underline print:hidden">← Le dossier</Link>
       <div role="tablist" className="flex flex-wrap gap-1 border-b border-slate-200 print:hidden">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} type="button" onClick={() => setTab(t.id)}

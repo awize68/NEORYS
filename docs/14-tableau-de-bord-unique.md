@@ -22,3 +22,14 @@ Règles :
 
 Limite connue : créer un chapitre entièrement nouveau à partir d'un document demande de produire un nouveau pack
 (contenus, plus tard) ; aujourd'hui le dépôt enrichit les chapitres existants.
+
+## Niveaux et dossiers (retour de Hafid sur S2)
+
+- **Le responsable** définit les **niveaux** de l'année et, pour chacun, ses **matières** (réglage
+  `levels.catalog`, écran « Mon établissement »). Il affecte chaque **classe (cohorte)** à un niveau : la classe
+  reçoit alors un **dossier par matière** du niveau (un dossier = un enseignement classe × matière). Ajouter une
+  matière à un niveau crée le dossier dans toutes ses classes ; un dossier n'est jamais supprimé automatiquement.
+  Il confie chaque dossier à un enseignant.
+- **L'enseignant** voit d'abord ses **niveaux**, puis dans chaque niveau le **dossier de sa matière** avec ses
+  classes ; il gère seul les chapitres de son dossier (brouillon, à valider, publié, ordre).
+- **L'élève** : menu **Ma classe** avec un dossier par matière ; en ouvrant un dossier, les chapitres publiés.

@@ -46,7 +46,7 @@ export default function Layout() {
   const links: { to: string; label: string; badge?: number }[] = [];
   const tools: { to: string; label: string }[] = [];
   if (user.role === "student") {
-    links.push({ to: "/moi", label: "Accueil" });
+    links.push({ to: "/moi", label: "Ma classe" });
     links.push({ to: "/moi/parcours", label: "Mon parcours" });
     links.push({ to: "/essai", label: "M'exercer" });
   } else {

@@ -45,12 +45,22 @@ def _chapters(db: Session, course: m.Course, published_only: bool = False) -> li
              "published_at": cp.published_at} for cp, p in rows if not published_only or cp.status == "published"]
 
 
+def _level(db: Session, c: m.Course, g: m.Group | None) -> dict | None:
+    if g is None or not g.level:
+        return None
+    cat = st.resolve(db, "levels.catalog", c.institution_id).value or []
+    i = next((k for k, x in enumerate(cat) if x["code"] == g.level), None)
+    return {"code": g.level, "label": cat[i]["label"] if i is not None else g.level,
+            "order": i if i is not None else len(cat)}
+
+
 def _course_card(db: Session, c: m.Course) -> dict:
     g = db.get(m.Group, c.group_id) if c.group_id else None
     students = db.scalar(select(func.count()).select_from(m.GroupMember).where(m.GroupMember.group_id == c.group_id)) \
         if g else 0
     return {"code": c.code, "label": c.label, "subject": {"code": c.discipline, "label": _subject_label(db, c)},
-            "group": {"label": g.label, "level": g.level} if g else None, "students": students}
+            "group": {"label": g.label, "level": g.level} if g else None, "students": students,
+            "level": _level(db, c, g)}
 
 
 @router.get("/home")

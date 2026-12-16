@@ -124,6 +124,7 @@ def create_group(db: Session, inst: m.Institution, label: str, level: str | None
                 label=label, level=(level or "").strip() or None, school_year_id=year.id if year else None)
     db.add(g)
     db.flush()
+    sync_folders(db, inst, g)
     return g
 
 
@@ -131,6 +132,48 @@ def subjects(db: Session, inst: m.Institution) -> list[dict]:
     cat = st.resolve(db, "subjects.catalog", inst.id).value or []
     enabled = st.resolve(db, "subjects.enabled", inst.id).value
     return [s for s in cat if enabled is None or s["code"] in enabled]
+
+
+def levels(db: Session, inst: m.Institution) -> list[dict]:
+    return st.resolve(db, "levels.catalog", inst.id).value or []
+
+
+def set_levels(db: Session, inst: m.Institution, catalog: list[dict], by: m.User | None = None) -> list[dict]:
+    """Enregistre les niveaux et leurs matières, puis crée les dossiers manquants des classes concernées."""
+    known = {s["code"] for s in subjects(db, inst)}
+    clean, seen = [], set()
+    for lv in catalog:
+        code = str(lv.get("code", "")).strip()
+        if not code or code in seen:
+            continue
+        seen.add(code)
+        subs = [x for x in lv.get("subjects", []) if x in known]
+        clean.append({"code": code, "label": str(lv.get("label") or code).strip(), "subjects": subs})
+    try:
+        st.put(db, "institution", str(inst.id), "levels.catalog", clean, by=by.id if by else None)
+    except st.SettingError as exc:
+        raise AdminError(str(exc)) from exc
+    for g in db.scalars(select(m.Group).where(m.Group.institution_id == inst.id, m.Group.level.is_not(None))):
+        sync_folders(db, inst, g)
+    return clean
+
+
+def sync_folders(db: Session, inst: m.Institution, group: m.Group) -> list[m.Course]:
+    """Un dossier (enseignement) par matière du niveau de la classe. N'ajoute que ce qui manque ; ne supprime
+    jamais un dossier (il peut contenir des chapitres et des traces d'élèves)."""
+    lv = next((x for x in levels(db, inst) if x["code"] == group.level), None)
+    if lv is None:
+        return []
+    have = set(db.scalars(select(m.Course.discipline).where(m.Course.group_id == group.id)))
+    return [create_course(db, inst, group, s, []) for s in lv["subjects"] if s not in have]
+
+
+def assign_level(db: Session, inst: m.Institution, group: m.Group, level: str | None) -> list[m.Course]:
+    if level and level not in {x["code"] for x in levels(db, inst)}:
+        raise AdminError(f"Niveau inconnu : {level}")
+    group.level = level or None
+    db.flush()
+    return sync_folders(db, inst, group)
 
 
 def create_course(db: Session, inst: m.Institution, group: m.Group, discipline: str,
@@ -198,6 +241,7 @@ def overview(db: Session, inst: m.Institution) -> dict:
                     "school_year_id": str(g.school_year_id) if g.school_year_id else None,
                     "students": counts.get(g.id, 0)} for g in groups],
         "subjects": subjects(db, inst),
+        "levels": levels(db, inst),
         "users": [{"id": str(u.id), "display_name": u.display_name, "username": u.username, "role": u.role,
                    "groups": [str(x) for x in member_of.get(u.id, [])]} for u in users],
         "courses": [{"id": str(c.id), "code": c.code, "label": c.label, "discipline": c.discipline,

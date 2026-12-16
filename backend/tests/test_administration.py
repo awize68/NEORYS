@@ -113,3 +113,43 @@ def test_csv_import_creates_accounts_and_classes_then_updates_on_reimport(client
     assert [c["role"] for c in rep3["created"]] == ["teacher", "student"]
     bad = client.post("/api/administration/import", headers=admin, json={"content": "Classe\n6e\n"})
     assert bad.status_code == 422
+
+
+def test_levels_give_each_class_one_folder_per_subject(client):
+    admin = login(client, "admin")
+    client.put("/api/administration/subjects", headers=admin, json={"catalog": [
+        {"code": "mathematiques", "label": "Mathématiques"}, {"code": "svt", "label": "SVT"},
+        {"code": "francais", "label": "Français"}]})
+    r = client.put("/api/administration/levels", headers=admin, json={"catalog": [
+        {"code": "6e", "label": "Sixième", "subjects": ["mathematiques", "svt", "inconnue"]}]})
+    assert r.json()["levels"][0]["subjects"] == ["mathematiques", "svt"]
+    g = client.post("/api/administration/groups", headers=admin, json={"label": "6e Z", "level": "6e"}).json()
+
+    def folders():
+        ov = client.get("/api/administration", headers=admin).json()
+        return sorted(c["discipline"] for c in ov["courses"] if c["group_id"] == g["id"])
+
+    assert folders() == ["mathematiques", "svt"]
+    # Une matière ajoutée au niveau : le dossier arrive dans les classes existantes, sans doublon.
+    client.put("/api/administration/levels", headers=admin, json={"catalog": [
+        {"code": "6e", "label": "Sixième", "subjects": ["mathematiques", "svt", "francais"]},
+        {"code": "5e", "label": "Cinquième", "subjects": ["mathematiques"]}]})
+    assert folders() == ["francais", "mathematiques", "svt"]
+    # Une cohorte sans niveau, affectée ensuite.
+    g2 = client.post("/api/administration/groups", headers=admin, json={"label": "5e Z"}).json()
+    r = client.put(f"/api/administration/groups/{g2['id']}/level", headers=admin, json={"level": "5e"})
+    assert r.json()["folders_created"] == ["Mathématiques — 5e Z"]
+    assert client.put(f"/api/administration/groups/{g2['id']}/level", headers=admin,
+                      json={"level": "CP"}).status_code == 422
+    # L'élève voit ses dossiers ; l'enseignant affecté voit son dossier sous le bon niveau.
+    s = client.post("/api/administration/users", headers=admin,
+                    json={"display_name": "Lina Haddad", "role": "student", "group_id": g["id"]}).json()
+    t = client.post("/api/administration/users", headers=admin,
+                    json={"display_name": "Omar Saidi", "role": "teacher"}).json()
+    svt = next(c for c in client.get("/api/administration", headers=admin).json()["courses"]
+               if c["group_id"] == g["id"] and c["discipline"] == "svt")
+    client.put(f"/api/administration/courses/{svt['id']}/teachers", headers=admin, json={"teacher_ids": [t["user_id"]]})
+    home = client.get("/api/home", headers=login(client, s["username"], s["code"])).json()
+    assert sorted(x["subject"]["label"] for x in home["subjects"]) == ["Français", "Mathématiques", "SVT"]
+    card = client.get("/api/home", headers=login(client, t["username"], t["code"])).json()["classes"][0]
+    assert card["level"]["label"] == "Sixième" and card["subject"]["label"] == "SVT"

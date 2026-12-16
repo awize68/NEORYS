@@ -11,6 +11,7 @@ interface Overview {
   years: { id: string; code: string; label: string; status: string }[];
   groups: { id: string; label: string; level: string | null; school_year_id: string | null; students: number }[];
   subjects: { code: string; label: string }[];
+  levels: { code: string; label: string; subjects: string[] }[];
   users: { id: string; display_name: string; username: string; role: string; groups: string[] }[];
   courses: { id: string; code: string; label: string; discipline: string; group_id: string | null; teacher_ids: string[] }[];
   settings: Record<string, { value: unknown; source: string; locked: boolean }>;
@@ -48,7 +49,10 @@ export default function SchoolAdmin() {
       <div className="grid gap-6 lg:grid-cols-2 print:hidden">
         <Years d={d} onDone={refresh} />
         <Subjects d={d} onDone={refresh} />
+        <Levels d={d} onDone={refresh} />
         <Groups d={d} onDone={refresh} />
+      </div>
+      <div className="print:hidden">
         <Courses d={d} onDone={refresh} />
       </div>
       <div className="print:hidden">
@@ -108,10 +112,20 @@ function Subjects({ d, onDone }: { d: Overview; onDone: () => void }) {
   );
 }
 
+function LevelSelect({ d, value, onChange }: { d: Overview; value: string; onChange: (v: string) => void }) {
+  return (
+    <select className={input} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Niveau…</option>
+      {d.levels.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+    </select>
+  );
+}
+
 function Groups({ d, onDone }: { d: Overview; onDone: () => void }) {
   const [label, setLabel] = useState("");
   const [level, setLevel] = useState("");
   const m = useMutation({ mutationFn: () => post("/api/administration/groups", { label, level: level || null }), onSuccess: () => { setLabel(""); setLevel(""); onDone(); } });
+  const setGroupLevel = useMutation({ mutationFn: ({ id, lv }: { id: string; lv: string }) => post(`/api/administration/groups/${id}/level`, { level: lv || null }, "PUT"), onSuccess: onDone });
   return (
     <Card title="Classes">
       <table className="mb-3 w-full text-sm">
@@ -119,7 +133,7 @@ function Groups({ d, onDone }: { d: Overview; onDone: () => void }) {
           {d.groups.map((g) => (
             <tr key={g.id} className="border-t border-slate-100">
               <td className="py-1">{g.label}</td>
-              <td className="py-1 text-slate-500">{g.level ?? ""}</td>
+              <td className="py-1"><LevelSelect d={d} value={g.level ?? ""} onChange={(lv) => setGroupLevel.mutate({ id: g.id, lv })} /></td>
               <td className="py-1 text-right text-slate-500">{g.students} élève{g.students > 1 ? "s" : ""}</td>
             </tr>
           ))}
@@ -127,10 +141,46 @@ function Groups({ d, onDone }: { d: Overview; onDone: () => void }) {
       </table>
       <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
         <input className={input} placeholder="Nom (ex. 6e B)" value={label} onChange={(e) => setLabel(e.target.value)} />
-        <input className={`${input} w-28`} placeholder="Niveau" value={level} onChange={(e) => setLevel(e.target.value)} />
+        <LevelSelect d={d} value={level} onChange={setLevel} />
         <button className={btn} disabled={!label.trim() || m.isPending}>Créer la classe</button>
       </form>
-      {m.error && <ErrorBox error={m.error} />}
+      <p className="mt-1 text-xs text-slate-500">Une classe affectée à un niveau reçoit un dossier par matière de ce niveau.</p>
+      {(m.error || setGroupLevel.error) && <ErrorBox error={m.error ?? setGroupLevel.error} />}
+    </Card>
+  );
+}
+
+function Levels({ d, onDone }: { d: Overview; onDone: () => void }) {
+  const [draft, setDraft] = useState(d.levels);
+  const [label, setLabel] = useState("");
+  useEffect(() => setDraft(d.levels), [d.levels]);
+  const save = useMutation({ mutationFn: (catalog: Overview["levels"]) => post("/api/administration/levels", { catalog }, "PUT"), onSuccess: onDone });
+  const toggle = (code: string, subj: string) =>
+    setDraft(draft.map((l) => (l.code !== code ? l : { ...l, subjects: l.subjects.includes(subj) ? l.subjects.filter((x) => x !== subj) : [...l.subjects, subj] })));
+  return (
+    <Card title="Niveaux et matières de chaque niveau">
+      <div className="space-y-3">
+        {draft.map((l) => (
+          <div key={l.code} className="rounded-md border border-slate-200 p-2">
+            <div className="mb-1 text-sm font-medium">{l.label}</div>
+            <div className="flex flex-wrap gap-3 text-sm">
+              {d.subjects.map((s) => (
+                <label key={s.code} className="inline-flex items-center gap-1">
+                  <input type="checkbox" checked={l.subjects.includes(s.code)} onChange={() => toggle(l.code, s.code)} />
+                  {s.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input className={input} placeholder="Nouveau niveau (ex. 6e)" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <button type="button" className={btn2} disabled={!label.trim()} onClick={() => { setDraft([...draft, { code: label.trim(), label: label.trim(), subjects: [] }]); setLabel(""); }}>Ajouter le niveau</button>
+        <button type="button" className={btn} disabled={save.isPending} onClick={() => save.mutate(draft)}>Enregistrer</button>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">En enregistrant, chaque classe reçoit les dossiers manquants. Un dossier n'est jamais supprimé : il peut contenir des chapitres et le travail des élèves.</p>
+      {save.error && <ErrorBox error={save.error} />}
     </Card>
   );
 }
@@ -142,11 +192,31 @@ function Courses({ d, onDone }: { d: Overview; onDone: () => void }) {
   const [subject, setSubject] = useState("");
   const [tids, setTids] = useState<string[]>([]);
   const m = useMutation({ mutationFn: () => post("/api/administration/courses", { group_id: group, discipline: subject, teacher_ids: tids }), onSuccess: () => { setTids([]); onDone(); } });
+  const assign = useMutation({ mutationFn: ({ id, t }: { id: string; t: string }) => post(`/api/administration/courses/${id}/teachers`, { teacher_ids: t ? [t] : [] }, "PUT"), onSuccess: onDone });
   return (
-    <Card title="Enseignements (classe × matière × enseignants)">
-      <ul className="mb-3 space-y-1 text-sm">
-        {d.courses.map((c) => <li key={c.id}>{c.label} <span className="text-slate-500">— {c.teacher_ids.map(name).join(", ") || "sans enseignant"}</span></li>)}
-      </ul>
+    <Card title="Dossiers des classes et enseignants">
+      <p className="mb-3 text-xs text-slate-500">Chaque dossier (classe × matière) est confié à un enseignant, qui y gère ensuite ses chapitres.</p>
+      <div className="mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {d.groups.map((g) => {
+          const folders = d.courses.filter((c) => c.group_id === g.id);
+          if (folders.length === 0) return null;
+          return (
+            <div key={g.id} className="rounded-md border border-slate-200 p-2">
+              <div className="mb-1 text-sm font-medium">{g.label}</div>
+              {folders.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 py-0.5 text-sm">
+                  <span>📁 {d.subjects.find((s) => s.code === c.discipline)?.label ?? c.discipline}</span>
+                  <select className={`${input} py-0.5`} value={c.teacher_ids[0] ?? ""} onChange={(e) => assign.mutate({ id: c.id, t: e.target.value })} title={c.teacher_ids.map(name).join(", ")}>
+                    <option value="">Sans enseignant</option>
+                    {teachers.map((t) => <option key={t.id} value={t.id}>{t.display_name}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mb-2 text-sm font-medium text-slate-700">Ajouter un dossier à une classe</p>
       <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
         <div className="flex flex-wrap gap-2">
           <select className={input} value={group} onChange={(e) => setGroup(e.target.value)}>
@@ -166,9 +236,9 @@ function Courses({ d, onDone }: { d: Overview; onDone: () => void }) {
             </label>
           ))}
         </div>
-        <button className={btn} disabled={!group || !subject || m.isPending}>Créer l'enseignement</button>
+        <button className={btn} disabled={!group || !subject || m.isPending}>Créer le dossier</button>
       </form>
-      {m.error && <ErrorBox error={m.error} />}
+      {(m.error || assign.error) && <ErrorBox error={m.error ?? assign.error} />}
     </Card>
   );
 }

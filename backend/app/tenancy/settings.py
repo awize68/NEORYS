@@ -38,6 +38,8 @@ REGISTRY: dict[str, SettingDef] = {
         {"code": "histoire-geographie", "label": "Histoire-géographie"},
         {"code": "informatique", "label": "Informatique"},
     ], "Catalogue des matières (code, libellé) ; remplacé par le pack pays ou l'établissement."),
+    "levels.catalog": SettingDef([], "Niveaux de l'établissement, dans l'ordre, avec leurs matières "
+                                 "[{code, label, subjects}] ; une classe d'un niveau reçoit un dossier par matière."),
     "subjects.enabled": SettingDef(None, "Matières ouvertes (None : toutes celles du catalogue)."),
     "levels.enabled": SettingDef(None, "Niveaux ouverts (None : tous ceux du pack pays)."),
     "teacher_advice.threshold": SettingDef(0.4, "Part de la classe à partir de laquelle un conseil est proposé."),

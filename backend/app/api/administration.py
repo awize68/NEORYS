@@ -134,6 +134,32 @@ def set_subjects(body: SubjectsIn, institution_id: uuid.UUID | None = Inst, db: 
     return {"subjects": cat}
 
 
+class LevelsIn(BaseModel):
+    catalog: list[dict]
+
+
+@router.put("/levels")
+def set_levels(body: LevelsIn, institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_db),
+               user: m.User = Depends(current_user)):
+    """Niveaux de l'année et matières de chaque niveau ; les classes de ces niveaux reçoivent leurs dossiers."""
+    inst = _inst(db, user, "settings.manage", institution_id)
+    return {"levels": _run(db, adm.set_levels, db, inst, body.catalog, user)}
+
+
+class LevelIn(BaseModel):
+    level: str | None
+
+
+@router.put("/groups/{group_id}/level")
+def set_group_level(group_id: uuid.UUID, body: LevelIn, institution_id: uuid.UUID | None = Inst,
+                    db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Affecte la classe (cohorte) à un niveau : elle reçoit un dossier par matière de ce niveau."""
+    inst = _inst(db, user, "classes.manage", institution_id)
+    g = _get(db, m.Group, group_id, inst)
+    created = _run(db, adm.assign_level, db, inst, g, body.level)
+    return {"folders_created": [c.label for c in created]}
+
+
 class AccountIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=200)
     role: str = "student"
