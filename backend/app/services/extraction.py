@@ -81,12 +81,15 @@ def import_resource(db: Session, course: m.Course, filename: str, data: bytes, u
     if len(data) > s.max_upload_mb * 1024 * 1024:
         raise DocumentUnreadable(f"Fichier trop volumineux (plus de {s.max_upload_mb} Mo)")
     checksum = hashlib.sha256(data).hexdigest()
-    same = db.scalar(select(m.Resource).where(m.Resource.course_id == course.id, m.Resource.checksum == checksum))
+    from app.services.plans import resources_of
+
+    # Documents de la classe ou partagés avec elle : le même fichier n'est jamais déposé deux fois.
+    same = db.scalar(select(m.Resource).where(resources_of(course), m.Resource.checksum == checksum).limit(1))
     if same is not None:
         return ImportResult(same, False)
 
     # Versionnement : même nom de fichier dans le même cours = nouvelle version du même document.
-    prev = db.scalar(select(m.Resource).where(m.Resource.course_id == course.id,
+    prev = db.scalar(select(m.Resource).where(resources_of(course),
                                               func.lower(m.Resource.original_filename) == filename.lower())
                      .order_by(m.Resource.version.desc()).limit(1))
     lineage = prev.lineage_id if prev and prev.lineage_id else uuid.uuid4()

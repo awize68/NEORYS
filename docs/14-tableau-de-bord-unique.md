@@ -54,5 +54,13 @@ classes par niveau. Ses dossiers vivent donc au niveau **niveau × matière**, p
 - API : `GET /api/courses/{code}/chapters` (progression, classes, état par classe), `POST .../chapters {pack, section?}`,
   `POST .../sections {title}`, `PATCH .../sections/{id} {title?, move?}`, `DELETE .../sections/{id}`,
   `PATCH .../chapters/{pack} {status?, classes?, section?, move?}`.
-- Migrations 0015 (sous-dossiers) et 0016 (progressions, reprise des données : sous-dossiers de même nom fusionnés,
+- **Documents partagés, sans copie** (`resource_course`) : un document est déposé une fois ; « Pour quelles classes ? »
+  propose toutes les classes de la progression, cochées par défaut. Il sert ensuite les classes choisies : liste des
+  documents, éléments « À valider », sources du tuteur. `PUT .../resources/{id}/classes` change le choix. Le même
+  fichier déposé depuis une autre classe n'est pas dupliqué. Une classe qui rejoint la progression reçoit ses documents.
+- **Publication** : « Publier… » demande « Pour quelles classes ? » (toutes cochées) ; une pastille par classe publie
+  ou retire pour cette classe seule. Les sous-dossiers servent toutes les classes ; une classe ne voit un sous-dossier
+  que s'il contient un chapitre publié pour elle.
+- Migrations 0015 (sous-dossiers), 0017 (documents partagés, reprise : chaque document existant sert toutes les classes
+  de sa progression) et 0016 (progressions, reprise des données : sous-dossiers de même nom fusionnés,
   retour arrière testé).

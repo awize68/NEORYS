@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill } from "../components/ui";
 import { api, type ResourceList, type ResourceOut } from "../lib/api";
 import { RESOURCE_STATUS } from "../lib/labels";
+import { t } from "../i18n";
 
 /** Module 2 — liste des ressources du cours et import d'un document (PDF, DOCX). */
 export default function ResourcesPage() {
@@ -23,11 +24,16 @@ export default function ResourcesPage() {
     if (!extracting) void qc.invalidateQueries({ queryKey: ["review-queue"] });
   }, [extracting, qc]);
   const [notice, setNotice] = useState<string | null>(null);
+  // « Pour quelles classes ? » : toutes les classes de la progression cochées par défaut (aucune copie).
+  const [unchecked, setUnchecked] = useState<string[]>([]);
+  const planClasses = q.data?.classes ?? [];
+  const chosen = planClasses.filter((c) => !unchecked.includes(c.code)).map((c) => c.code);
 
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
+      if (planClasses.length > 1) fd.append("classes", chosen.join(","));
       return api<{ created: boolean; resource: ResourceOut }>(`/api/courses/${courseCode}/resources`, {
         method: "POST",
         body: fd,
@@ -86,9 +92,22 @@ export default function ResourcesPage() {
               e.target.value = "";
             }}
           />
+          {planClasses.length > 1 && (
+            <fieldset className="flex flex-wrap items-center gap-2 text-sm">
+              <legend className="sr-only">{t("share.forWhich")}</legend>
+              <span className="text-slate-600">{t("share.forWhich")}</span>
+              {planClasses.map((c) => (
+                <label key={c.code} className="inline-flex items-center gap-1">
+                  <input type="checkbox" checked={!unchecked.includes(c.code)}
+                    onChange={(e) => setUnchecked(e.target.checked ? unchecked.filter((x) => x !== c.code) : [...unchecked, c.code])} />
+                  {c.label}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <button
             type="button"
-            disabled={upload.isPending}
+            disabled={upload.isPending || (planClasses.length > 1 && chosen.length === 0)}
             onClick={() => fileRef.current?.click()}
             className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
@@ -132,6 +151,9 @@ export default function ResourcesPage() {
                         {r.filename} · {r.mime_type.includes("pdf") ? "PDF" : r.mime_type.includes("word") ? "Word" : r.mime_type.includes("presentation") ? "PowerPoint" : "Markdown"}
                         {r.size_bytes ? ` · ${Math.round(r.size_bytes / 1024)} ko` : ""}
                       </div>
+                      {planClasses.length > 1 && r.classes && (
+                        <div className="text-xs text-slate-500">{t("share.classes", { classes: r.classes.map((c) => c.label).join(", ") })}</div>
+                      )}
                       {r.error && <div className="mt-1 text-xs text-rose-600">{r.error}</div>}
                     </td>
                     <td className="py-2">v{r.version}</td>

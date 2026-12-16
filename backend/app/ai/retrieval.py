@@ -58,7 +58,9 @@ def scope_resources(db: Session, pack_row: m.ChapterPack, course: m.Course | Non
     """Ressources consultables : cours de référence du pack + ressources validées du cours."""
     cond = [m.Resource.code == f"{pack_row.code}:course"]
     if course is not None:
-        cond.append((m.Resource.course_id == course.id) & (m.Resource.processing_status == "validated"))
+        from app.services.plans import resources_of
+
+        cond.append(resources_of(course) & (m.Resource.processing_status == "validated"))
     return list(db.scalars(select(m.Resource).where(or_(*cond))))
 
 

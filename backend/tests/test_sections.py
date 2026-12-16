@@ -74,3 +74,28 @@ def test_classes_of_the_same_level_share_the_teachers_folders_and_publish_separa
     # « Mes classes » : les deux classes pointent vers la même progression.
     cards = client.get("/api/home", headers=prof).json()["classes"]
     assert len({x["plan"]["id"] for x in cards if x["subject"]["code"] == "mathematiques"}) == 1
+
+
+def test_a_document_is_uploaded_once_for_the_chosen_classes(client):
+    prof = login(client, "martin")
+    other = next(c for c in client.get("/api/home", headers=prof).json()["classes"] if c["code"] != "CRS-MATH-3A")
+    up = lambda name, data, **form: client.post(  # noqa: E731
+        "/api/courses/CRS-MATH-3A/resources", headers=prof, data=form,
+        files={"file": (name, data, "text/markdown")})
+    # Par défaut : toutes les classes de la progression ; le document apparaît aussi en 3e B, sans copie.
+    r = up("partage.md", b"# Cours\n\nUne notion.\n").json()["resource"]
+    assert {c["code"] for c in r["classes"]} == {"CRS-MATH-3A", other["code"]}
+    seen = client.get(f"/api/courses/{other['code']}/resources", headers=prof).json()
+    assert r["id"] in {x["id"] for x in seen["resources"]} and len(seen["classes"]) == 2
+    again = client.post(f"/api/courses/{other['code']}/resources", headers=prof,
+                        files={"file": ("partage.md", b"# Cours\n\nUne notion.\n", "text/markdown")}).json()
+    assert again["created"] is False and again["resource"]["id"] == r["id"]
+    # Seulement pour 3e A : invisible depuis 3e B.
+    r2 = up("seulement-a.md", b"# Autre\n\nTexte.\n", classes="CRS-MATH-3A").json()["resource"]
+    seen = client.get(f"/api/courses/{other['code']}/resources", headers=prof).json()["resources"]
+    assert r2["id"] not in {x["id"] for x in seen}
+    assert up("x.md", b"# X\n", classes="INCONNUE").status_code == 422
+    # Puis partagé avec 3e B après coup.
+    out = client.put(f"/api/courses/CRS-MATH-3A/resources/{r2['id']}/classes", headers=prof,
+                     json={"classes": ["CRS-MATH-3A", other["code"]]}).json()
+    assert len(out["classes"]) == 2

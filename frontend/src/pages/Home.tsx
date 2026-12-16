@@ -131,6 +131,7 @@ export function CourseChapters() {
     onSuccess: () => { setPick(""); done(); },
   });
   const [newSection, setNewSection] = useState("");
+  const [choosing, setChoosing] = useState<{ chapter: string; to: Status; off: string[] } | null>(null);
   const sectionCall = useMutation({
     mutationFn: ({ id, method, body }: { id?: string; method: string; body?: unknown }) =>
       api(`/api/courses/${courseCode}/sections${id ? `/${id}` : ""}`, { method, body: body ? JSON.stringify(body) : undefined }),
@@ -207,8 +208,10 @@ export function CourseChapters() {
                 <button type="button" aria-label={t("home.moveUp")} disabled={i === 0 || busy} onClick={() => patch.mutate({ code: ch.code, body: { move: -1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↑</button>
                 <button type="button" aria-label={t("home.moveDown")} disabled={i === group.chapters.length - 1 || busy} onClick={() => patch.mutate({ code: ch.code, body: { move: 1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↓</button>
                 {next[ch.status] && (
-                  <button type="button" disabled={patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { status: next[ch.status]!.to } })} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-                    {many ? t("plan.forAll", { action: next[ch.status]!.label }) : next[ch.status]!.label}
+                  <button type="button" disabled={patch.isPending}
+                    onClick={() => (many ? setChoosing({ chapter: ch.code, to: next[ch.status]!.to, off: [] }) : patch.mutate({ code: ch.code, body: { status: next[ch.status]!.to } }))}
+                    className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                    {many ? `${next[ch.status]!.label}…` : next[ch.status]!.label}
                   </button>
                 )}
                 {ch.status !== "draft" && (
@@ -217,6 +220,22 @@ export function CourseChapters() {
                   </button>
                 )}
               </div>
+              {choosing?.chapter === ch.code && (
+                <div className="flex w-full flex-wrap items-center gap-3 rounded-md bg-slate-50 px-3 py-2 text-sm">
+                  <span className="text-slate-600">{t("share.forWhich")}</span>
+                  {classes.map((c) => (
+                    <label key={c.code} className="inline-flex items-center gap-1">
+                      <input type="checkbox" checked={!choosing.off.includes(c.code)}
+                        onChange={(e) => setChoosing({ ...choosing, off: e.target.checked ? choosing.off.filter((x) => x !== c.code) : [...choosing.off, c.code] })} />
+                      {c.label}
+                    </label>
+                  ))}
+                  <button type="button" disabled={busy || choosing.off.length === classes.length}
+                    onClick={() => { patch.mutate({ code: ch.code, body: { status: choosing.to, classes: classes.map((c) => c.code).filter((x) => !choosing.off.includes(x)) } }); setChoosing(null); }}
+                    className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">{t("share.confirm")}</button>
+                  <button type="button" onClick={() => setChoosing(null)} className="text-xs text-slate-500 hover:underline">{t("common.cancel")}</button>
+                </div>
+              )}
             </li>
           ))}
             </ol>
@@ -226,7 +245,7 @@ export function CourseChapters() {
         <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (newSection.trim()) sectionCall.mutate({ method: "POST", body: { title: newSection } }); }}>
           <input value={newSection} onChange={(e) => setNewSection(e.target.value)} placeholder={t("folders.newPlaceholder")} className="w-72 rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
           <button disabled={!newSection.trim() || busy} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50">{t("folders.create")}</button>
-          <span className="self-center text-xs text-slate-500">{t("folders.hint")}</span>
+          <span className="self-center text-xs text-slate-500">{t(many ? "folders.hintShared" : "folders.hint")}</span>
         </form>
         {patch.error && <ErrorBox error={patch.error} />}
         <div className="mt-4 border-t border-slate-100 pt-4">

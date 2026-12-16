@@ -77,6 +77,7 @@ from app.models.referential import (
     ReferentialSource,
     Resource,
     ResourceChunk,
+    ResourceCourse,
     RubricCriterion,
     WorkedSolutionStep,
 )

@@ -19,6 +19,7 @@ from app.db import get_db, session_factory
 from app.llm.prompts import PROMPTS
 from app.llm.provider import LlmService, get_provider
 from app.services import extraction as ex
+from app.services import plans
 from app.services.documents import DocumentUnreadable
 
 router = APIRouter(tags=["ressources"])
@@ -37,7 +38,7 @@ def _resource(db: Session, course: m.Course, rid: str) -> m.Resource:
         res = db.get(m.Resource, uuid.UUID(rid))
     except ValueError:
         res = None
-    if res is None or res.course_id != course.id:
+    if res is None or course.id not in {c.id for c in plans.resource_classes(db, res)}:
         raise HTTPException(404, "Ressource inconnue")
     return res
 
@@ -49,7 +50,19 @@ def _resource_out(db: Session, res: m.Resource) -> dict:
             "mime_type": res.mime_type, "version": res.version, "lineage_id": str(res.lineage_id),
             "size_bytes": res.size_bytes, "uploaded_at": res.uploaded_at, "status": res.processing_status,
             "error": res.error_message, "items": dict(counts),
+            "classes": [{"code": c.code, "label": _class_label(db, c)} for c in plans.resource_classes(db, res)],
             "last_run": _run_out(run) if run else None}
+
+
+def _class_label(db: Session, c: m.Course) -> str:
+    g = db.get(m.Group, c.group_id) if c.group_id else None
+    return g.label if g else c.label
+
+
+def _plan_classes(db: Session, user: m.User, course: m.Course) -> list[m.Course]:
+    """Classes de la progression que cet enseignant gère (pour « Pour quelles classes ? »)."""
+    plan = plans.ensure_plan(db, course)
+    return [c for c in plans.plan_courses(db, plan) if c.id == course.id or can_access_course(db, user, c)]
 
 
 def _run_out(run: m.ExtractionRun) -> dict:
@@ -88,27 +101,60 @@ def _llm_info() -> dict:
 @router.get("/api/courses/{course_code}/resources")
 def list_resources(course_code: str, db: Session = Depends(get_db), user: m.User = Depends(teacher)):
     course = _course(db, user, course_code)
-    rows = db.scalars(select(m.Resource).where(m.Resource.course_id == course.id)
+    rows = db.scalars(select(m.Resource).where(plans.resources_of(course))
                       .order_by(m.Resource.uploaded_at.desc()))
-    return {"course": {"code": course.code, "label": course.label},
-            "llm": _llm_info(),
-            "resources": [_resource_out(db, r) for r in rows]}
+    classes = _plan_classes(db, user, course)
+    out = {"course": {"code": course.code, "label": course.label},
+           "classes": [{"code": c.code, "label": _class_label(db, c)} for c in classes],
+           "llm": _llm_info(),
+           "resources": [_resource_out(db, r) for r in rows]}
+    db.commit()
+    return out
 
 
 @router.post("/api/courses/{course_code}/resources", status_code=201)
 async def upload_resource(course_code: str, background: BackgroundTasks, file: UploadFile = File(...),
-                          title: str | None = Form(None), db: Session = Depends(get_db),
-                          user: m.User = Depends(teacher)):
+                          title: str | None = Form(None), classes: str | None = Form(None),
+                          db: Session = Depends(get_db), user: m.User = Depends(teacher)):
+    """Dépose un document une fois, pour les classes choisies (« Pour quelles classes ? ») ; par défaut toutes les
+    classes de la progression de l'enseignant pour ce niveau et cette matière."""
     course = _course(db, user, course_code)
+    targets = _targets(db, user, course, classes.split(",") if classes else None)
     data = await file.read()
     try:
         result = ex.import_resource(db, course, file.filename or "document", data, user, title=title)
     except DocumentUnreadable as exc:
         raise HTTPException(422, str(exc)) from exc
+    plans.share_resource(db, result.resource, targets)
     db.commit()
     if result.created and result.resource.processing_status != "failed":
         background.add_task(_index_job, result.resource.id)
     return {"created": result.created, "resource": _resource_out(db, result.resource)}
+
+
+def _targets(db: Session, user: m.User, course: m.Course, codes: list[str] | None) -> list[m.Course]:
+    allowed = _plan_classes(db, user, course)
+    if codes is None:
+        return allowed
+    chosen = [c for c in allowed if c.code in {x.strip() for x in codes if x.strip()}]
+    if not chosen or len(chosen) != len({x.strip() for x in codes if x.strip()}):
+        raise HTTPException(422, "Choisissez au moins une de vos classes de ce niveau")
+    return chosen
+
+
+class ClassesIn(BaseModel):
+    classes: list[str]
+
+
+@router.put("/api/courses/{course_code}/resources/{resource_id}/classes")
+def set_resource_classes(course_code: str, resource_id: str, body: ClassesIn, db: Session = Depends(get_db),
+                         user: m.User = Depends(teacher)):
+    """Change les classes servies par un document (sans le copier)."""
+    course = _course(db, user, course_code)
+    res = _resource(db, course, resource_id)
+    plans.share_resource(db, res, _targets(db, user, course, body.classes))
+    db.commit()
+    return _resource_out(db, res)
 
 
 def _index_job(resource_id: uuid.UUID) -> None:

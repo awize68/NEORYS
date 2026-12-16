@@ -40,6 +40,12 @@ def ensure_plan(db: Session, course: m.Course) -> m.TeachingPlan:
             db.add(plan)
             db.flush()
         course.plan_id = plan.id
+        # Une classe qui rejoint une progression reçoit aussi ses documents (liens, pas de copie).
+        others = select(m.Course.id).where(m.Course.plan_id == plan.id, m.Course.id != course.id)
+        shared = set(db.scalars(select(m.ResourceCourse.resource_id).where(m.ResourceCourse.course_id.in_(others))))
+        mine = set(db.scalars(select(m.ResourceCourse.resource_id).where(m.ResourceCourse.course_id == course.id)))
+        for rid in shared - mine:
+            db.add(m.ResourceCourse(resource_id=rid, course_id=course.id))
     in_plan = set(db.scalars(select(m.PlanChapter.pack_id).where(m.PlanChapter.plan_id == plan.id)))
     in_course = {cp.pack_id: cp for cp in db.scalars(select(m.CoursePack).where(m.CoursePack.course_id == course.id))}
     last = db.scalar(select(func.max(m.PlanChapter.position)).where(m.PlanChapter.plan_id == plan.id))
@@ -66,3 +72,27 @@ def ordered_chapters(db: Session, course: m.Course):
                    & (m.PlanChapter.plan_id == course.plan_id))
         .where(m.CoursePack.course_id == course.id)
         .order_by(m.PlanChapter.position.nulls_last(), m.ChapterPack.code)).all()
+
+
+# ------------------------------------------------------------------ documents partagés
+def resources_of(course: m.Course):
+    """Condition SQL : documents qui servent cette classe (déposés pour elle ou partagés avec elle)."""
+    linked = select(m.ResourceCourse.resource_id).where(m.ResourceCourse.course_id == course.id)
+    return m.Resource.id.in_(linked) | (m.Resource.course_id == course.id)
+
+
+def resource_classes(db: Session, res: m.Resource) -> list[m.Course]:
+    ids = set(db.scalars(select(m.ResourceCourse.course_id).where(m.ResourceCourse.resource_id == res.id)))
+    if res.course_id:
+        ids.add(res.course_id)
+    return list(db.scalars(select(m.Course).where(m.Course.id.in_(ids)).order_by(m.Course.label))) if ids else []
+
+
+def share_resource(db: Session, res: m.Resource, courses: list[m.Course]) -> None:
+    """Classes servies par le document (remplace la liste). Aucune copie : un seul document, plusieurs liens."""
+    for rc in db.scalars(select(m.ResourceCourse).where(m.ResourceCourse.resource_id == res.id)):
+        db.delete(rc)
+    db.flush()
+    for c in {c.id: c for c in courses}.values():
+        db.add(m.ResourceCourse(resource_id=res.id, course_id=c.id))
+    db.flush()

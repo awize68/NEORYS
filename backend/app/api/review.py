@@ -30,6 +30,7 @@ from app.api.referential import FIELD_LABEL
 from app.auth.deps import can_access_course, require_roles
 from app.db import get_db
 from app.services import extraction as ex
+from app.services import plans
 from app.services import rephrasing as rp
 
 router = APIRouter(prefix="/api/courses/{course_code}/review-queue", tags=["à valider"])
@@ -62,7 +63,7 @@ def _item_review(it: m.ExtractedItem, catalog: dict[str, dict[str, Any]]) -> tup
 def _pending_items(db: Session, course: m.Course) -> list[tuple[m.ExtractedItem, m.Resource]]:
     return list(db.execute(
         select(m.ExtractedItem, m.Resource).join(m.Resource, m.Resource.id == m.ExtractedItem.resource_id)
-        .where(m.Resource.course_id == course.id, m.ExtractedItem.status.in_(("proposed", "to_review")))
+        .where(plans.resources_of(course), m.ExtractedItem.status.in_(("proposed", "to_review")))
         .order_by(m.Resource.uploaded_at, m.ExtractedItem.order)).tuples())
 
 

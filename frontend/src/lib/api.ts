@@ -472,10 +472,14 @@ export interface ResourceOut {
   error: string | null;
   items: Partial<Record<"proposed" | "validated" | "to_review" | "rejected", number>>;
   last_run: ExtractionRunOut | null;
+  /** Classes servies par ce document (déposé une fois, partagé sans copie). */
+  classes?: { code: string; label: string }[];
 }
 
 export interface ResourceList {
   course: { code: string; label: string };
+  /** Classes de la progression de l'enseignant (même niveau, même matière). */
+  classes?: { code: string; label: string }[];
   llm: { provider: string; model: string | null; local: boolean };
   resources: ResourceOut[];
 }

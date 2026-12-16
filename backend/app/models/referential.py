@@ -86,6 +86,16 @@ class Resource(Base, Timestamped):
     size_bytes: Mapped[int | None] = mapped_column(Integer)
 
 
+
+class ResourceCourse(Base):
+    """Classes pour lesquelles un document sert (sources du tuteur, liste des documents, éléments à valider).
+    Un document est déposé UNE fois et partagé : par défaut, avec toutes les classes de la progression."""
+
+    __tablename__ = "resource_course"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resource.id", ondelete="CASCADE"), primary_key=True)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), primary_key=True,
+                                                 index=True)
+
 class ResourceChunk(Base):
     __tablename__ = "resource_chunk"
     __table_args__ = (enum_check("kind", ("heading", "paragraph", "list", "table", "exercise")),
