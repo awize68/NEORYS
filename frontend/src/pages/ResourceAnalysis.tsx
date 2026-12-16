@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill, Tag } from "../components/ui";
 import { api, type ExtractedItemOut, type ExtractionRunOut, type ResourceDetail } from "../lib/api";
 import { EXTRACTION_KIND, EXTRACTION_KIND_ORDER, EXTRACTION_KIND_PLURAL, RESOURCE_STATUS, TABLE_LABEL } from "../lib/labels";
+import { fmtDate, t } from "../i18n";
 
 type Filter = "pending" | "validated" | "rejected" | "all";
 const KIND_TABLE: Record<string, string | null> = {
@@ -53,20 +54,20 @@ export default function ResourceAnalysisPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link to={`/cours/${courseCode}/ressources`} className="text-sm text-brand-700 hover:underline">
-            ← Préparer un chapitre
+            ← {t("res.title")}
           </Link>
           <h1 className="text-2xl font-semibold text-slate-900">{res.title}</h1>
           <p className="text-sm text-slate-500">
-            {res.filename} · version {res.version}
-            {d.versions.length > 1 && ` sur ${d.versions.length}`} · {d.chunks.length} blocs ·{" "}
+            {res.filename} · {t("ana.version", { v: res.version })}
+            {d.versions.length > 1 && ` ${t("ana.ofVersions", { n: d.versions.length })}`} · {t("ana.blocks", { n: d.chunks.length })} ·{" "}
             <Pill cls={st.cls}>{st.label}</Pill>
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
           {run && (
-            <span title={run.llm_call ? `Appel journalisé ${run.llm_call}` : undefined}>
-              Extraction {run.status === "failed" ? "échouée" : "du"} {new Date(run.started_at).toLocaleString("fr-FR")} ·{" "}
-              {run.model ?? run.provider} · prompt {run.prompt}
+            <span title={run.llm_call ? t("ana.loggedCall", { id: run.llm_call }) : undefined}>
+              {t(run.status === "failed" ? "ana.runFailed" : "ana.runOf", { date: fmtDate(run.started_at, { dateStyle: "short", timeStyle: "short" }) })} ·{" "}
+              {run.model ?? run.provider} · {t("ana.prompt", { p: run.prompt })}
             </span>
           )}
           {res.status !== "extracting" && (
@@ -76,11 +77,11 @@ export default function ResourceAnalysisPage() {
               className="rounded-md border border-fuchsia-200 bg-fuchsia-50 px-3 py-1 font-medium text-fuchsia-700 hover:bg-fuchsia-100"
               title={
                 res.status === "extracted" || res.status === "validated"
-                  ? "Nouvelle extraction : les propositions encore en attente sont écartées, les décisions prises sont conservées"
+                  ? t("ana.rerunTitle")
                   : undefined
               }
             >
-              {res.status === "pending" ? "Lancer l'analyse IA" : "Relancer l'analyse IA"}
+              {res.status === "pending" ? t("res.run") : t("res.rerun")}
             </button>
           )}
         </div>
@@ -91,12 +92,12 @@ export default function ResourceAnalysisPage() {
       {res.status === "extracting" && <ExtractionProgress run={run} />}
       {run && run.status === "succeeded" && run.error && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Extraction partielle : {run.error}
+          {t("ana.partial", { e: run.error })}
         </p>
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Document source" className="lg:sticky lg:top-20 lg:self-start">
+        <Card title={t("ana.source")} className="lg:sticky lg:top-20 lg:self-start">
           <DocumentView
             chunks={d.chunks}
             items={d.items}
@@ -114,10 +115,10 @@ export default function ResourceAnalysisPage() {
             <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm">
               {(
                 [
-                  ["pending", `À valider (${pending})`],
-                  ["validated", `Validés (${d.items.filter((i) => i.status === "validated").length})`],
-                  ["rejected", `Rejetés (${d.items.filter((i) => i.status === "rejected").length})`],
-                  ["all", `Tous (${d.items.length})`],
+                  ["pending", t("ana.fPending", { n: pending })],
+                  ["validated", t("ana.fValidated", { n: d.items.filter((i) => i.status === "validated").length })],
+                  ["rejected", t("ana.fRejected", { n: d.items.filter((i) => i.status === "rejected").length })],
+                  ["all", t("ana.fAll", { n: d.items.length })],
                 ] as [Filter, string][]
               ).map(([f, label]) => (
                 <button
@@ -132,7 +133,7 @@ export default function ResourceAnalysisPage() {
             </div>
             {anchor && (
               <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setAnchor(null)}>
-                Bloc {anchor} seulement · tout afficher
+                {t("ana.onlyBlock", { a: anchor })}
               </button>
             )}
           </div>
@@ -160,13 +161,13 @@ function Legend() {
   return (
     <div className="flex flex-wrap gap-3 text-xs text-slate-500">
       <span className="inline-flex items-center gap-1">
-        <span className="h-3 w-3 rounded border-2 border-dashed border-fuchsia-300 bg-fuchsia-50/40" /> Proposé par l'IA, en attente
+        <span className="h-3 w-3 rounded border-2 border-dashed border-fuchsia-300 bg-fuchsia-50/40" /> {t("ana.legendAi")}
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className="h-3 w-3 rounded border-2 border-emerald-400 bg-emerald-50" /> Validé par l'enseignant, dans le référentiel
+        <span className="h-3 w-3 rounded border-2 border-emerald-400 bg-emerald-50" /> {t("ana.legendTeacher")}
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className="h-3 w-3 rounded border border-slate-200 bg-slate-50" /> Rejeté (conservé pour l'audit)
+        <span className="h-3 w-3 rounded border border-slate-200 bg-slate-50" /> {t("ana.legendRejected")}
       </span>
     </div>
   );
@@ -229,7 +230,7 @@ function DocumentView({
             <span className="mt-0.5 w-9 shrink-0 font-mono text-[10px] text-slate-300 group-hover:text-slate-500">{c.anchor}</span>
             <div className={`flex-1 ${base} ${c.kind === "table" ? "font-mono text-xs" : ""}`}>{body}</div>
             {n > 0 && (
-              <span className="mt-0.5 h-5 shrink-0 rounded-full bg-fuchsia-100 px-1.5 text-[10px] font-medium leading-5 text-fuchsia-700" title={`${n} élément(s) extrait(s) de ce bloc`}>
+              <span className="mt-0.5 h-5 shrink-0 rounded-full bg-fuchsia-100 px-1.5 text-[10px] font-medium leading-5 text-fuchsia-700" title={t("ana.blockCount", { count: n })}>
                 {n}
               </span>
             )}
@@ -263,11 +264,11 @@ function ItemList({
       (!anchor || i.source.anchor === anchor),
   );
   if (d.items.length === 0)
-    return <p className="text-sm text-slate-500">Aucune proposition pour l'instant. Lancez l'analyse IA du document.</p>;
+    return <p className="text-sm text-slate-500">{t("ana.noProposal")}</p>;
   if (visible.length === 0)
     return (
       <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-        {filter === "pending" ? "Toutes les propositions ont été traitées." : "Aucun élément dans cette vue."}
+        {filter === "pending" ? t("ana.allDone") : t("ana.emptyView")}
       </p>
     );
   return (
@@ -336,22 +337,22 @@ function ItemCard({
   return (
     <article className={`rounded-lg p-3 text-sm ${frame} ${active ? "ring-2 ring-amber-300" : ""}`}>
       <div className="flex items-start justify-between gap-3">
-        <button type="button" onClick={onSelect} className="text-start" title="Montrer le passage source">
+        <button type="button" onClick={onSelect} className="text-start" title={t("ana.showSource")}>
           <span className="font-medium text-slate-900">{it.label}</span>
         </button>
         <div className="flex shrink-0 items-center gap-1">
           {it.status === "validated" ? (
             <>
               <Tag kind="teacher" />
-              <Pill cls="bg-emerald-50 text-emerald-700 ring-emerald-200">Validé</Pill>
+              <Pill cls="bg-emerald-50 text-emerald-700 ring-emerald-200">{t("ana.validated")}</Pill>
             </>
           ) : it.status === "rejected" ? (
-            <Pill cls="bg-slate-100 text-slate-500 ring-slate-200">Rejeté</Pill>
+            <Pill cls="bg-slate-100 text-slate-500 ring-slate-200">{t("ana.rejected")}</Pill>
           ) : (
             <>
               <Tag kind="ai" />
               <Pill cls={it.status === "to_review" ? "bg-orange-50 text-orange-700 ring-orange-200" : "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200"}>
-                {it.status === "to_review" ? "À réviser" : "Proposé par l'IA"}
+                {it.status === "to_review" ? t("ana.toReview") : t("ana.proposed")}
               </Pill>
             </>
           )}
@@ -359,39 +360,39 @@ function ItemCard({
       </div>
 
       {it.content && it.content !== it.label && <p className="mt-1 whitespace-pre-line text-slate-700">{it.content}</p>}
-      {it.rationale && <p className="mt-1 text-xs italic text-slate-500">IA : {it.rationale}</p>}
+      {it.rationale && <p className="mt-1 text-xs italic text-slate-500">{t("ana.ai", { r: it.rationale })}</p>}
 
       <div className="mt-2 space-y-1 text-xs">
         {it.source.sourced ? (
           <button type="button" onClick={onSelect} className="text-start text-slate-500 hover:text-slate-800">
-            Source <span className="font-mono">{it.source.anchor}</span> : « {it.source.quote} »
+            {t("ana.sourceLabel")} <span className="font-mono">{it.source.anchor}</span> : « {it.source.quote} »
           </button>
         ) : (
           <p className="text-rose-700">
-            ⚠ Non sourcé : la citation donnée par l'IA (« {it.source.quote} ») est introuvable dans le document.
+            ⚠ {t("ana.unsourced", { q: it.source.quote })}
           </p>
         )}
         {it.status === "validated" && it.merged ? (
           it.merged.code ? (
             <p className="text-emerald-700">
-              Dans le référentiel : <span className="font-mono">{it.merged.code}</span> ({TABLE_LABEL[it.merged.table ?? ""]}),
-              lié à ce passage{it.edited ? " · modifié par l'enseignant" : ""}
+              {t("ana.inRef")} <span className="font-mono">{it.merged.code}</span> ({TABLE_LABEL[it.merged.table ?? ""]}),{" "}
+              {t("ana.linked")}{it.edited ? ` · ${t("ana.edited")}` : ""}
             </p>
           ) : null
         ) : it.status === "validated" ? (
-          <p className="text-emerald-700">Rattaché à la ressource ({EXTRACTION_KIND[it.kind].toLowerCase()}).</p>
+          <p className="text-emerald-700">{t("ana.attached", { k: EXTRACTION_KIND[it.kind].toLowerCase() })}</p>
         ) : table === null ? (
-          <p className="text-slate-500">Sera rattaché à la ressource (pas d'objet de référentiel pour ce type).</p>
+          <p className="text-slate-500">{t("ana.willAttach")}</p>
         ) : it.match ? (
           <p className="text-slate-600">
-            Correspond à <span className="font-mono font-medium">{it.match.code}</span> {it.match.label}
+            {t("ana.matches")} <span className="font-mono font-medium">{it.match.code}</span> {it.match.label}
             <span className="text-slate-400">
               {" "}
-              · rapprochement {it.match.method === "ai" ? "proposé par l'IA" : it.match.method === "lexical" ? "lexical" : "de l'enseignant"}
+              · {t(it.match.method === "ai" ? "ana.matchAi" : it.match.method === "lexical" ? "ana.matchLexical" : "ana.matchTeacher")}
             </span>
           </p>
         ) : (
-          <p className="text-slate-600">Nouvel objet : sera créé comme {TABLE_LABEL[table]} dans le référentiel.</p>
+          <p className="text-slate-600">{t("ana.newObject", { k: TABLE_LABEL[table] })}</p>
         )}
       </div>
 
@@ -399,7 +400,7 @@ function ItemCard({
         <div className="mt-3 space-y-2 rounded-md border border-slate-200 bg-white p-3">
           <div className="grid grid-cols-3 gap-2">
             <label className="col-span-1 text-xs text-slate-500">
-              Type
+              {t("ana.type")}
               <select value={kind} onChange={(e) => setKind(e.target.value)} className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-sm">
                 {EXTRACTION_KIND_ORDER.map((k) => (
                   <option key={k} value={k}>
@@ -409,22 +410,22 @@ function ItemCard({
               </select>
             </label>
             <label className="col-span-2 text-xs text-slate-500">
-              Intitulé
+              {t("ana.label")}
               <input value={label} onChange={(e) => setLabel(e.target.value)} className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-sm" />
             </label>
           </div>
           <label className="block text-xs text-slate-500">
-            Contenu
+            {t("ana.content")}
             <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={3} className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-sm" />
           </label>
           {table && (
             <label className="block text-xs text-slate-500">
-              Dans le référentiel
+              {t("ana.inRefShort")}
               <select value={target} onChange={(e) => setTarget(e.target.value)} className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-sm">
-                <option value="__new__">Créer un nouvel objet ({TABLE_LABEL[table]})</option>
+                <option value="__new__">{t("ana.createNew", { k: TABLE_LABEL[table] })}</option>
                 {candidates.map((c) => (
                   <option key={c.code} value={c.code}>
-                    Rattacher à {c.code} — {c.label}
+                    {t("ana.attachTo", { code: c.code, label: c.label })}
                   </option>
                 ))}
               </select>
@@ -438,7 +439,7 @@ function ItemCard({
           {!it.source.sourced && (
             <label className="flex items-center gap-1 text-xs text-rose-700">
               <input type="checkbox" checked={confirmUnsourced} onChange={(e) => setConfirmUnsourced(e.target.checked)} />
-              Je confirme cet élément malgré l'absence de source
+              {t("ana.confirmUnsourced")}
             </label>
           )}
           {editing ? (
@@ -451,10 +452,10 @@ function ItemCard({
                 }
                 className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700"
               >
-                Enregistrer et valider
+                {t("ana.saveValidate")}
               </button>
               <button type="button" onClick={() => setEditing(false)} className="rounded-md px-3 py-1 text-xs text-slate-600 hover:bg-slate-100">
-                Annuler
+                {t("common.cancel")}
               </button>
             </>
           ) : (
@@ -465,10 +466,10 @@ function ItemCard({
                 onClick={() => decide.mutate({ decision: "validate", confirm_unsourced: confirmUnsourced })}
                 className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
               >
-                Valider
+                {t("ana.validate")}
               </button>
               <button type="button" onClick={() => setEditing(true)} className="rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                Modifier
+                {t("ana.modify")}
               </button>
               <button
                 type="button"
@@ -476,7 +477,7 @@ function ItemCard({
                 onClick={() => decide.mutate({ decision: "reject" })}
                 className="rounded-md border border-slate-200 px-3 py-1 text-xs text-rose-700 hover:bg-rose-50"
               >
-                Rejeter
+                {t("ana.reject")}
               </button>
               {it.status !== "to_review" && (
                 <button
@@ -485,7 +486,7 @@ function ItemCard({
                   onClick={() => decide.mutate({ decision: "to_review" })}
                   className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100"
                 >
-                  Plus tard
+                  {t("ana.later")}
                 </button>
               )}
             </>
@@ -499,16 +500,16 @@ function ItemCard({
 
 function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s} s`;
+  if (s < 60) return t("dur.s", { s });
   const m = Math.floor(s / 60);
-  return m < 60 ? `${m} min ${String(s % 60).padStart(2, "0")} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  return m < 60 ? t("dur.ms", { m, s: String(s % 60).padStart(2, "0") }) : t("dur.hm", { h: Math.floor(m / 60), m: m % 60 });
 }
 
 function ExtractionProgress({ run }: { run: ExtractionRunOut | null }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
   const total = run?.steps_total ?? 1;
   const done = run?.status === "running" ? run.steps_done : 0;
@@ -519,9 +520,8 @@ function ExtractionProgress({ run }: { run: ExtractionRunOut | null }) {
   return (
     <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
       <p>
-        Analyse en cours : le modèle lit le document et propose des éléments. Cette page se met à jour toute seule.
-        {run?.strategy === "focused" &&
-          " Modèle local : le document est analysé par morceaux, ce qui peut prendre plusieurs minutes."}
+        {t("ana.progress")}
+        {run?.strategy === "focused" && ` ${t("ana.progressLocal")}`}
       </p>
       {total > 1 && (
         <div className="flex items-center gap-3">
@@ -529,16 +529,16 @@ function ExtractionProgress({ run }: { run: ExtractionRunOut | null }) {
             <div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${pct}%` }} />
           </div>
           <span className="text-xs tabular-nums">
-            appel {Math.min(done + 1, total)} sur {total}
+            {t("ana.callOf", { i: Math.min(done + 1, total), n: total })}
           </span>
         </div>
       )}
       {run && (
         <p className="text-xs tabular-nums text-sky-700">
-          Temps écoulé : {formatDuration(elapsed)}
+          {t("ana.elapsed", { d: formatDuration(elapsed) })}
           {remaining !== null
-            ? ` · reste environ ${formatDuration(remaining)}`
-            : " · estimation après le premier appel"}
+            ? ` · ${t("ana.remaining", { d: formatDuration(remaining) })}`
+            : ` · ${t("ana.estimateLater")}`}
         </p>
       )}
     </div>

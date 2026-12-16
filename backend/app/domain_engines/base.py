@@ -56,6 +56,8 @@ class Analysis:
     student_solution: str | None = None
     unreadable_line: int | None = None
     message: str | None = None
+    message_code: str | None = None
+    """Code stable du message (no_answer, unreadable_line, unreadable_answer, unsupported) ; le texte est traduit."""
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)

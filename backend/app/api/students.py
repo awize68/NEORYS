@@ -25,6 +25,7 @@ from app.auth.deps import can_access_student, current_user
 from app.config import get_settings
 from app.core.hints import LEVEL_LABEL
 from app.db import get_db
+from app.i18n.messages import tr
 from app.llm.provider import LlmService, get_provider
 from app.services import xapi
 from app.services.capsules import offers as capsule_offers
@@ -143,7 +144,7 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
 
     history: dict[str, list[dict]] = {c: [] for c in pack.competencies}
     mastery: dict[str, dict] = {c: {"state": "not_observed", "positive_weight": 0, "evidence_count": 0,
-                                    "explanation": "Aucune preuve pour cette compétence."} for c in pack.competencies}
+                                    "explanation": tr("mastery.none")} for c in pack.competencies}
     if prof:
         for h in db.scalars(select(m.CompetencyMasteryHistory).where(m.CompetencyMasteryHistory.profile_id == prof.id)):
             c = codes["competency"][h.competency_id]
@@ -285,7 +286,7 @@ def competency_evidence(student_id: str, competency: str, course: str | None = Q
     return {
         "competency": {"code": competency, "label": pack.competencies[competency].label},
         "state": hist.state if hist else "not_observed",
-        "explanation": hist.explanation if hist else "Aucune preuve pour cette compétence.",
+        "explanation": hist.explanation if hist else tr("mastery.none"),
         "policy": {"version": pack.policy.version, "window": window, "weights": pack.policy.evidence_weights,
                    "rules": pack.policy.states},
         "evidence": [{"event": ev.code, "session": sess_code.get(ev.session_id),

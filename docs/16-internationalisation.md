@@ -23,7 +23,15 @@ Référence : document de référence v1.3, section 20 (lot S3).
 - le point reste accepté partout.
 La langue des nombres est celle du CHAPITRE (`manifest.locale`), posée par `engine_for(pack)`, jamais celle du pays.
 
-## Reste à faire (S3, seconde partie)
-- Écrans d'expert de l'enseignant (préparation d'un chapitre, validation, référentiel, reformulations, fiche élève détaillée, analyse d'une réponse) et lecteur de capsules.
-- Messages produits par le serveur (tuteur, conseils, recommandations, erreurs) et consignes des modèles de langue par langue.
-- Contenus des chapitres : langue source et traductions par pack (avec S4).
+## Seconde partie (S3) : tous les écrans, le lecteur de capsules et les textes du serveur
+- **Écrans d'expert de l'enseignant** traduits : préparation d'un chapitre, analyse d'un document, file « À valider », référentiel, reformulations d'indices, analyse d'une réponse, journal d'administration, fiche élève détaillée (et sa version élève), retour de connexion par l'ENT. Plus aucun texte en dur dans les pages (`frontend/src/i18n/*.ts`).
+- **Lecteur de capsules** (`frontend/public/capsules/lecteur.html`) : dictionnaire intégré (fr, en, ar) ; la langue lui est envoyée par l'application avec la brique (`{type: "capsule:brique", locale}`), sinon `?lang=`, sinon celle du navigateur. Sens de lecture de droite à gauche pour l'arabe (styles en propriétés logiques). Le contenu de la capsule reste dans la langue du chapitre.
+- **Textes du serveur** : catalogue `backend/app/i18n/catalog.py` (clé → français, anglais, arabe) et `tr("cle", n=…)` (`app/i18n/messages.py`). La langue est celle de la requête : l'interface envoie `Accept-Language` avec la langue choisie ; un intergiciel la pose pour la durée de la requête ; hors requête (ligne de commande, tâches de nuit), le français. Sont traduits : l'échelle d'indices et la vérification ligne par ligne du tuteur, les messages du moteur (« aucune solution », réponse illisible…), « Ta prochaine étape » (élève et enseignant), les explications de maîtrise, les décisions du tuteur, les états et le résumé de « Mon parcours », les aides des conseils à l'enseignant, les raisons de la file « À valider » et les erreurs du tuteur.
+- **Le moteur ne compare plus de texte** : un message porte un code stable (`message_code` : `no_answer`, `unreadable_line`…), le texte est traduit à part.
+- **Textes enregistrés** (justification d'une décision du tuteur, explication de maîtrise, texte d'un indice dans une trace) : écrits dans la langue de l'établissement (`locale.ui`), quel que soit l'élève dont l'action a déclenché le recalcul ; une trace ne se réécrit pas.
+- **Modèles de langue** : les consignes restent en français (langue source). Pour les réponses lues en direct par une personne (explication d'un indice, explication d'une remédiation), une consigne de langue est ajoutée selon la langue de la requête. L'extraction, les capsules et les reformulations de nuit restent dans la langue du chapitre.
+- Tests : `test_i18n.py` vérifie le catalogue (français et anglais présents, mêmes variables dans chaque langue), le choix de langue par requête, le tuteur en anglais et en arabe, et la consigne de langue des modèles.
+
+## Reste à faire
+- Contenus des chapitres : langue source et traductions par pack (avec S4, packs pays).
+- Messages d'erreur d'administration et de préparation (côté enseignant et responsable) : encore en français.

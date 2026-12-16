@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading } from "../components/ui";
 import { api, type Brique, type CapsuleSummary } from "../lib/api";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 
 interface StudentCapsule {
   id: string;
@@ -36,7 +36,7 @@ function Reader({ brique, mode, onFinish, saved }: {
     let sent = false;
     const send = () => {
       if (sent || !frame.current?.contentWindow) return;
-      frame.current.contentWindow.postMessage({ type: "capsule:brique", brique, mode }, ORIGIN);
+      frame.current.contentWindow.postMessage({ type: "capsule:brique", brique, mode, locale: getLocale() }, ORIGIN);
     };
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== ORIGIN || e.source !== frame.current?.contentWindow) return;

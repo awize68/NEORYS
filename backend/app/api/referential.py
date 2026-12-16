@@ -14,6 +14,7 @@ from app.api.common import load_pack_cached
 from app.auth.deps import current_user, require_roles
 from app.core.tutor import topo_rank
 from app.db import get_db
+from app.i18n.messages import tr
 
 router = APIRouter(prefix="/api/packs", tags=["référentiel"])
 
@@ -119,8 +120,15 @@ def referential(pack_code: str, db: Session = Depends(get_db),
 
 
 # --------------------------------------------------------------------------- reformulations préparées par l'IA
-FIELD_LABEL = {"nudge": "Relance (niveau 1)", "nudge_error": "Relance après une erreur (niveau 1)",
-               "rule": "La règle (niveau 3)"}
+class _FieldLabel(dict):
+    def __getitem__(self, field: str) -> str:
+        return tr(f"field.{field}")
+
+    def get(self, field, default=None):
+        return self[field] if field in self else default
+
+
+FIELD_LABEL = _FieldLabel.fromkeys(("nudge", "nudge_error", "rule"))
 
 
 @router.get("/{pack_code}/rephrasings")

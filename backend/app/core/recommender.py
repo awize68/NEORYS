@@ -39,10 +39,12 @@ from datetime import date
 from typing import Any, Literal
 
 from app.core.tutor import topo_rank
+from app.i18n.messages import tr
 from app.packs.schema import Activity, Pack
 
-STATE_FR = {"not_observed": "pas encore observée", "fragile": "fragile", "in_progress": "en cours",
-            "mastered": "maîtrisée"}
+
+def _state(state: str) -> str:
+    return tr(f"reco.state.{state}")
 TARGET_DIFFICULTY = {"not_observed": 1, "fragile": 1, "in_progress": 2}
 PROGRESS_ROLES = ("practice", "discriminating")
 CONFIDENCE_SHARE = 0.3
@@ -137,9 +139,8 @@ def _remediation(pack: Pack, recos: list[OpenRemediation], done: set[str],
                 and playable(pack.activities[r.activity])):
             act = pack.activities[r.activity]
             return NextStep("remediation", act.id, (_main(act) or [None])[0], "tutor_policy#1",
-                            f"Vérifier l'hypothèse {r.misconception} avec une question discriminante ({act.id}). "
-                            + r.rationale,
-                            "Cet exercice permet de vérifier une méthode que tu as utilisée récemment.",
+                            tr("reco.checkHypothesis", m=r.misconception, a=act.id) + " " + r.rationale,
+                            tr("reco.checkHypothesisStudent"),
                             misconception=r.misconception)
         if r.action == "intervention" and r.intervention in pack.interventions:
             itv = pack.interventions[r.intervention]
@@ -147,10 +148,10 @@ def _remediation(pack: Pack, recos: list[OpenRemediation], done: set[str],
                     if a in pack.activities and a not in done and playable(pack.activities[a])]
             if todo:
                 act = pack.activities[todo[0]]
-                step = "vérification" if act.id in itv.verification else "remédiation"
+                step = tr("reco.verification") if act.id in itv.verification else tr("reco.remediation")
                 return NextStep("remediation", act.id, (_main(act) or [None])[0], "tutor_policy#3",
-                                f"Intervention {itv.id} « {itv.label} » en cours : activité de {step} {act.id}.",
-                                "Cet exercice fait partie d'une petite séquence pour revoir une méthode pas à pas.",
+                                tr("reco.intervention", id=itv.id, label=itv.label, step=step, a=act.id),
+                                tr("reco.interventionStudent"),
                                 misconception=r.misconception, alternatives=todo[1:])
     if any(r.action in ("escalate_to_teacher", "ask_teacher") for r in recos):
         return None  # pas d'exercice automatique pour cette difficulté ; la progression peut continuer
@@ -175,18 +176,17 @@ def _progression(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextSte
         cands.sort(key=lambda a: (0 if prefer_disc and a.role == "discriminating" else 1,
                                   abs((a.difficulty or 1) - target), a.difficulty or 1, a.id))
         act = cands[0]
-        req_txt = ", ".join(f"{r} {STATE_FR[mastery.get(r, 'not_observed')]}" for r in req) or "aucun prérequis"
-        why_role = (" ; activité discriminante, pour obtenir la preuve forte exigée par la maîtrise"
-                    if prefer_disc and act.role == "discriminating" else "")
-        teacher = (f"{c} {STATE_FR[state]} ({req_txt}) : {act.id}, difficulté {act.difficulty} "
-                   f"pour une cible {target}{why_role}.")
+        req_txt = ", ".join(f"{r} {_state(mastery.get(r, 'not_observed'))}" for r in req) or tr("reco.noPrereq")
+        why_role = tr("reco.whyDiscriminating") if prefer_disc and act.role == "discriminating" else ""
+        teacher = tr("reco.progress", c=c, state=_state(state), req=req_txt, a=act.id, d=act.difficulty,
+                     target=target, why=why_role)
         label = _label(pack, c).rstrip(" .")
         if state == "not_observed":
-            student = f"Nouvelle compétence : « {label} ». On commence par un exercice simple."
+            student = tr("reco.new", label=label)
         elif state == "fragile":
-            student = f"À consolider : « {label} ». Un exercice du même niveau pour reprendre la méthode."
+            student = tr("reco.consolidate", label=label)
         else:
-            student = f"En bonne voie : « {label} ». Cet exercice peut confirmer que c'est acquis."
+            student = tr("reco.onTrack", label=label)
         return NextStep("progress", act.id, c, "progress#1", teacher, student,
                         alternatives=[a.id for a in cands[1:3]])
     return None
@@ -211,9 +211,8 @@ def _practice_more(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextS
     c = key(act)[1]
     label = _label(pack, c).rstrip(" .")
     return NextStep("progress", act.id, c, "progress#more",
-                    f"Plus d'activité nouvelle pour les compétences à travailler : entraînement sur {c} "
-                    f"({STATE_FR[mastery.get(c, 'not_observed')]}) avec {act.id}.",
-                    f"Pour garder la main : « {label} ».")
+                    tr("reco.more", c=c, state=_state(mastery.get(c, "not_observed")), a=act.id),
+                    tr("reco.moreStudent", label=label))
 
 
 def prerequisite_state(results: list[bool]) -> Literal["unchecked", "gap", "repairing", "ok"]:
@@ -254,7 +253,7 @@ def _prerequisite(pack: Pack, mastery: dict[str, str], done: set[str], setbacks:
             if state == "ok":
                 continue
             pre = pack.prerequisites[p]
-            level = f"de {pre.level}" if pre.level else "d'une classe précédente"
+            level = tr("reco.fromLevel", level=pre.level) if pre.level else tr("reco.fromEarlier")
             comp_label = _label(pack, c).rstrip(" .")
             first = ("practice", "remediation") if state == "unchecked" else ("remediation", "practice")
             cands = sorted((a for a in pack.activities.values()
@@ -265,19 +264,17 @@ def _prerequisite(pack: Pack, mastery: dict[str, str], done: set[str], setbacks:
             act = cands[0]
             mis = [m for m in dict.fromkeys(r.misconception for r in recos) if m in pack.misconceptions
                    and p in pack.misconceptions[m].related_prerequisites]
-            via = f" (erreur type liée : {', '.join(mis)})" if mis else ""
+            via = tr("reco.via", m=", ".join(mis)) if mis else ""
             if state == "unchecked":
                 rule = "prereq#1"
-                teacher = (f"{c} bloquée ({STATE_FR['fragile']}, {setbacks.get(c, 0)} erreurs récentes) : on vérifie "
-                           f"le prérequis {level} {p} « {pre.label} »{via} avec {act.id}.")
-                student = (f"Petit rappel {level} : « {pre.label} ». Cette méthode sert pour « {comp_label} » : "
-                           "on vérifie qu'elle est bien en place.")
+                teacher = tr("reco.prereqCheck", c=c, state=_state("fragile"), n=setbacks.get(c, 0), level=level,
+                             p=p, label=pre.label, via=via, a=act.id)
+                student = tr("reco.prereqCheckStudent", level=level, label=pre.label, comp=comp_label)
             else:
                 rule = "prereq#2"
-                teacher = (f"{c} bloquée ; prérequis {level} {p} « {pre.label} » "
-                           f"{'non acquis' if state == 'gap' else 'en cours de reprise'}{via} : remédiation {act.id}.")
-                student = (f"On reprend une base {level} : « {pre.label} ». Une fois en place, « {comp_label} » "
-                           "sera plus facile.")
+                teacher = tr("reco.prereqFix", c=c, level=level, p=p, label=pre.label,
+                             state=tr("reco.gap") if state == "gap" else tr("reco.repairing"), via=via, a=act.id)
+                student = tr("reco.prereqFixStudent", level=level, label=pre.label, comp=comp_label)
             return NextStep("prerequisite", act.id, c, rule, teacher, student, prerequisite=p,
                             alternatives=[a.id for a in cands[1:3]])
     return None
@@ -294,12 +291,11 @@ def _escalated_capsule(pack: Pack, recos: list[OpenRemediation],
         if offer:
             mis = pack.misconceptions.get(r.misconception)
             comps = mis.competencies if mis else []
-            again = " (deuxième passage, à la date de révision)." if offer.decisions else "."
+            again = tr("reco.again") if offer.decisions else "."
             return NextStep(
                 "capsule", None, comps[0] if comps else None, "capsule#1",
-                f"Erreur type {r.misconception} signalée au professeur après la remédiation : capsule interactive "
-                f"{offer.id} en attendant{again}",
-                "Une capsule de quelques minutes pour revoir une méthode autrement, avec des exemples et un quiz.",
+                tr("reco.capsule", m=r.misconception, id=offer.id, again=again),
+                tr("reco.capsuleStudent"),
                 misconception=r.misconception, capsule=offer.id, capsule_title=offer.title)
     return None
 
@@ -328,9 +324,9 @@ def _confidence(pack: Pack, mastery: dict[str, str], done: set[str]) -> NextStep
     act, c = cands[0]
     label = _label(pack, c).rstrip(" .")
     return NextStep("confidence", act.id, c, "confidence#1",
-                    f"Exercice « confiance » (environ {round(CONFIDENCE_SHARE * 100)} % des exercices conseillés) : "
-                    f"{c} {STATE_FR['mastered']}, {act.id} de difficulté {act.difficulty}.",
-                    f"Tu sais déjà faire : « {label} ». Un exercice pour le montrer, avant de continuer.",
+                    tr("reco.confidence", pct=round(CONFIDENCE_SHARE * 100), c=c, state=_state("mastered"), a=act.id,
+                       d=act.difficulty),
+                    tr("reco.confidenceStudent", label=label),
                     alternatives=[a.id for a, _ in cands[1:3]])
 
 
@@ -367,14 +363,11 @@ def next_step(pack: Pack, mastery: dict[str, str], done: set[str],
         return step
     if any(r.action in ("escalate_to_teacher", "ask_teacher") for r in recos):
         return NextStep("teacher", None, None, "tutor_policy#4",
-                        "Difficulté signalée au professeur ; aucune activité automatique disponible.",
-                        "Ton professeur va te proposer la suite.")
+                        tr("reco.teacher"), tr("reco.teacherStudent"))
     if pack.competencies and all(mastery.get(c) == "mastered" for c in pack.competencies):
-        return NextStep("done", None, None, "progress#done", "Toutes les compétences du chapitre sont maîtrisées.",
-                        "Bravo : tu maîtrises tout le chapitre. Tu peux continuer à t'entraîner avec la liste.")
+        return NextStep("done", None, None, "progress#done", tr("reco.done"), tr("reco.doneStudent"))
     step = _practice_more(pack, mastery, done)
     if step:
         return step
     return NextStep("teacher", None, None, "progress#none",
-                    "Plus d'activité non faite pour les compétences à travailler : à compléter par le professeur.",
-                    "Tu as fait tous les exercices conseillés : choisis-en un dans la liste pour t'entraîner encore.")
+                    tr("reco.none"), tr("reco.noneStudent"))

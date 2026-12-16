@@ -20,24 +20,27 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.domain_engines import Analysis, DomainEngine, Response
+from app.i18n.messages import tr
 from app.packs.schema import Activity, HintLadder, Pack
 
 LEVELS = {1: "nudge", 2: "locate", 3: "rule", 4: "example"}
-LEVEL_LABEL = {0: "Le tuteur", 1: "Relance", 2: "Où regarder", 3: "La règle", 4: "Un exemple semblable",
-               5: "Solution affichée"}
+class _Labels(dict):
+    """Libellés traduits à la lecture (langue de la requête)."""
+
+    def __getitem__(self, key):
+        return tr(f"hint.level.{key}")
+
+    def get(self, key, default=None):
+        return self[key] if key in self else default
+
+
+LEVEL_LABEL = _Labels.fromkeys(range(6))
 MAX_LEVEL = 4
 SOLUTION_LEVEL = 5
 """Trace d'une solution affichée (porte de sortie) : l'essai ne compte pas comme une réussite."""
 
-MOVES = {
-    "expand": "développe le produit qui contient une parenthèse",
-    "gather_x": "regroupe les termes en x dans un même membre, en ajoutant ou en soustrayant le même terme "
-                "des deux côtés",
-    "remove_constant": "enlève le nombre ajouté ou soustrait du côté de x, en faisant l'opération inverse des "
-                       "deux côtés",
-    "divide": "divise les deux membres par le coefficient de x",
-    "divide_negative": "divise les deux membres par le coefficient de x, et regarde bien son signe",
-}
+MOVES = ("expand", "gather_x", "remove_constant", "divide", "divide_negative")
+"""Prochaines opérations que le moteur sait proposer (texte : hint.move.<code>)."""
 REL_WORD = {"=": "=", "<": "<", ">": ">", "<=": "≤", ">=": "≥"}
 
 
@@ -92,14 +95,14 @@ def _main_competencies(act: Activity) -> list[str]:
 
 def situation_of(engine: DomainEngine, act: Activity, resp: Response, res: Analysis) -> Situation:
     comp = (_main_competencies(act) or [None])[0]
-    if res.unreadable_line is not None or (res.message and res.message != "Aucune réponse"):
+    if res.unreadable_line is not None or (res.message and res.message_code != "no_answer"):
         return Situation("unreadable", line=res.unreadable_line, competency=comp, message=res.message)
     if res.rupture_line is not None:
         return Situation("error", misconception=res.misconception, competency=comp, line=res.rupture_line)
     if resp.steps and not engine.is_solved_form(resp.steps[-1]):
         # Toutes les lignes gardent les solutions de l'énoncé, mais x n'est pas encore isolé.
         return Situation("stuck", competency=comp, line=len(resp.steps) - 1)
-    if not resp.steps and resp.final_answer is None and res.message == "Aucune réponse":
+    if not resp.steps and resp.final_answer is None and res.message_code == "no_answer":
         return Situation("stuck", competency=comp)
     if res.misconception and res.detector == "notation":
         return Situation("number_line", misconception=res.misconception, competency=comp)
@@ -142,48 +145,41 @@ def example_out(engine: DomainEngine, pack: Pack, h: HintLadder, act: Activity) 
 
 
 def _line_name(i: int) -> str:
-    return "ta 1re ligne" if i == 0 else f"ta ligne {i + 1}"
+    return tr("hint.firstLine") if i == 0 else tr("hint.lineN", n=i + 1)
 
 
 def _locate(engine: DomainEngine, act: Activity, resp: Response, sit: Situation) -> tuple[str, dict[str, Any]]:
     """Niveau 2, calculé par le moteur."""
     if sit.kind == "number_line":
         nl = resp.number_line or {}
-        return (f"Tes calculs sont justes : c'est la droite graduée qu'il faut revoir. Remplace x par la borne "
-                f"({nl.get('bound', '?')}) dans ta dernière ligne : la borne est-elle une solution ? "
-                "Compare avec ton crochet.", {})
+        return tr("hint.numberLine", bound=nl.get("bound", "?")), {}
     if sit.kind == "context":
-        return ("Ta résolution est juste : c'est la réponse à la question qu'il faut revoir. Remplace x par ta "
-                "réponse dans l'inéquation : est-ce vrai ? Et avec le nombre entier juste au-dessus ?", {})
+        return tr("hint.context"), {}
     if sit.kind == "stuck":
         ref = resp.steps[-1] if resp.steps else act.math.get("relation", "")
         move = engine.next_move(ref)
-        intro = "Tes lignes sont justes jusqu'ici. " if resp.steps else "Pars de l'énoncé. "
+        intro = tr("hint.linesOk") if resp.steps else tr("hint.startFrom")
         if move:
-            return intro + f"Prochaine étape : {MOVES[move]}.", {"move": move}
-        return intro + "x est presque seul : simplifie ce qui reste.", {}
+            return intro + tr("hint.nextStep", move=tr(f"hint.move.{move}")), {"move": move}
+        return intro + tr("hint.almostAlone"), {}
     # erreur
     if sit.line is None:
         if not resp.steps:
-            return ("Ta réponse ne convient pas. Écris tes calculs ligne par ligne : je pourrai te montrer "
-                    "à quel endroit les solutions changent.", {})
-        return ("Tes lignes se suivent bien, mais la réponse n'est pas complète : relis ta dernière ligne et "
-                "ce que demande l'énoncé.", {})
+            return tr("hint.writeLines"), {}
+        return tr("hint.incomplete"), {}
     k = sit.line
     prev = act.math.get("relation", "") if k == 0 else resp.steps[k - 1]
-    where = ("Compare ta 1re ligne à l'énoncé" if k == 0
-             else f"Regarde le passage de ta ligne {k} à ta ligne {k + 1}")
+    where = tr("hint.compareFirst") if k == 0 else tr("hint.lookBetween", a=k, b=k + 1)
     details: dict[str, Any] = {"from_line": k - 1, "to_line": k}
     check = engine.counter_check(prev, resp.steps[k])
     if check is None:
-        return where + " : ces deux lignes n'ont pas les mêmes solutions.", details
+        return tr("hint.notSame", where=where), details
     v = check["value"]
     before, after = check["lines"]
-    before_name = "l'énoncé" if k == 0 else _line_name(k - 1)
-    text = (f"{where} : elles n'ont pas les mêmes solutions. Essaie x = {v}. Dans {_line_name(k)}, on obtient "
-            f"{after['left']} {REL_WORD[after['op']]} {after['right']} : c'est vrai. Mais dans {before_name}, "
-            f"on obtient {before['left']} {REL_WORD[before['op']]} {before['right']} : c'est faux. "
-            "Quelle opération as-tu faite entre les deux ?")
+    before_name = tr("hint.statement") if k == 0 else _line_name(k - 1)
+    text = tr("hint.counter", where=where, v=v, after_name=_line_name(k),
+              after=f"{after['left']} {REL_WORD[after['op']]} {after['right']}", before_name=before_name,
+              before=f"{before['left']} {REL_WORD[before['op']]} {before['right']}")
     return text, details | {"counter_check": check}
 
 
@@ -200,17 +196,16 @@ def next_hint(pack: Pack, engine: DomainEngine, act: Activity, resp: Response,
     res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
     if sit.kind == "unreadable":
-        return Hint(0, "message", sit.kind, (sit.message or "Je n'arrive pas à lire ta réponse.") +
-                    " Vérifie l'écriture (par exemple 3x + 5 = 20) : on ne compte pas cela comme un indice.",
+        return Hint(0, "message", sit.kind, (sit.message or tr("hint.unreadable")) + tr("hint.checkWriting"),
                     line=sit.line)
     if sit.kind == "done":
-        text = "Toutes tes lignes sont justes et x est isolé."
+        text = tr("hint.allRight")
         if "number_line" in act.expected and not resp.number_line:
-            text += " Il reste à représenter les solutions sur la droite graduée."
+            text += tr("hint.todoNumberLine")
         elif "context_answer" in act.expected and resp.context_answer is None:
-            text += " Il reste à répondre à la question posée, par un nombre."
+            text += tr("hint.todoContext")
         else:
-            text += " Tu peux enregistrer ta réponse ; vérifie-la d'abord en remplaçant x."
+            text += tr("hint.canSave")
         return Hint(0, "message", sit.kind, text)
 
     h = ladder_for(pack, act, sit)
@@ -230,15 +225,13 @@ def next_hint(pack: Pack, engine: DomainEngine, act: Activity, resp: Response,
     elif level == 4 and h:
         ex = example_out(engine, pack, h, act)
         hint.details["example"] = ex
-        hint.text = ("Voici un exercice semblable, entièrement résolu. Lis chaque ligne et son explication, "
-                     "puis reviens à ton exercice et fais de même.")
+        hint.text = tr("hint.example")
     elif level == 1:  # pas d'échelle dans le pack pour cette activité
-        hint.text = "Relis tes lignes une à une : chacune doit avoir les mêmes solutions que la précédente."
+        hint.text = tr("hint.reread")
     else:  # niveau 2, calculé par le moteur
         hint.text, hint.details = _locate(engine, act, resp, sit)
     if exhausted:
-        hint.text += (" Tu as vu tous les indices pour cette difficulté. Essaie encore une fois ; si tu restes "
-                      "bloqué, tu peux afficher la solution, puis refaire seul un exercice semblable.")
+        hint.text += tr("hint.exhausted")
     return hint
 
 
@@ -257,9 +250,7 @@ def rephrasing_is_safe(original: str, rephrased: str) -> bool:
 def _progress_text(n_ok: int, total: int) -> str:
     if total == 0:
         return ""
-    if n_ok == total:
-        return f"{total} ligne{'s' if total > 1 else ''} juste{'s' if total > 1 else ''} sur {total}"
-    return f"{n_ok} ligne{'s' if n_ok > 1 else ''} juste{'s' if n_ok > 1 else ''} sur {total}"
+    return tr("hint.progress", count=n_ok, n=n_ok, total=total)
 
 
 def line_check(engine: DomainEngine, act: Activity, resp: Response, pack: Pack) -> dict[str, Any]:
@@ -284,20 +275,18 @@ def line_check(engine: DomainEngine, act: Activity, resp: Response, pack: Pack) 
     wrong = next((i for i, x in enumerate(lines) if x["status"] in ("wrong", "unreadable")), None)
     progress = _progress_text(n_ok, len(lines))
     if sit.kind == "error" and wrong is not None:
-        message = ("Ta 1re ligne n'a pas les mêmes solutions que l'énoncé : recopie-le d'abord tel quel."
-                   if wrong == 0 else
-                   (f"Tes {n_ok} premières lignes sont justes" if n_ok > 1 else "Ta 1re ligne est juste")
-                   + f" : bon début. La ligne {wrong + 1} change les solutions, c'est elle qu'il faut revoir.")
+        message = (tr("check.firstWrong") if wrong == 0 else
+                   (tr("check.firstNOk", n=n_ok) if n_ok > 1 else tr("check.firstOk"))
+                   + tr("check.goodStart", n=wrong + 1))
     else:
         message = {
-            "unreadable": f"Je n'arrive pas à lire la ligne {(res.unreadable_line or 0) + 1}. Vérifie l'écriture.",
-            "error": "Ta réponse n'est pas encore juste. Écrire tes calculs ligne par ligne t'aidera à trouver où.",
-            "stuck": (f"Bien : {progress}. Continue jusqu'à isoler x." if resp.steps
-                      else "Recopie l'énoncé sur la 1re ligne, puis transforme-le ligne par ligne."),
-            "number_line": "Tes calculs sont tous justes : il ne reste que la droite graduée à revoir.",
-            "context": "Tes calculs sont tous justes : il reste à bien répondre à la question posée.",
-            "done": "Bravo : toutes tes lignes sont justes et x est isolé.",
-        }[sit.kind]
+            "unreadable": lambda: tr("check.unreadable", n=(res.unreadable_line or 0) + 1),
+            "error": lambda: tr("check.error"),
+            "stuck": lambda: tr("check.stuck", progress=progress) if resp.steps else tr("check.start"),
+            "number_line": lambda: tr("check.numberLine"),
+            "context": lambda: tr("check.context"),
+            "done": lambda: tr("check.done"),
+        }[sit.kind]()
     return {"lines": lines, "situation": sit.kind, "solved": sit.kind == "done", "correct": res.correct,
             "message": message, "progress": {"ok": n_ok, "total": len(lines), "text": progress},
             "wrong_line": wrong, "hint_available": sit.kind not in ("done", "unreadable"),
@@ -310,11 +299,11 @@ def solution_unlock(pack: Pack, hints_exhausted: bool, same_line_errors: int = 0
     """Raison pour laquelle l'élève peut afficher la solution, ou None (mastery_policy.yaml, hints.solution)."""
     rule = pack.policy.hints.solution
     if rule.after_all_hints and hints_exhausted:
-        return "Tu as vu tous les indices."
+        return tr("unlock.allHints")
     if rule.after_errors_on_same_line and same_line_errors >= rule.after_errors_on_same_line:
-        return f"Tu as essayé {same_line_errors} fois la même ligne."
+        return tr("unlock.sameLine", n=same_line_errors)
     if rule.after_minutes_without_progress and minutes_without_progress >= rule.after_minutes_without_progress:
-        return f"Tu cherches depuis plus de {rule.after_minutes_without_progress:g} minutes."
+        return tr("unlock.minutes", n=f"{rule.after_minutes_without_progress:g}")
     return None
 
 

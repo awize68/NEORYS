@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.i18n.messages import tr
 from app.services.student_view import course_packs
 from app.tenancy import settings as st
 
@@ -174,19 +175,17 @@ def aids(db: Session, course: m.Course, adv: m.TeacherAdvice) -> dict:
               if u is not None and str(u.id) not in adv.students_at_open]
     if adv.kind == "activity":
         act = db.scalar(select(m.Activity).where(m.Activity.code == adv.target_code, m.Activity.pack_id.in_(pack_ids)))
-        return {"title": f"Presque tous les élèves échouent à l'exercice « {act.title or act.code} »",
+        return {"title": tr("advice.activityTitle", name=act.title or act.code),
                 "detail": act.statement, "concerned": concerned, "others": others,
-                "aids": [{"id": "verifier", "label": "Vérifier l'exercice",
-                          "content": "Relire l'énoncé, la réponse attendue et les indices : quand presque toute la "
-                                     "classe échoue au même exercice, l'exercice est souvent en cause.",
+                "aids": [{"id": "verifier", "label": tr("advice.check"), "content": tr("advice.checkText"),
                           "expected": act.expected_solution}]}
     mis = db.scalar(select(m.Misconception).where(m.Misconception.code == adv.target_code,
                                                   m.Misconception.pack_id.in_(pack_ids)))
     out = {"title": mis.label, "detail": mis.description, "concerned": concerned, "others": others, "aids": []}
     if mis.likely_cause or mis.example_from:
-        contre = f" Contre-exemple : « {_math(mis.example_from)} » ne donne pas « {_math(mis.example_to)} »." \
+        contre = tr("advice.counter", a=_math(mis.example_from), b=_math(mis.example_to)) \
             if mis.example_from and mis.example_to else ""
-        out["aids"].append({"id": "reexpliquer", "label": "Réexpliquer autrement",
+        out["aids"].append({"id": "reexpliquer", "label": tr("advice.reexplain"),
                             "content": f"{mis.likely_cause}{contre}".strip()})
     interventions = list(db.scalars(select(m.Intervention).join(
         m.InterventionTarget, m.InterventionTarget.intervention_id == m.Intervention.id)
@@ -196,7 +195,7 @@ def aids(db: Session, course: m.Course, adv: m.TeacherAdvice) -> dict:
                                                        m.InterventionActivity.activity_id == m.Activity.id)
                                .where(m.InterventionActivity.intervention_id == iv.id)
                                .order_by(m.InterventionActivity.order)))
-        out["aids"].append({"id": "exemple", "label": "Exemple travaillé",
+        out["aids"].append({"id": "exemple", "label": tr("advice.example"),
                             "content": iv.explanation or iv.label,
                             "activities": [{"code": a.code, "statement": a.statement} for a in acts[:2]]})
     flash = list(db.scalars(select(m.Activity).join(m.ActivityDiscriminates,
@@ -204,18 +203,14 @@ def aids(db: Session, course: m.Course, adv: m.TeacherAdvice) -> dict:
                             .where(m.ActivityDiscriminates.misconception_id == mis.id)
                             .order_by(m.ActivityDiscriminates.order).limit(3)))
     if flash:
-        out["aids"].append({"id": "activite", "label": "Activité flash en classe (5 à 10 min)",
-                            "content": "Questions qui font apparaître l'erreur : à projeter, réponse à main levée "
-                                       "ou sur l'ardoise, puis correction collective.",
+        out["aids"].append({"id": "activite", "label": tr("advice.flash"), "content": tr("advice.flashText"),
                             "activities": [{"code": a.code, "statement": a.statement} for a in flash]})
-    out["aids"].append({"id": "groupes", "label": "Groupes de besoin",
-                        "content": f"Reprendre avec vous : {len(concerned)} élève(s). En autonomie ou en tutorat entre "
-                                   f"pairs : {len(others)} élève(s).",
+    out["aids"].append({"id": "groupes", "label": tr("advice.groups"),
+                        "content": tr("advice.groupsText", a=len(concerned), b=len(others)),
                         "groups": {"avec_enseignant": concerned, "autonomie": others}})
     if interventions:
-        out["aids"].append({"id": "remediation", "label": "Remédiation pour les élèves concernés",
-                            "content": f"Assigner « {interventions[0].label} » aux {len(concerned)} élèves concernés : "
-                                       "elle leur sera proposée en premier dans « Ta prochaine étape »."})
+        out["aids"].append({"id": "remediation", "label": tr("advice.remediation"),
+                            "content": tr("advice.remediationText", label=interventions[0].label, n=len(concerned))})
     cap = db.scalar(select(m.Capsule).where(m.Capsule.target_code == mis.code, m.Capsule.status == "validated",
                                             m.Capsule.pack_id.in_(pack_ids)).limit(1))
     if cap is not None:

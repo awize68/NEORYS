@@ -26,6 +26,7 @@ from sympy.parsing.sympy_parser import (
 )
 
 from app.domain_engines.base import Analysis, DomainEngine, Response
+from app.i18n.messages import tr
 from app.i18n.numbers import to_machine
 from app.packs.schema import Activity, Misconception
 
@@ -98,18 +99,18 @@ def number_line_set(nl: dict[str, Any]):
 def show(sset) -> str:
     """Affichage lisible d'un ensemble de solutions (niveau 3e : pas de notation d'intervalle)."""
     if isinstance(sset, FiniteSet):
-        return "x = " + ", ".join(str(v) for v in sset) if len(sset) else "aucune solution"
+        return "x = " + ", ".join(str(v) for v in sset) if len(sset) else tr("engine.noSolution")
     if isinstance(sset, Interval):
         if sset.sup == oo and sset.inf == -oo:
-            return "tout nombre"
+            return tr("engine.anyNumber")
         if sset.sup == oo:
             return f"x {'>' if sset.left_open else '≥'} {sset.inf}"
         if sset.inf == -oo:
             return f"x {'<' if sset.right_open else '≤'} {sset.sup}"
     if sset == S.EmptySet:
-        return "aucune solution"
+        return tr("engine.noSolution")
     if sset == S.Reals:
-        return "tout nombre"
+        return tr("engine.anyNumber")
     return str(sset)
 
 
@@ -237,7 +238,8 @@ class AlgebraLinearEngine(DomainEngine):
                         sets.append(solset(rel))
                     except UnreadableLine:
                         res.unreadable_line = i
-                        res.message = f"Ligne {i + 1} illisible : « {line} »"
+                        res.message_code = "unreadable_line"
+                        res.message = tr("engine.unreadableLine", n=i + 1, line=line)
                         res.line_results = [True] * i + [False]
                         res.line_solutions = [show(s) for s in sets] + ["?"]
                         return res
@@ -259,13 +261,14 @@ class AlgebraLinearEngine(DomainEngine):
                 try:
                     final = answer_set(response.final_answer)
                 except UnreadableLine:
-                    res.message = f"Réponse illisible : « {response.final_answer} »"
+                    res.message_code = "unreadable_answer"
+                    res.message = tr("engine.unreadableAnswer", a=response.final_answer)
                     return res
                 if final != target:
                     res.misconception, res.detector = self._detect_signature(
                         misconceptions, activity.math["relation"], final)
             else:
-                res.message = "Aucune réponse"
+                res.message, res.message_code = tr("engine.noAnswer"), "no_answer"
                 return res
             res.student_solution = show(final)
             res.core_correct = final == target
@@ -296,7 +299,7 @@ class AlgebraLinearEngine(DomainEngine):
             got = response.fields or {}
             res.correct = res.core_correct = all(_same(got.get(k, ""), v) for k, v in expected_fields.items())
         else:
-            res.message = f"Type d'activité non géré par {self.id} : {t}"
+            res.message, res.message_code = tr("engine.unsupported", engine=self.id, t=t), "unsupported"
         return res
 
     # ------------------------------------------------------------------ contrôle du pack

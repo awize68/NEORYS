@@ -39,6 +39,7 @@ from app.core.hints import (
 )
 from app.db import get_db
 from app.domain_engines import Response, engine_for
+from app.i18n.messages import tr
 from app.llm.provider import LlmService, get_provider
 from app.packs.schema import Activity, Pack
 from app.services import xapi
@@ -169,7 +170,7 @@ def give_hint(db: Session, user: m.User, body: HintIn, agent: dict | None = None
     engine = engine_for(pack)
     previous_rows = _attempt_hints(db, student.id, body.attempt_id)
     if any(h.course_id != crs.id for h in previous_rows):
-        raise HTTPException(409, "Cet essai appartient à un autre cours")
+        raise HTTPException(409, tr("tutorApi.otherCourse"))
     previous: dict[str, int] = {}
     for h in previous_rows:
         previous[h.focus] = max(previous.get(h.focus, 0), h.level)
@@ -224,10 +225,9 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
     state = _solution_state(pack, act, rows, body)
     sol = solution_out(engine, act)
     if sol is None:
-        raise HTTPException(409, "Cet exercice n'a pas de solution rédigée : demande de l'aide à ton professeur.")
+        raise HTTPException(409, tr("tutorApi.noSolution"))
     if not state["available"]:
-        raise HTTPException(403, "Essaie encore avec les indices : la solution s'affiche quand tu as vu tous les "
-                                 "indices, ou si tu restes bloqué un moment.")
+        raise HTTPException(403, tr("tutorApi.notYet"))
     resp = body.response()
     res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
@@ -245,7 +245,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
             student_id=student.id, course_id=crs.id, session_id=sess.id if sess else None, activity_id=act_row.id,
             attempt_id=body.attempt_id, occurred_at=datetime.now(UTC), steps=resp.steps or None,
             situation=sit.kind if sit.kind in ("error", "stuck", "number_line", "context") else "stuck",
-            level=SOLUTION_LEVEL, focus="solution", text="Solution affichée", line=res.rupture_line,
+            level=SOLUTION_LEVEL, focus="solution", text=tr("hint.level.5"), line=res.rupture_line,
             details={"reason": state["reason"], "twin": twin.id if twin else None})
         db.add(row)
         db.flush()
@@ -257,8 +257,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
     return {"solution": sol,
             "twin": None if twin is None else {"code": twin.id, "title": twin.title, "statement": twin.statement},
             "attempt": attempt_summary(pack, rows),
-            "message": ("Lis la solution ligne par ligne, en te demandant à chaque fois quelle opération a été faite. "
-                        "Ensuite, refais seul l'exercice semblable : c'est lui qui montrera que tu as compris.")}
+            "message": tr("tutorApi.readSolution")}
 
 
 @router.post("/hints/{hint_id}/rephrase")
@@ -272,7 +271,7 @@ def rephrase_hint(hint_id: uuid.UUID, course: str | None = Query(None), db: Sess
     if row is None or row.student_id != student.id:
         raise HTTPException(404, "Indice inconnu")
     if row.level not in REPHRASABLE_LEVELS:
-        raise HTTPException(409, "Cet indice ne se reformule pas (exemple résolu)")
+        raise HTTPException(409, tr("tutorApi.noRephrase"))
     act = db.get(m.Activity, row.activity_id)
     pack = load_pack_cached(db, db.get(m.ChapterPack, act.pack_id))
     out = rephrase_hint_request(db, row, pack, act.code,

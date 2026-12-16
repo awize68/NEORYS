@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.i18n.messages import tr
 from app.packs.schema import Pack
 
 CONF_ORDER = {"high": 0, "medium": 1, "low": 2}
@@ -61,13 +62,11 @@ def recommend(pack: Pack, diags: dict, tried: dict[str, list[str]], done_activit
                               if i not in tried.get(m, [])], key=lambda i: i.priority)
             if len(tried.get(m, [])) >= 2 or not options:
                 out.append(Decision(m, "escalate_to_teacher", rule="tutor_policy#4",
-                                    rationale=f"Deux interventions sans succès sur « {mlabel} » : "
-                                              "signalé à l'enseignant."))
+                                    rationale=tr("tutor.escalate", label=mlabel)))
             else:
                 i = options[0]
                 out.append(Decision(m, "intervention", intervention=i.id, rule="tutor_policy#2",
-                                    rationale=f"Hypothèse confirmée ({len(d.occurrences)} occurrences) : "
-                                              f"on remédie directement avec « {i.label} »."))
+                                    rationale=tr("tutor.confirmed", n=len(d.occurrences), label=i.label)))
         else:
             cands = sorted([a for a in pack.activities.values()
                             if m in a.discriminates and a.id not in done_activities],
@@ -75,10 +74,8 @@ def recommend(pack: Pack, diags: dict, tried: dict[str, list[str]], done_activit
             if cands:
                 a = cands[0]
                 out.append(Decision(m, "discriminating_activity", activity=a.id, rule="tutor_policy#1",
-                                    rationale="Une seule occurrence : on vérifie l'hypothèse avec une "
-                                              f"question discriminante ({a.id}) avant de remédier."))
+                                    rationale=tr("tutor.single", a=a.id)))
             else:
                 out.append(Decision(m, "ask_teacher", rule="tutor_policy#1",
-                                    rationale="Aucune activité discriminante disponible : "
-                                              "avis de l'enseignant demandé."))
+                                    rationale=tr("tutor.askTeacher")))
     return out

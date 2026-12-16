@@ -21,7 +21,7 @@ import hashlib
 import json
 import time
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
@@ -30,6 +30,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.i18n.messages import ui_locale
 from app.llm.prompts import PROMPTS, Prompt
 
 T = TypeVar("T", bound=BaseModel)
@@ -82,6 +83,22 @@ class LlmOutputRejected(LlmUnavailable):
 
 
 # --------------------------------------------------------------------------- enregistrements
+USER_LANGUAGE_PROMPTS = frozenset({"explain_with_sources", "explain_intervention_for_student"})
+"""Prompts lus en direct par une personne : la réponse suit sa langue. Les autres (extraction, capsules,
+reformulations de nuit) restent dans la langue du chapitre."""
+LANGUAGE_DIRECTIVE = {"en": "Réponds en anglais, dans un anglais simple adapté à l'élève.",
+                      "ar": "Réponds en arabe standard moderne, simple et adapté à l'élève ; garde les expressions "
+                            "mathématiques telles quelles (x, =, chiffres)."}
+
+
+def in_user_language(prompt: Prompt) -> Prompt:
+    """Ajoute la consigne de langue de la requête aux prompts lus en direct (le français est la langue source)."""
+    directive = LANGUAGE_DIRECTIVE.get(ui_locale())
+    if prompt.id not in USER_LANGUAGE_PROMPTS or directive is None:
+        return prompt
+    return replace(prompt, system=f"{prompt.system or ''}\n{directive}".strip())
+
+
 def replay_key(prompt: Prompt, variables: dict[str, Any]) -> str | None:
     """Clé d'enregistrement : `_replay_key` fourni par l'appelant (ex. l'empreinte du document)."""
     key = variables.get("_replay_key")
@@ -173,7 +190,7 @@ class LlmService:
 
     def run(self, prompt_id: str, variables: dict[str, Any]) -> tuple[BaseModel, m.LlmCall | None]:
         """Exécute un prompt. Toute réponse est journalisée ; seule une réponse conforme est renvoyée."""
-        prompt = PROMPTS[prompt_id]
+        prompt = in_user_language(PROMPTS[prompt_id])
         schema = prompt.output_model.model_json_schema()
         payload = json.dumps({"prompt": prompt.id, "v": prompt.version, "vars": variables}, sort_keys=True, default=str)
         input_hash = hashlib.sha256(payload.encode()).hexdigest()

@@ -1,4 +1,5 @@
 // Client HTTP minimal de l'API NEORYS. Le jeton est conservé dans le stockage local du navigateur.
+import { getLocale } from "../i18n";
 
 const TOKEN_KEY = "neorys.token";
 const LOGOUT_KEY = "neorys.logout";
@@ -30,6 +31,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  // Les textes produits par le serveur (tuteur, conseils, messages) suivent la langue choisie.
+  if (!headers.has("Accept-Language")) headers.set("Accept-Language", getLocale());
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   const res = await fetch(path, { ...init, headers });
