@@ -37,7 +37,8 @@ Limite connue : créer un chapitre entièrement nouveau à partir d'un document 
 ## Progressions par niveau et matière, sous-dossiers gérés par l'enseignant
 Un enseignant intervient souvent sur plusieurs niveaux (de la 6e à la terminale) et plusieurs matières, avec plusieurs
 classes par niveau. Ses dossiers vivent donc au niveau **niveau × matière**, pas classe par classe :
-- **Progression** (`teaching_plan`) : un enseignant principal × un niveau × une matière × une année. Toutes ses classes
+- **Progression** (`teaching_plan`) : un enseignant principal × un niveau × une matière, quelle que soit l'année de la
+  classe (une classe créée après l'ouverture d'une nouvelle année rejoint la même progression ; migration 0018). Toutes ses classes
   de ce niveau dans cette matière la partagent : mêmes sous-dossiers, mêmes chapitres, même ordre (`plan_chapter`).
 - **Publication par classe** (`course_pack.status`) : chaque chapitre se publie pour toutes les classes de la
   progression ou classe par classe (`PATCH .../chapters/{pack} {status, classes?}`).

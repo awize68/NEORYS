@@ -205,10 +205,10 @@ class Course(Base, Timestamped):
 
 
 class TeachingPlan(Base, Timestamped):
-    """Progression d'un enseignant pour un niveau et une matière, sur une année : ses sous-dossiers et ses
-    chapitres, dans son ordre. Toutes ses classes de ce niveau dans cette matière la partagent ; chaque chapitre
-    est publié classe par classe (`course_pack.status`). Clé : établissement, année, niveau, matière, enseignant
-    principal (`owner_id`, None pour les dossiers pas encore confiés)."""
+    """Progression d'un enseignant pour un niveau et une matière : ses sous-dossiers et ses chapitres, dans son
+    ordre. Toutes ses classes de ce niveau dans cette matière la partagent, quelle que soit leur année ; chaque
+    chapitre est publié classe par classe (`course_pack.status`). Clé : établissement, niveau, matière, enseignant
+    principal (`owner_id`, None pour les dossiers pas encore confiés). `school_year_id` : année de création."""
 
     __tablename__ = "teaching_plan"
     id: Mapped[uuid.UUID] = uuid_pk()

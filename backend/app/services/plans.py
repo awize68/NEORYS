@@ -15,9 +15,12 @@ from app import models as m
 
 
 def plan_key(db: Session, course: m.Course) -> dict:
+    """Établissement × niveau × matière × enseignant principal. L'année n'en fait PAS partie : des classes du même
+    niveau créées avant et après l'ouverture d'une année partagent la progression, et l'enseignant la retrouve
+    l'année suivante (la publication, elle, reste propre à chaque classe)."""
     g = db.get(m.Group, course.group_id) if course.group_id else None
-    return {"institution_id": course.institution_id, "school_year_id": g.school_year_id if g else None,
-            "level": g.level if g else None, "discipline": course.discipline, "owner_id": course.teacher_id}
+    return {"institution_id": course.institution_id, "level": g.level if g else None,
+            "discipline": course.discipline, "owner_id": course.teacher_id}
 
 
 def _find(db: Session, key: dict) -> m.TeachingPlan | None:
@@ -36,7 +39,8 @@ def ensure_plan(db: Session, course: m.Course) -> m.TeachingPlan:
     if plan is None or any(getattr(plan, k) != v for k, v in key.items()):
         plan = _find(db, key)
         if plan is None:
-            plan = m.TeachingPlan(**key)
+            g = db.get(m.Group, course.group_id) if course.group_id else None
+            plan = m.TeachingPlan(**key, school_year_id=g.school_year_id if g else None)
             db.add(plan)
             db.flush()
         course.plan_id = plan.id
