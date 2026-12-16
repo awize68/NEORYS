@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.api.common import diagnostic_status_at, load_pack_cached, pick_session, sessions_of
-from app.domain_engines import get_engine
+from app.domain_engines import engine_for
 from app.packs import schema as s
 
 STATE_RANK = {"not_observed": 0, "fragile": 1, "in_progress": 2, "mastered": 3}
@@ -201,7 +201,7 @@ def _example_out(engine, mt: s.Method, k: int, ex: s.WorkedExample) -> dict[str,
 def chapter_summary(db: Session, student: m.User, course: m.Course, pack_row: m.ChapterPack,
                     session: str | None = None) -> dict[str, Any]:
     pack = load_pack_cached(db, pack_row)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     progress = chapter_progress(db, student, course, pack_row, session)
     state_of = {c["code"]: c["state"] for c in progress["competencies"]}
     label_of = {c["code"]: c["label"] for c in progress["competencies"]}

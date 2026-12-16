@@ -6,6 +6,7 @@ import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import "./index.css";
 import { AuthProvider, homePath, useAuth } from "./lib/auth";
+import { I18nProvider } from "./i18n";
 import Admin from "./pages/Admin";
 import SchoolAdmin from "./pages/SchoolAdmin";
 import { CourseChapters, MyClasses, StudentChapter, StudentFolder, StudentHome } from "./pages/Home";
@@ -47,6 +48,7 @@ function Home() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <I18nProvider>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
@@ -79,6 +81,7 @@ createRoot(document.getElementById("root")!).render(
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

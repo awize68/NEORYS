@@ -12,6 +12,7 @@ from app.auth.deps import current_user
 from app.auth.security import create_token, verify_password
 from app.config import get_settings
 from app.db import get_db
+from app.i18n.locales import SUPPORTED, user_locale
 from app.services.provisioning import ProvisioningError, provision
 
 router = APIRouter(prefix="/api/auth", tags=["authentification"])
@@ -35,8 +36,9 @@ def user_out(db: Session, u: m.User) -> dict:
         courses = list(db.scalars(select(m.Course).where(m.Course.institution_id == u.institution_id)
                                   .order_by(m.Course.code)))
     inst = db.get(m.Institution, u.institution_id) if u.institution_id else None
+    locale, available = user_locale(db, u)
     return {"id": str(u.id), "code": u.code, "role": u.role, "display_name": u.display_name,
-            "institution": inst.name if inst else None,
+            "institution": inst.name if inst else None, "locale": locale, "locales": available,
             "pseudonym": u.pseudonym, "username": u.username,
             "courses": [{"code": c.code, "label": c.label} for c in courses]}
 
@@ -51,6 +53,22 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
 
 @router.get("/me")
 def me(user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    return user_out(db, user)
+
+
+class LocaleIn(BaseModel):
+    locale: str | None
+
+
+@router.patch("/me")
+def update_me(body: LocaleIn, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Langue d'interface de la personne ; None revient à celle de l'établissement."""
+    if body.locale is not None:
+        _, available = user_locale(db, user)
+        if body.locale not in available or body.locale not in SUPPORTED:
+            raise HTTPException(422, f"Langue non proposée : {body.locale}")
+    user.locale = body.locale
+    db.commit()
     return user_out(db, user)
 
 

@@ -40,7 +40,7 @@ export default function ReferentialPage() {
               <li key={m.code}>
                 <div className="flex items-start justify-between gap-2">
                   <span>
-                    <span className="mr-1 font-mono text-xs text-slate-500">{m.code}</span>
+                    <span className="me-1 font-mono text-xs text-slate-500">{m.code}</span>
                     {m.label}
                   </span>
                   <ValidationPill status={m.validation_status} />
@@ -57,7 +57,7 @@ export default function ReferentialPage() {
           <ul className="space-y-3 text-sm">
             {r.interventions.map((i) => (
               <li key={i.code}>
-                <span className="mr-1 font-mono text-xs text-slate-500">{i.code}</span>
+                <span className="me-1 font-mono text-xs text-slate-500">{i.code}</span>
                 <span className="font-medium">{i.label}</span>
                 <p className="text-xs text-slate-500">
                   cible {i.targets.join(", ")} · remédiation {i.activities.join(", ") || "—"} · vérification {i.verification.join(", ")}
@@ -185,7 +185,7 @@ function CompetencySheet({ c, r }: { c: ReferentialCompetency; r: Referential })
           <p className="text-slate-600">{c.description}</p>
           <div>
             <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Critères observables</h3>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 ps-5">
               {c.criteria.map((t) => (
                 <li key={t}>{t}</li>
               ))}
@@ -201,7 +201,7 @@ function CompetencySheet({ c, r }: { c: ReferentialCompetency; r: Referential })
             {miscs.length === 0 && <p className="text-xs text-slate-400">Aucune.</p>}
             {miscs.map((m) => (
               <p key={m.code}>
-                <span className="mr-1 font-mono text-xs text-slate-500">{m.code}</span>
+                <span className="me-1 font-mono text-xs text-slate-500">{m.code}</span>
                 {m.label}
               </p>
             ))}
@@ -211,7 +211,7 @@ function CompetencySheet({ c, r }: { c: ReferentialCompetency; r: Referential })
             {intvs.length === 0 && <p className="text-xs text-slate-400">Aucune.</p>}
             {intvs.map((i) => (
               <p key={i.code}>
-                <span className="mr-1 font-mono text-xs text-slate-500">{i.code}</span>
+                <span className="me-1 font-mono text-xs text-slate-500">{i.code}</span>
                 {i.label}
               </p>
             ))}

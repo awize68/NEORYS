@@ -197,7 +197,7 @@ function DocumentView({
   }, [activeAnchor]);
 
   return (
-    <div ref={ref} className="max-h-[75vh] space-y-1 overflow-y-auto pr-2 text-sm leading-relaxed">
+    <div ref={ref} className="max-h-[75vh] space-y-1 overflow-y-auto pe-2 text-sm leading-relaxed">
       {chunks.map((c) => {
         const active = c.anchor === activeAnchor;
         const n = counts[c.anchor] ?? 0;
@@ -215,7 +215,7 @@ function DocumentView({
           c.kind === "heading"
             ? "pt-3 font-semibold text-slate-900"
             : c.kind === "exercise"
-              ? "pl-4 text-slate-700 before:mr-1 before:content-['✎']"
+              ? "ps-4 text-slate-700 before:me-1 before:content-['✎']"
               : c.kind === "table" || c.kind === "list"
                 ? "whitespace-pre-line text-slate-700"
                 : "text-slate-700";
@@ -336,7 +336,7 @@ function ItemCard({
   return (
     <article className={`rounded-lg p-3 text-sm ${frame} ${active ? "ring-2 ring-amber-300" : ""}`}>
       <div className="flex items-start justify-between gap-3">
-        <button type="button" onClick={onSelect} className="text-left" title="Montrer le passage source">
+        <button type="button" onClick={onSelect} className="text-start" title="Montrer le passage source">
           <span className="font-medium text-slate-900">{it.label}</span>
         </button>
         <div className="flex shrink-0 items-center gap-1">
@@ -363,7 +363,7 @@ function ItemCard({
 
       <div className="mt-2 space-y-1 text-xs">
         {it.source.sourced ? (
-          <button type="button" onClick={onSelect} className="text-left text-slate-500 hover:text-slate-800">
+          <button type="button" onClick={onSelect} className="text-start text-slate-500 hover:text-slate-800">
             Source <span className="font-mono">{it.source.anchor}</span> : « {it.source.quote} »
           </button>
         ) : (

@@ -38,7 +38,7 @@ from app.core.hints import (
     twin_activity,
 )
 from app.db import get_db
-from app.domain_engines import Response, get_engine
+from app.domain_engines import Response, engine_for
 from app.llm.provider import LlmService, get_provider
 from app.packs.schema import Activity, Pack
 from app.services import xapi
@@ -100,7 +100,7 @@ def check(body: WorkIn, db: Session = Depends(get_db), user: m.User = Depends(cu
     """Chaque ligne garde-t-elle les solutions ? (sans la solution attendue ni le nom de l'erreur)"""
     pack, _, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    out = line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack)
+    out = line_check(engine_for(pack), act, body.response(), pack)
     if user.role == "student" and body.attempt_id:
         out["solution"] = _solution_state(pack, act, _attempt_hints(db, user.id, body.attempt_id), body)
     return out
@@ -124,7 +124,7 @@ def preview_hint(body: PreviewHintIn, db: Session = Depends(get_db),
     """L'enseignant parcourt l'échelle d'indices d'une réponse, sans rien enregistrer."""
     pack, pack_row, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    hint = next_hint(pack, get_engine(pack.manifest.domain_engine.id), act, body.response(), body.previous)
+    hint = next_hint(pack, engine_for(pack), act, body.response(), body.previous)
     _attach_sources(db, pack, pack_row, None, act, hint)
     return hint.as_dict()
 
@@ -166,7 +166,7 @@ def give_hint(db: Session, user: m.User, body: HintIn, agent: dict | None = None
     pack_row = course_pack_row(db, crs)
     pack = load_pack_cached(db, pack_row)
     act = _activity(pack, body.activity)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     previous_rows = _attempt_hints(db, student.id, body.attempt_id)
     if any(h.course_id != crs.id for h in previous_rows):
         raise HTTPException(409, "Cet essai appartient à un autre cours")
@@ -219,7 +219,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
     pack_row = course_pack_row(db, crs)
     pack = load_pack_cached(db, pack_row)
     act = _activity(pack, body.activity)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     rows = _attempt_hints(db, student.id, body.attempt_id)
     state = _solution_state(pack, act, rows, body)
     sol = solution_out(engine, act)
@@ -301,7 +301,7 @@ def ask(body: AskIn, db: Session = Depends(get_db), user: m.User = Depends(requi
     embedder = get_embedder()
     tools = Tools(
         hint=lambda trace: give_hint(db, user, body, agent=trace),
-        check=lambda: line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack),
+        check=lambda: line_check(engine_for(pack), act, body.response(), pack),
         next=lambda: next_activity("me", crs.code, db, user),
         retriever=Retriever(db, pack, pack_row, crs, embedder))
     reply = TutorAgent(pack, act, embedder, tools).handle(body.message)
@@ -326,7 +326,7 @@ def ask_preview(body: AskPreviewIn, db: Session = Depends(get_db),
 
     pack, pack_row, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     embedder = get_embedder()
 
     def hint(trace):

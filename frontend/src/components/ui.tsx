@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { MasteryState, NumberLine, SessionRef } from "../lib/api";
+import { t } from "../i18n";
 import { DIAG_STATUS, MASTERY, VALIDATION } from "../lib/labels";
 
 export function Card({ title, actions, children, className = "", id }: {
@@ -58,15 +59,15 @@ export function DiagPill({ status }: { status: string }) {
 
 export function ValidationPill({ status, provenance }: { status: string; provenance?: string }) {
   const v = VALIDATION[status] ?? { label: status, cls: "" };
-  const label = status === "proposed" && provenance === "ai" ? "Proposé par l'IA" : v.label;
+  const label = status === "proposed" && provenance === "ai" ? t("ui.proposedByAi") : v.label;
   return <Pill cls={v.cls}>{label}</Pill>;
 }
 
 export function Tag({ kind }: { kind: "rule" | "ai" | "teacher" }) {
   const map = {
-    rule: ["Règle", "bg-indigo-50 text-indigo-700 ring-indigo-200", "Calcul déterministe, vérifiable"],
-    ai: ["IA", "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", "Proposition du modèle de langage"],
-    teacher: ["Enseignant", "bg-teal-50 text-teal-700 ring-teal-200", "Décision humaine"],
+    rule: [t("ui.tag.rule"), "bg-indigo-50 text-indigo-700 ring-indigo-200", t("ui.tag.ruleTitle")],
+    ai: [t("ui.tag.ai"), "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", t("ui.tag.aiTitle")],
+    teacher: [t("ui.tag.teacher"), "bg-teal-50 text-teal-700 ring-teal-200", t("ui.tag.teacherTitle")],
   } as const;
   const [label, cls, title] = map[kind];
   return (
@@ -91,7 +92,7 @@ export function SessionPicker({ sessions, value, onChange }: {
           title={s.label}
           className={`rounded-md px-3 py-1 ${value === s.code ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
         >
-          Après {s.label.split("—")[0].trim().replace("Séance", "séance")}
+          {t("ui.after", { session: s.label.split("—")[0].trim().replace("Séance", "séance") })}
         </button>
       ))}
     </div>
@@ -99,7 +100,7 @@ export function SessionPicker({ sessions, value, onChange }: {
 }
 
 export function Loading() {
-  return <p className="p-8 text-sm text-slate-500">Chargement…</p>;
+  return <p className="p-8 text-sm text-slate-500">{t("common.loading")}</p>;
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
@@ -117,7 +118,7 @@ export function NumberLineView({ nl, expected }: { nl: NumberLine; expected?: Nu
   const right = nl.side === "right";
   const color = expected && (expected.closed !== nl.closed || expected.side !== nl.side) ? "#e11d48" : "#2553e0";
   return (
-    <svg width={w} height={44} viewBox={`0 0 ${w} 44`} role="img" aria-label={`Droite graduée : borne ${nl.bound} ${nl.closed ? "incluse" : "exclue"}, solutions à ${right ? "droite" : "gauche"}`}>
+    <svg width={w} height={44} viewBox={`0 0 ${w} 44`} role="img" aria-label={t("ui.numberLine", { bound: nl.bound, closed: t(nl.closed ? "ui.included" : "ui.excluded"), side: t(right ? "ui.right" : "ui.left") })}>
       <line x1={8} y1={22} x2={w - 8} y2={22} stroke="#94a3b8" strokeWidth={1.5} />
       <polygon points={`${w - 8},22 ${w - 14},18 ${w - 14},26`} fill="#94a3b8" />
       <line x1={right ? cx : 8} y1={22} x2={right ? w - 12 : cx} y2={22} stroke={color} strokeWidth={4} opacity={0.6} />

@@ -101,7 +101,7 @@ export default function Sandbox() {
                 {useNl && (
                   <div className="flex flex-wrap items-center gap-3">
                     <label>
-                      Borne <input className="ml-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
+                      Borne <input className="ms-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
                     </label>
                     <label className="flex items-center gap-1">
                       <input type="checkbox" checked={nl.closed} onChange={(e) => setNl({ ...nl, closed: e.target.checked })} /> borne incluse
@@ -143,7 +143,7 @@ export default function Sandbox() {
             <div className="space-y-4 text-sm">
               <p className="text-base font-medium">
                 {res.analysis.correct ? "✓ Réponse juste" : "✗ Réponse à revoir"}
-                {res.analysis.expected_solution && <span className="ml-2 text-sm font-normal text-slate-500">solution : {res.analysis.expected_solution}</span>}
+                {res.analysis.expected_solution && <span className="ms-2 text-sm font-normal text-slate-500">solution : {res.analysis.expected_solution}</span>}
               </p>
               {res.analysis.message && <p className="text-amber-700">{res.analysis.message}</p>}
               <ol className="space-y-1 font-mono">
@@ -155,7 +155,7 @@ export default function Sandbox() {
                     return (
                       <li key={i} className={`flex justify-between gap-2 rounded px-2 py-0.5 ${bad ? "bg-rose-100 text-rose-800" : ""}`}>
                         <span>
-                          <span className="mr-2 text-xs text-slate-400">{i + 1}</span>
+                          <span className="me-2 text-xs text-slate-400">{i + 1}</span>
                           {pretty(line)}
                         </span>
                         <span className="text-xs text-slate-500">

@@ -17,7 +17,7 @@ from typing import Any
 from app.core.evidence import EvidenceItem, evidences_for
 from app.core.mastery import MasteryResult, mastery_state
 from app.core.tutor import Decision, recommend
-from app.domain_engines import Analysis, Response, get_engine
+from app.domain_engines import Analysis, Response, engine_for
 from app.packs.schema import Pack
 
 
@@ -99,7 +99,7 @@ class SessionSnapshot:
 class StudentTimeline:
     def __init__(self, pack: Pack):
         self.pack = pack
-        self.engine = get_engine(pack.manifest.domain_engine.id)
+        self.engine = engine_for(pack)
         self.evidence: dict[str, list[EvidenceItem]] = defaultdict(list)
         self.diags: dict[str, DiagnosticState] = {}
         self.tried: dict[str, list[str]] = defaultdict(list)

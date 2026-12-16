@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ssoLogoutStore, tokenStore, type Me } from "./api";
+import { asLocale, useI18n } from "../i18n";
 
 interface AuthState {
   user: Me | null;
@@ -9,6 +10,8 @@ interface AuthState {
   loginWithToken: (token: string, user: Me, ssoLogoutUrl?: string) => void;
   /** Renvoie true si le navigateur part vers Keycloak pour fermer aussi la session ENT. */
   logout: () => boolean;
+  /** Met à jour le compte affiché (après un changement de langue, par exemple). */
+  setUser: (user: Me) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -16,6 +19,13 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const { locale, setLocale } = useI18n();
+
+  // La langue du compte (ou, à défaut, celle de l'établissement) s'impose une fois connecté.
+  useEffect(() => {
+    const l = asLocale(user?.locale);
+    if (l && l !== locale) setLocale(l);
+  }, [user?.locale, locale, setLocale]);
 
   useEffect(() => {
     if (!tokenStore.get()) {
@@ -59,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithToken, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, login, loginWithToken, logout, setUser }}>{children}</AuthContext.Provider>
   );
 }
 

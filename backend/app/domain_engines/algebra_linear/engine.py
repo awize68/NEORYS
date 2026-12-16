@@ -26,6 +26,7 @@ from sympy.parsing.sympy_parser import (
 )
 
 from app.domain_engines.base import Analysis, DomainEngine, Response
+from app.i18n.numbers import to_machine
 from app.packs.schema import Activity, Misconception
 
 X = Symbol("x", real=True)
@@ -35,7 +36,8 @@ REL = {"<": Lt, ">": Gt, "<=": Le, ">=": Ge}
 SOLVABLE_TYPES = ("equation", "inequation", "problem", "number_line")
 TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
-# Saisie libre d'un élève : on accepte ≤, ≥, ⩽, ⩾, ×, ÷, − et la virgule décimale.
+# Saisie libre d'un élève : on accepte ≤, ≥, ⩽, ⩾, ×, ÷, −. Les nombres (virgule ou point décimal, chiffres
+# de toute écriture, séparateurs de milliers) sont lus selon la langue du chapitre : app/i18n/numbers.py.
 _NORMALIZE = {
     "≤": "<=", "⩽": "<=", "≥": ">=", "⩾": ">=", "×": "*", "÷": "/", "−": "-", "–": "-", ",": ".",
     "==": "=",
@@ -47,7 +49,7 @@ class UnreadableLine(ValueError):
 
 
 def normalize(s: str) -> str:
-    s = str(s).strip()
+    s = to_machine(str(s).strip())
     for a, b in _NORMALIZE.items():
         s = s.replace(a, b)
     return s

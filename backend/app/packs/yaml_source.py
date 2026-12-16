@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from app.domain_engines import get_engine
+from app.domain_engines import engine_for
 from app.packs.schema import (
     Activity,
     Assessment,
@@ -188,7 +188,7 @@ def validate_pack(pack: Pack) -> PackReport:
                 fail(f"{h.example_code()} : plus de commentaires que de lignes de corrigé")
     _check_acyclic(pack, fail)
 
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     for a in list(acts.values()) + list(items.values()):
         r.errors.extend(engine.check_activity(a))
     for mt in pack.methods.values():

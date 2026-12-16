@@ -44,9 +44,9 @@ export default function Admin() {
             <tbody>
               {audit.data?.map((r, i) => (
                 <tr key={i} className="border-t border-slate-100">
-                  <td className="py-1 pr-3 text-slate-500">{new Date(r.at).toLocaleString("fr-FR")}</td>
-                  <td className="py-1 pr-3 font-mono">{r.actor}</td>
-                  <td className="py-1 pr-3">{r.action}</td>
+                  <td className="py-1 pe-3 text-slate-500">{new Date(r.at).toLocaleString("fr-FR")}</td>
+                  <td className="py-1 pe-3 font-mono">{r.actor}</td>
+                  <td className="py-1 pe-3">{r.action}</td>
                   <td className="py-1 text-slate-500">{r.details ? JSON.stringify(r.details) : ""}</td>
                 </tr>
               ))}

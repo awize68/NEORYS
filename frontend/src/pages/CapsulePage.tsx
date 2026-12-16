@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading } from "../components/ui";
 import { api, type Brique, type CapsuleSummary } from "../lib/api";
+import { t } from "../i18n";
 
 interface StudentCapsule {
   id: string;
@@ -54,16 +55,16 @@ function Reader({ brique, mode, onFinish, saved }: {
   }, [saved]);
   // Le cadre prend la hauteur de son contenu : une seule barre de défilement, celle de la page.
   useEffect(() => {
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       const body = frame.current?.contentDocument?.body;
       if (body) setHeight(Math.max(600, Math.ceil(body.getBoundingClientRect().height) + 24));
     }, 500);
-    return () => clearInterval(t);
+    return () => clearInterval(timer);
   }, []);
   return (
     <iframe
       ref={frame}
-      title="Capsule interactive"
+      title={t("capsule.interactive")}
       src="/capsules/lecteur.html"
       className="w-full rounded-xl border border-slate-200 bg-white"
       style={{ height }}
@@ -72,9 +73,9 @@ function Reader({ brique, mode, onFinish, saved }: {
 }
 
 const VERDICT: Record<string, string> = {
-  valide: "Bravo, c'est acquis. Une petite révision reviendra plus tard pour que ça reste.",
-  consolidation: "Presque acquis. Tu vas continuer avec quelques exercices pour que ça devienne automatique.",
-  remediation: "On reprendra cette capsule un autre jour. En attendant, le tuteur t'accompagne pas à pas.",
+  get valide() { return t("capsule.verdict.valide"); },
+  get consolidation() { return t("capsule.verdict.consolidation"); },
+  get remediation() { return t("capsule.verdict.remediation"); },
 };
 
 /** Élève : la capsule que le moteur lui a conseillée. */
@@ -98,19 +99,19 @@ export function StudentCapsulePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <p className="text-sm text-slate-500">Capsule conseillée pour toi · environ 8 minutes</p>
+          <p className="text-sm text-slate-500">{t("capsule.suggested")}</p>
           <h1 className="text-2xl font-semibold text-slate-900">{q.data!.title}</h1>
         </div>
         <Link to="/essai" className="text-sm text-brand-700 hover:underline">
-          Revenir à mes exercices
+          {t("capsule.backToExercises")}
         </Link>
       </div>
       {result && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          <p className="font-medium">Ton bilan est enregistré.</p>
-          <p>{result.help_requested ? "Merci de l'avoir dit : le tuteur te proposera une solution pas à pas et un exercice jumeau." : VERDICT[result.decision]}</p>
+          <p className="font-medium">{t("capsule.saved")}</p>
+          <p>{result.help_requested ? t("capsule.helpRequested") : VERDICT[result.decision]}</p>
           <Link to="/essai" className="mt-2 inline-block font-medium text-brand-700 hover:underline">
-            Continuer avec l'exercice conseillé
+            {t("capsule.continue")}
           </Link>
         </div>
       )}
@@ -119,7 +120,7 @@ export function StudentCapsulePage() {
         brique={q.data!.brique}
         mode="eleve"
         onFinish={result || save.isPending ? undefined : (p) => save.mutate(p)}
-        saved={result ? "Bilan enregistré dans ton parcours." : null}
+        saved={result ? t("capsule.savedInProgress") : null}
       />
     </div>
   );
@@ -143,42 +144,41 @@ export function TeacherCapsulePage() {
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   const c = q.data!;
-  const what = c.target.kind === "prerequisite" ? `Prérequis ${c.target.level ? `de ${c.target.level}` : ""}` : "Erreur type";
+  const what = c.target.kind === "prerequisite" ? (c.target.level ? t("capsule.prerequisiteOf", { level: c.target.level }) : t("capsule.prerequisite")) : t("capsule.misconception");
   return (
     <div className="space-y-4">
       <div>
         <Link to={`/cours/${courseCode}/a-valider`} className="text-sm text-brand-700 hover:underline">
-          ← À valider
+          {t("common.backTo", { label: t("nav.toValidate") })}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">Capsule : {c.title}</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900">{t("capsule.title", { title: c.title })}</h1>
         <p className="text-sm text-slate-600">
-          {what} : {c.target.label} ({c.target.code}). {c.origin === "ai" ? "Préparée par l'IA à partir de votre cours" : "Livrée avec le chapitre"}, vérifiée
-          automatiquement{c.origin === "ai" ? " (structure, calculs, passages cités)" : ""}.
+          {what} : {c.target.label} ({c.target.code}). {c.origin === "ai" ? t("capsule.byAi") : t("capsule.withChapter")}{t("capsule.checked")}
+          {c.origin === "ai" ? t("capsule.checkedAi") : ""}.
         </p>
       </div>
-      <Card title="Votre décision">
+      <Card title={t("capsule.yourDecision")}>
         <div className="space-y-2 text-sm text-slate-700">
           <p>
-            Parcourez la capsule ci-dessous comme un élève. Elle ne sera proposée qu'aux élèves qui en ont besoin : quand une lacune sur ce besoin est confirmée, ou
-            quand l'erreur résiste à la remédiation. Jamais à toute la classe.
+            {t("capsule.decisionHint")}
           </p>
           {c.status === "proposed" ? (
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={decide.isPending} onClick={() => decide.mutate("validate")} className="rounded-md bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-                Valider la capsule
+                {t("capsule.validate")}
               </button>
               <button type="button" disabled={decide.isPending} onClick={() => decide.mutate("reject")} className="rounded-md border border-slate-300 px-4 py-2 text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-                Rejeter
+                {t("capsule.reject")}
               </button>
             </div>
           ) : (
-            <p className="font-medium">{c.status === "validated" ? `Validée. ${c.students} élève(s) l'ont faite.` : `Rejetée.${c.guard ? ` Vérification : ${c.guard}` : ""}`}</p>
+            <p className="font-medium">{c.status === "validated" ? t("capsule.validated", { count: c.students }) : t("capsule.rejected") + (c.guard ? t("capsule.check", { guard: c.guard }) : "")}</p>
           )}
           {decide.error && <ErrorBox error={decide.error} />}
           {c.sources.length > 0 && (
             <details className="text-xs text-slate-500">
-              <summary className="cursor-pointer">Passages de votre cours utilisés ({c.sources.length})</summary>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
+              <summary className="cursor-pointer">{t("capsule.sources", { count: c.sources.length })}</summary>
+              <ul className="mt-1 list-disc space-y-1 ps-5">
                 {c.sources.map((s, i) => (
                   <li key={i}>
                     <b>{s.title}</b> : {s.text}

@@ -13,6 +13,9 @@ institution:
   type: college
   country: FR
   country_name: France
+  # Réglages de l'établissement (en cascade). L'arabe est proposé ici pour l'écran test RTL (lot S3).
+  settings:
+    locales.available: [fr, en, ar]
   locale: fr
   uai: "0999999Z"        # UAI fictif, transmis par l'ENT simulé (keycloak/realm-ent-demo.json)
 

@@ -15,14 +15,15 @@ import {
   type SolutionState,
 } from "../lib/api";
 import { uuid } from "../lib/uuid";
+import { t } from "../i18n";
 import { Example } from "./ChapterSummaryPage";
 
 const newAttempt = () => uuid();
 const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
-  ok: { icon: "✓", cls: "text-emerald-600", title: "Cette ligne a les mêmes solutions que la précédente" },
-  wrong: { icon: "✗", cls: "text-rose-600", title: "Cette ligne n'a plus les mêmes solutions que la précédente" },
-  unreadable: { icon: "?", cls: "text-amber-600", title: "Ligne illisible" },
-  unchecked: { icon: "·", cls: "text-slate-300", title: "Corrige d'abord la ligne marquée ✗" },
+  ok: { icon: "✓", cls: "text-emerald-600", get title() { return t("ex.line.ok"); } },
+  wrong: { icon: "✗", cls: "text-rose-600", get title() { return t("ex.line.wrong"); } },
+  unreadable: { icon: "?", cls: "text-amber-600", get title() { return t("ex.line.unreadable"); } },
+  unchecked: { icon: "·", cls: "text-slate-300", get title() { return t("ex.line.unchecked"); } },
 };
 
 type Rephrased = { text: string; ai: boolean; reason?: string; validated?: boolean };
@@ -110,8 +111,8 @@ export default function Exercise() {
   };
   // Le temps passe aussi sans rien taper : on revérifie régulièrement l'accès à la solution.
   useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 30000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setTick((x) => x + 1), 30000);
+    return () => clearInterval(timer);
   }, []);
 
   // Vérification ligne par ligne, dès que l'élève écrit (petit délai pour ne pas vérifier chaque touche).
@@ -122,7 +123,7 @@ export default function Exercise() {
       setCheck(null);
       return;
     }
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       api<LineCheck>("/api/tutor/check", { method: "POST", body: JSON.stringify({ ...w, ...signals() }) })
         .then((c) => {
           track(c);
@@ -131,7 +132,7 @@ export default function Exercise() {
         })
         .catch(() => setCheck(null));
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkKey, tick]);
 
@@ -201,36 +202,36 @@ export default function Exercise() {
   };
   const lastHint = hints[hints.length - 1];
   const attemptInfo = lastHint?.attempt;
-  const askLabel = hints.length === 0 ? "Un indice ?" : lastHint?.exhausted ? "Revoir le dernier indice" : "Un indice plus précis";
+  const askLabel = hints.length === 0 ? t("ex.hint.first") : lastHint?.exhausted ? t("ex.hint.again") : t("ex.hint.more");
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">M'exercer</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t("nav.practice")}</h1>
         <p className="text-sm text-slate-500">
-          Écris ta résolution ligne par ligne. L'ordinateur vérifie chaque ligne dès que tu l'écris. Si tu bloques ou si tu te trompes, demande un indice : il te met sur la voie sans te donner la réponse.
+          {t("ex.intro")}
         </p>
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <Card title="Mon exercice">
+        <Card title={t("ex.myExercise")}>
           <div className="space-y-4 text-sm">
             {next.data && (
               <div className="rounded-md border border-brand-100 bg-brand-50 p-3">
                 {next.data.kind === "capsule" && next.data.capsule ? (
                   <>
-                    <p className="font-medium text-slate-800">Une capsule pour toi : {next.data.title}</p>
+                    <p className="font-medium text-slate-800">{t("ex.capsuleForYou", { title: next.data.title })}</p>
                     <p className="mt-1 text-xs text-slate-600">{next.data.why}</p>
                     <Link to={`/moi/capsules/${next.data.capsule}`} className="mt-2 inline-block rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700">
-                      Ouvrir la capsule
+                      {t("ex.openCapsule")}
                     </Link>
                   </>
                 ) : next.data.activity ? (
                   <>
                     <p className="font-medium text-slate-800">
-                      {next.data.activity === code ? "Exercice conseillé pour toi" : `Conseillé pour toi : ${next.data.title || next.data.activity}`}
+                      {next.data.activity === code ? t("ex.suggested") : t("ex.suggestedOther", { title: next.data.title || next.data.activity })}
                       {next.data.activity !== code && (
-                        <button type="button" onClick={() => setCode(next.data!.activity!)} className="ml-2 text-xs text-brand-700 hover:underline">
-                          Revenir à cet exercice
+                        <button type="button" onClick={() => setCode(next.data!.activity!)} className="ms-2 text-xs text-brand-700 hover:underline">
+                          {t("ex.backToSuggested")}
                         </button>
                       )}
                     </p>
@@ -242,7 +243,7 @@ export default function Exercise() {
               </div>
             )}
             <label className="block">
-              <span className="text-slate-600">Ou choisir un autre exercice</span>
+              <span className="text-slate-600">{t("ex.chooseOther")}</span>
               <select className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={code} onChange={(e) => setCode(e.target.value)}>
                 {acts.data!.map((a) => (
                   <option key={a.code} value={a.code}>
@@ -254,14 +255,14 @@ export default function Exercise() {
             {act && <p className="rounded-md bg-slate-50 p-3 text-base text-slate-800">{act.statement}</p>}
 
             <div>
-              <span className="text-slate-600">Mes calculs (Entrée pour passer à la ligne suivante)</span>
+              <span className="text-slate-600">{t("ex.myWork")}</span>
               <ol className="mt-1 space-y-1">
                 {lines.map((l, i) => {
                   const st = status(i);
                   const s = st ? STATUS[st] : null;
                   return (
                     <li key={i} className="flex items-center gap-2">
-                      <span className="w-5 text-right text-xs text-slate-400">{i + 1}</span>
+                      <span className="w-5 text-end text-xs text-slate-400">{i + 1}</span>
                       <input
                         ref={(el) => {
                           inputs.current[i] = el;
@@ -269,7 +270,8 @@ export default function Exercise() {
                         value={l}
                         onChange={(e) => setLine(i, e.target.value)}
                         onKeyDown={(e) => onKey(i, e)}
-                        placeholder={i === 0 ? "Recopie l'énoncé, par exemple 3x + 5 = 20" : ""}
+                        dir="ltr"
+                        placeholder={i === 0 ? t("ex.firstLine") : ""}
                         className={`flex-1 rounded-md border px-3 py-1.5 font-mono ${st === "wrong" ? "border-rose-300 bg-rose-50" : "border-slate-300"}`}
                       />
                       <span className={`w-5 text-center text-base font-semibold ${s?.cls ?? ""}`} title={s?.title}>
@@ -279,22 +281,22 @@ export default function Exercise() {
                   );
                 })}
               </ol>
-              <span className="text-xs text-slate-400">On peut écrire 3x, ⩽, ⩾, &lt;=, &gt;=, −, ×, ÷ et la virgule décimale.</span>
+              <span className="text-xs text-slate-400">{t("ex.symbols")}</span>
             </div>
 
             {act?.has_number_line && (
               <fieldset className="rounded-md border border-slate-200 p-3">
-                <legend className="px-1 text-slate-600">Représentation sur la droite graduée</legend>
+                <legend className="px-1 text-slate-600">{t("ex.numberLine")}</legend>
                 <div className="flex flex-wrap items-center gap-3">
                   <label>
-                    Borne <input className="ml-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
+                    {t("ex.bound")} <input dir="ltr" className="ms-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
                   </label>
                   <label className="flex items-center gap-1">
-                    <input type="checkbox" checked={nl.closed} onChange={(e) => setNl({ ...nl, closed: e.target.checked })} /> borne incluse
+                    <input type="checkbox" checked={nl.closed} onChange={(e) => setNl({ ...nl, closed: e.target.checked })} /> {t("ex.boundIncluded")}
                   </label>
                   <select className="rounded border border-slate-300 px-2 py-1" value={nl.side} onChange={(e) => setNl({ ...nl, side: e.target.value as NumberLine["side"] })}>
-                    <option value="right">solutions à droite</option>
-                    <option value="left">solutions à gauche</option>
+                    <option value="right">{t("ex.solutionsRight")}</option>
+                    <option value="left">{t("ex.solutionsLeft")}</option>
                   </select>
                   {nl.bound && <NumberLineView nl={nl} />}
                 </div>
@@ -302,7 +304,7 @@ export default function Exercise() {
             )}
             {act?.has_context && (
               <label className="block">
-                <span className="text-slate-600">Ma réponse à la question (nombre entier)</span>
+                <span className="text-slate-600">{t("ex.contextAnswer")}</span>
                 <input className="mt-1 w-32 rounded-md border border-slate-300 px-3 py-2" value={context} onChange={(e) => setContext(e.target.value)} />
               </label>
             )}
@@ -332,7 +334,7 @@ export default function Exercise() {
                 disabled={submit.isPending || work().steps.length === 0}
                 className="rounded-md bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-40"
               >
-                Enregistrer ma réponse
+                {t("ex.save")}
               </button>
             </div>
             <form
@@ -346,43 +348,43 @@ export default function Exercise() {
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 maxLength={500}
-                placeholder="Pose ta question au tuteur (par exemple : pourquoi c'est faux ?)"
+                placeholder={t("ex.askPlaceholder")}
                 className="flex-1 rounded-md border border-slate-300 px-3 py-1.5"
               />
               <button type="submit" disabled={ask.isPending || !question.trim()} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50 disabled:opacity-40">
-                Demander
+                {t("ex.ask")}
               </button>
             </form>
             {saved && (
               <p className={saved.correct ? "text-emerald-700" : "text-slate-700"}>
                 {saved.solution
-                  ? "Réponse enregistrée. Comme tu avais vu la solution, elle ne compte pas encore comme une réussite : refais un exercice semblable seul pour le montrer."
+                  ? t("ex.saved.solution")
                   : saved.correct
                     ? saved.helped
-                      ? "Bravo, réponse juste ! Les indices t'ont aidé ; la prochaine fois, essaie avec un indice de moins."
-                      : "Bravo, réponse juste et sans indice ! Ton parcours a été mis à jour."
-                    : "Réponse enregistrée. Elle n'est pas encore juste : c'est en se trompant qu'on repère ce qui coince. Tu peux réessayer."}
+                      ? t("ex.saved.helped")
+                      : t("ex.saved.alone")
+                    : t("ex.saved.wrong")}
               </p>
             )}
             {(hint.error || submit.error || ask.error) && <ErrorBox error={hint.error ?? submit.error ?? ask.error} />}
           </div>
         </Card>
 
-        <Card title="Les indices du tuteur">
+        <Card title={t("ex.tutorHints")}>
           {answers.length > 0 && (
             <div className="mb-3 space-y-2">
               {[...answers].reverse().map((a, i) => (
                 <div key={answers.length - i} className={`rounded-lg border border-slate-200 bg-white p-3 text-sm ${i > 0 ? "opacity-70" : ""}`}>
                   <p className="text-slate-800">{a.text}</p>
                   {a.sources.map((src) => (
-                    <blockquote key={`${src.resource}#${src.anchor}`} className="mt-2 border-l-2 border-slate-200 pl-2 text-xs text-slate-600">
+                    <blockquote key={`${src.resource}#${src.anchor}`} className="mt-2 border-s-2 border-slate-200 ps-2 text-xs text-slate-600">
                       <p className="font-medium text-slate-700">§ {src.title}</p>
                       <p className="whitespace-pre-line">{src.text}</p>
                     </blockquote>
                   ))}
                   {a.next?.activity && a.next.activity !== code && (
                     <button type="button" onClick={() => setCode(a.next!.activity!)} className="mt-2 text-xs text-brand-700 hover:underline">
-                      Faire cet exercice
+                      {t("ex.doThis")}
                     </button>
                   )}
                 </div>
@@ -391,7 +393,7 @@ export default function Exercise() {
           )}
           {hints.length === 0 && answers.length === 0 ? (
             <p className="text-sm text-slate-500">
-              Pas d'indice pour l'instant. Les indices vont du plus léger (une question pour te relancer) au plus précis (un exercice semblable entièrement résolu). Demande-les un par un.
+              {t("ex.noHint")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -411,22 +413,22 @@ export default function Exercise() {
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
               {!confirmSol ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-slate-700">{solState.reason ?? "Tu as bien cherché."} Si tu préfères, tu peux voir la solution.</p>
+                  <p className="text-slate-700">{solState.reason ?? t("ex.triedHard")} {t("ex.canSeeSolution")}</p>
                   <button type="button" onClick={() => setConfirmSol(true)} className="rounded-md border border-slate-400 px-3 py-1.5 text-slate-700 hover:bg-white">
-                    Voir la solution
+                    {t("ex.seeSolution")}
                   </button>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <p className="text-slate-700">
-                    Pas de souci, ça arrive. La solution ne comptera pas comme une réussite, et ton professeur verra que tu l'as affichée. Juste après, tu referas seul un exercice semblable : c'est lui qui comptera.
+                    {t("ex.solutionWarning")}
                   </p>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => showSolution.mutate()} disabled={showSolution.isPending} className="rounded-md bg-slate-700 px-3 py-1.5 text-white hover:bg-slate-800">
-                      Afficher la solution
+                      {t("ex.showSolution")}
                     </button>
                     <button type="button" onClick={() => setConfirmSol(false)} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-white">
-                      Je cherche encore un peu
+                      {t("ex.keepTrying")}
                     </button>
                   </div>
                 </div>
@@ -437,7 +439,7 @@ export default function Exercise() {
           {solution && (
             <div className="mt-4 space-y-3">
               <div className="rounded-lg border border-slate-300 bg-white p-3 text-sm">
-                <p className="mb-2 font-medium text-slate-800">La solution de ton exercice</p>
+                <p className="mb-2 font-medium text-slate-800">{t("ex.yourSolution")}</p>
                 <p className="mb-2 text-slate-600">{solution.message}</p>
                 <Example
                   ex={{
@@ -446,7 +448,7 @@ export default function Exercise() {
                     lines: solution.solution.lines,
                     solution: solution.solution.solution,
                     number_line: solution.solution.number_line,
-                    conclusion: solution.solution.context_answer !== null ? `Réponse à la question : ${solution.solution.context_answer}.` : null,
+                    conclusion: solution.solution.context_answer !== null ? t("ex.contextConclusion", { answer: solution.solution.context_answer }) : null,
                     check: solution.solution.check,
                     verified_by: solution.solution.verified_by,
                   }}
@@ -454,10 +456,10 @@ export default function Exercise() {
               </div>
               {solution.twin && (
                 <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm">
-                  <p className="font-medium text-brand-900">À toi maintenant : un exercice semblable, seul</p>
+                  <p className="font-medium text-brand-900">{t("ex.yourTurn")}</p>
                   <p className="mt-1 text-slate-700">{solution.twin.statement}</p>
                   <button type="button" onClick={() => setCode(solution.twin!.code)} className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white hover:bg-brand-700">
-                    Faire cet exercice
+                    {t("ex.doThis")}
                   </button>
                 </div>
               )}
@@ -465,7 +467,7 @@ export default function Exercise() {
           )}
           {attemptInfo && attemptInfo.count > 0 && (
             <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-              {attemptInfo.count} indice{attemptInfo.count > 1 ? "s" : ""} pour cet exercice. Ton professeur voit les indices que tu demandes, et une réussite obtenue avec des indices précis compte un peu moins dans ton parcours : c'est normal, l'objectif est d'y arriver seul la prochaine fois.
+              {t("ex.hintsCount", { count: attemptInfo.count })}
             </p>
           )}
         </Card>

@@ -60,6 +60,9 @@ export interface Me {
   username: string;
   institution?: string | null;
   courses: { code: string; label: string }[];
+  /** Langue d'interface retenue et langues proposées par l'établissement. */
+  locale: string;
+  locales: string[];
 }
 
 export interface SessionRef {

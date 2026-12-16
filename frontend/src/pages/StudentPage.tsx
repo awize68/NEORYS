@@ -95,7 +95,7 @@ export default function StudentPage({ self = false }: { self?: boolean }) {
                 <li key={d.id} className="rounded-lg border border-slate-200 p-3">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium">
-                      <span className="mr-1 font-mono text-xs text-slate-500">{d.misconception}</span>
+                      <span className="me-1 font-mono text-xs text-slate-500">{d.misconception}</span>
                       {d.label}
                     </p>
                     <DiagPill status={d.status} />
@@ -164,7 +164,7 @@ function RecoItem({ r, studentId, course }: { r: Decision; studentId: string; co
         <p>
           <span className="font-medium">{ACTION[r.action] ?? r.action}</span>{" "}
           {r.intervention ? `${r.intervention} « ${r.intervention_label} »` : r.activity ? `${r.activity}` : ""}
-          <span className="ml-1 text-xs text-slate-400">({r.misconception}, {r.session})</span>
+          <span className="ms-1 text-xs text-slate-400">({r.misconception}, {r.session})</span>
         </p>
         <Pill>{RECO_STATUS[r.status] ?? r.status}</Pill>
       </div>
@@ -231,7 +231,7 @@ export function TraceItem({ e, self = false }: { e: TraceEvent; self?: boolean }
           ) : (
             <p className="text-sm">
               Réponse : <span className="font-mono">{e.final_answer ?? (e.boolean_answer !== null ? (e.boolean_answer ? "vrai / oui" : "faux / non") : JSON.stringify(e.form_answer))}</span>
-              {e.input_mode === "final" && <span className="ml-2 text-xs text-slate-400">(sans étapes)</span>}
+              {e.input_mode === "final" && <span className="ms-2 text-xs text-slate-400">(sans étapes)</span>}
             </p>
           )}
           {e.number_line && (
@@ -246,8 +246,8 @@ export function TraceItem({ e, self = false }: { e: TraceEvent; self?: boolean }
           {a && (
             <>
               <p>
-                {!self && <Tag kind="rule" />} <span className="ml-1 font-medium">{a.correct ? "Réponse juste" : "Réponse à revoir"}</span>
-                {a.expected_solution && <span className="ml-2 text-xs text-slate-500">attendu : {a.expected_solution}</span>}
+                {!self && <Tag kind="rule" />} <span className="ms-1 font-medium">{a.correct ? "Réponse juste" : "Réponse à revoir"}</span>
+                {a.expected_solution && <span className="ms-2 text-xs text-slate-500">attendu : {a.expected_solution}</span>}
               </p>
               {a.rupture_line !== null && (
                 <p className="text-xs text-slate-600">
@@ -306,12 +306,12 @@ function HintList({ hints, self = false }: { hints: HintTrace[]; self?: boolean 
               {h.level} · {h.level_label}
             </span>
             <span className="flex-1">
-              {!self && h.misconception && <span className="mr-1 font-mono text-rose-700">{h.misconception}</span>}
-              {h.line !== null && <span className="mr-1 text-slate-500">(ligne {h.line + 1})</span>}
+              {!self && h.misconception && <span className="me-1 font-mono text-rose-700">{h.misconception}</span>}
+              {h.line !== null && <span className="me-1 text-slate-500">(ligne {h.line + 1})</span>}
               {h.level === 5
                 ? `La solution rédigée a été affichée${h.reason ? ` (${h.reason.replace(/^Tu as /, "l'élève a ").replace(/^Tu cherches/, "l'élève cherchait").replace(/\.$/, "")})` : ""}${h.twin ? ` ; exercice semblable proposé : ${h.twin}` : ""}.`
                 : h.text}
-              {h.rephrased && <span className="ml-1 text-slate-400">· reformulé par l'IA à sa demande</span>}
+              {h.rephrased && <span className="ms-1 text-slate-400">· reformulé par l'IA à sa demande</span>}
             </span>
           </li>
         ))}
@@ -335,7 +335,7 @@ function HintsCard({ s, self }: { s: HintSummary; self: boolean }) {
             ))}
             <span className={`rounded px-2 py-0.5 text-xs ${HINT_LEVEL_CLS[5]}`}>solutions affichées : {s.solutions_shown ?? 0}</span>
           </div>
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="text-xs text-slate-500">
               <tr>
                 <th className="py-1 font-normal">Difficulté</th>
@@ -348,7 +348,7 @@ function HintsCard({ s, self }: { s: HintSummary; self: boolean }) {
               {s.by_focus.map((f) => (
                 <tr key={f.code} className="border-t border-slate-100">
                   <td className="py-1">
-                    <span className="mr-1 font-mono text-xs text-slate-500">{f.code}</span>
+                    <span className="me-1 font-mono text-xs text-slate-500">{f.code}</span>
                     {f.label}
                   </td>
                   <td className="py-1">{f.count}</td>
@@ -406,12 +406,12 @@ function WhyPanel({ studentId, course, session, competency, onClose }: {
       </div>
       <table className="mt-3 w-full text-xs">
         <thead>
-          <tr className="text-left text-slate-500">
+          <tr className="text-start text-slate-500">
             <th className="py-1 font-medium">Trace</th>
             <th className="py-1 font-medium">Séance</th>
             <th className="py-1 font-medium">Activité</th>
             <th className="py-1 font-medium">Nature de la preuve</th>
-            <th className="py-1 text-right font-medium">Poids</th>
+            <th className="py-1 text-end font-medium">Poids</th>
           </tr>
         </thead>
         <tbody>
@@ -424,7 +424,7 @@ function WhyPanel({ studentId, course, session, competency, onClose }: {
                 {EVIDENCE_KIND[e.kind] ?? e.kind}
                 {e.misconception && ` (${e.misconception})`}
               </td>
-              <td className={`py-1 text-right font-medium ${e.polarity > 0 ? "text-emerald-700" : "text-rose-700"}`}>
+              <td className={`py-1 text-end font-medium ${e.polarity > 0 ? "text-emerald-700" : "text-rose-700"}`}>
                 {e.polarity > 0 ? "+" : "−"}
                 {e.weight}
               </td>

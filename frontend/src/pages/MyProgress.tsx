@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill } from "../components/ui";
 import { api, type ChapterProgress, type MasteryState, type StudentProgress } from "../lib/api";
 import { MASTERY } from "../lib/labels";
+import { t } from "../i18n";
 
 /** Libellés pour l'élève (le libellé enseignant reste dans MASTERY). */
 export const STUDENT_STATE: Record<MasteryState, string> = {
-  not_observed: "Pas encore vue",
-  fragile: "À consolider",
-  in_progress: "En bonne voie",
-  mastered: "Acquise",
+  get not_observed() { return t("state.not_observed"); },
+  get fragile() { return t("state.fragile"); },
+  get in_progress() { return t("state.in_progress"); },
+  get mastered() { return t("state.mastered"); },
 };
 
 export function StudentStatePill({ state, label }: { state: MasteryState; label?: string }) {
@@ -22,9 +23,9 @@ export function StudentStatePill({ state, label }: { state: MasteryState; label?
 }
 
 const TREND = {
-  up: { icon: "↗", cls: "text-emerald-600", title: "En progrès depuis la séance précédente" },
-  down: { icon: "↘", cls: "text-amber-600", title: "Un peu plus difficile à la dernière séance" },
-  same: { icon: "→", cls: "text-slate-400", title: "Stable depuis la séance précédente" },
+  up: { icon: "↗", cls: "text-emerald-600", get title() { return t("trend.up"); } },
+  down: { icon: "↘", cls: "text-amber-600", get title() { return t("trend.down"); } },
+  same: { icon: "→", cls: "text-slate-400", get title() { return t("trend.same"); } },
 } as const;
 
 export default function MyProgress() {
@@ -36,14 +37,14 @@ export default function MyProgress() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Mon parcours</h1>
-          <p className="text-sm text-slate-500">Où tu en es, chapitre par chapitre. Pas de note : seulement ce que tu sais déjà faire et ce qui arrive.</p>
+          <h1 className="text-2xl font-semibold text-slate-900">{t("nav.myProgress")}</h1>
+          <p className="text-sm text-slate-500">{t("progress.intro")}</p>
         </div>
         <Link to="/moi/exercices" className="text-sm text-brand-700 hover:underline">
-          Le détail de mes exercices →
+          {t("common.forward", { label: t("progress.details") })}
         </Link>
       </div>
-      {p.chapters.length === 0 && <p className="text-sm text-slate-500">Aucun chapitre pour l'instant.</p>}
+      {p.chapters.length === 0 && <p className="text-sm text-slate-500">{t("home.noChapter")}</p>}
       {p.chapters.map((ch) => (
         <ChapterCard key={`${ch.course.code}/${ch.chapter.code}`} ch={ch} />
       ))}
@@ -60,7 +61,7 @@ export function ChapterCard({ ch }: { ch: ChapterProgress }) {
       title={
         <span>
           {ch.chapter.title}
-          <span className="ml-2 text-xs font-normal text-slate-400">{ch.course.label}</span>
+          <span className="ms-2 text-xs font-normal text-slate-400">{ch.course.label}</span>
         </span>
       }
       actions={
@@ -69,16 +70,16 @@ export function ChapterCard({ ch }: { ch: ChapterProgress }) {
             to={`/moi/chapitres/${ch.chapter.code}?cours=${ch.course.code}`}
             className="rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
           >
-            Résumé de cours
+            {t("progress.summary")}
           </Link>
           <Link to="/essai" className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">
-            Continuer à m'exercer
+            {t("progress.keepPractising")}
           </Link>
         </div>
       }
     >
       <p className="text-sm text-slate-700">{ch.headline}</p>
-      <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100" aria-label="Répartition des compétences">
+      <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100" aria-label={t("progress.distribution")}>
         {order.map((s) =>
           ch.counts[s] ? (
             <span key={s} className={MASTERY[s].dot} style={{ width: `${(100 * ch.counts[s]) / total}%` }} title={`${STUDENT_STATE[s]} : ${ch.counts[s]}`} />
@@ -109,11 +110,11 @@ export function ChapterCard({ ch }: { ch: ChapterProgress }) {
               </div>
             </div>
             {c.history.length > 0 && (
-              <ol className="mt-3 flex items-center gap-1" aria-label="Évolution au fil des séances">
+              <ol className="mt-3 flex items-center gap-1" aria-label={t("progress.overSessions")}>
                 {c.history.map((h) => (
                   <li key={h.session} className="flex flex-1 flex-col items-center gap-1">
                     <span className={`h-2 w-full rounded-full ${MASTERY[h.state].dot}`} title={`${sessionLabel(h.session)} : ${h.label}`} />
-                    <span className="text-[10px] text-slate-400">{sessionLabel(h.session).replace("Séance", "S.")}</span>
+                    <span className="text-[10px] text-slate-400">{sessionLabel(h.session).replace("Séance", t("progress.sessionShort"))}</span>
                   </li>
                 ))}
               </ol>

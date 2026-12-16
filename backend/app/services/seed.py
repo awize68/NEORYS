@@ -20,6 +20,7 @@ from app.services import xapi
 from app.services.demo_data import read_demo
 from app.services.pipeline import recompute_student
 from app.tenancy import refs
+from app.tenancy import settings as st
 from app.tenancy.permissions import grant_default
 
 
@@ -64,13 +65,15 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
                          organization_id=org.id)
     db.add(inst)
     db.flush()
+    for key, value in (i.get("settings") or {}).items():
+        st.put(db, "institution", str(inst.id), key, value)
     y = inst_data.get("school_year") or {"id": "CURRENT", "label": "Année en cours"}
     year = m.SchoolYear(institution_id=inst.id, code=y["id"], label=y["label"], starts_on=y.get("starts_on"),
                         ends_on=y.get("ends_on"), periods=y.get("periods"), status="active")
     db.add(year)
     db.flush()
 
-    pseudonyms = {st["id"]: st.get("pseudonym") for st in demo.events.get("students", [])}
+    pseudonyms = {x["id"]: x.get("pseudonym") for x in demo.events.get("students", [])}
     users: dict[str, m.User] = {}
     pwd_hash = hash_password(password)
     for u in inst_data["users"]:

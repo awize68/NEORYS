@@ -20,7 +20,7 @@ from app.config import get_settings
 from app.core.evidence import evidences_for
 from app.core.recommender import playable
 from app.db import get_db
-from app.domain_engines import Response, get_engine
+from app.domain_engines import Response, engine_for
 
 router = APIRouter(prefix="/api/analysis", tags=["analyse"])
 
@@ -47,7 +47,7 @@ def preview(body: PreviewIn, db: Session = Depends(get_db), user: m.User = Depen
         act = pack.activity_or_item(body.activity)
     except KeyError as exc:
         raise HTTPException(404, f"Activité inconnue : {body.activity}") from exc
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     resp = Response(steps=[s for s in (body.steps or []) if s.strip()], final_answer=body.final_answer,
                     number_line=body.number_line, context_answer=body.context_answer, boolean=body.boolean,
                     fields=body.fields)

@@ -148,6 +148,8 @@ class User(Base, Timestamped):
     email: Mapped[str | None] = mapped_column(String(320))
     username: Mapped[str] = mapped_column(String(100), unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
+    locale: Mapped[str | None] = mapped_column(String(16))
+    """Langue d'interface choisie par la personne (None : celle de l'établissement, réglage `locale.ui`)."""
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

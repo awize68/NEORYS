@@ -213,7 +213,7 @@ export default function ReviewQueuePage() {
                     <li key={x.id} className="flex items-start justify-between gap-3 py-2 text-sm">
                       <div>
                         <p className="text-slate-900">
-                          <span className="mr-2 text-xs text-slate-500">{EXTRACTION_KIND[x.kind]}</span>
+                          <span className="me-2 text-xs text-slate-500">{EXTRACTION_KIND[x.kind]}</span>
                           {x.label}
                         </p>
                         <p className="text-xs text-amber-700">{x.reason}</p>
@@ -266,7 +266,7 @@ function ItemRow({ i, checked, onToggle, onReject, busy }: { i: QueueItem; check
       <div className="min-w-0 flex-1">
         <p className="text-slate-900">
           {i.label}
-          <span className="ml-2 align-middle">
+          <span className="ms-2 align-middle">
             <Tag kind="ai" />
           </span>
         </p>

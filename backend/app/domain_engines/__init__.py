@@ -14,4 +14,12 @@ def get_engine(engine_id: str) -> DomainEngine:
         raise LookupError(f"Moteur de domaine inconnu : {engine_id}") from exc
 
 
-__all__ = ["Analysis", "DomainEngine", "Response", "get_engine"]
+def engine_for(pack) -> DomainEngine:
+    """Moteur d'un chapitre, avec la langue des nombres du chapitre (virgule ou point décimal)."""
+    from app.i18n.numbers import use_locale
+
+    use_locale(pack.manifest.locale)
+    return get_engine(pack.manifest.domain_engine.id)
+
+
+__all__ = ["Analysis", "DomainEngine", "Response", "engine_for", "get_engine"]

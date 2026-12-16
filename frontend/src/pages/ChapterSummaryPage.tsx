@@ -5,6 +5,7 @@ import { Card, ErrorBox, Loading, NumberLineView, Pill } from "../components/ui"
 import { api, type ChapterSummary, type MethodOut, type WorkedExampleOut } from "../lib/api";
 import { pretty } from "../lib/labels";
 import { StudentStatePill } from "./MyProgress";
+import { t } from "../i18n";
 
 /** Résumé de cours d'un chapitre, côté élève : l'essentiel, les méthodes, les astuces, des exemples résolus. */
 export default function ChapterSummaryPage() {
@@ -32,16 +33,16 @@ export default function ChapterSummaryPage() {
           <Link to="/moi" className="text-sm text-brand-700 hover:underline print:hidden">
             ← Mon parcours
           </Link>
-          <h1 className="text-2xl font-semibold text-slate-900">Résumé de cours : {d.chapter.title}</h1>
-          <p className="text-sm text-slate-500">L'essentiel, les méthodes pas à pas et des exemples résolus. Chaque calcul affiché a été vérifié par l'ordinateur.</p>
+          <h1 className="text-2xl font-semibold text-slate-900">{t("sum.title", { title: d.chapter.title })}</h1>
+          <p className="text-sm text-slate-500">{t("sum.intro")}</p>
         </div>
         <button type="button" onClick={() => window.print()} className="rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 print:hidden">
-          Imprimer la fiche
+          {t("sum.print")}
         </button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Ce que je dois savoir faire">
+        <Card title={t("sum.mustKnow")}>
           <ul className="space-y-2">
             {d.objectives.map((o) => (
               <li key={o.code} className="flex items-start justify-between gap-3 text-sm">
@@ -51,19 +52,19 @@ export default function ChapterSummaryPage() {
             ))}
           </ul>
         </Card>
-        <Card title="À retenir pour toi">
+        <Card title={t("sum.forYou")}>
           {d.focus.length === 0 ? (
             <p className="text-sm text-slate-600">
-              Aucun piège en cours chez toi pour l'instant : bravo ! Les astuces marquées « déjà surmonté » te rappellent ceux que tu as dépassés.
+              {t("sum.noTrap")}
             </p>
           ) : (
             <>
-              <p className="mb-2 text-sm text-slate-600">D'après tes derniers exercices, ces astuces t'aideront le plus :</p>
+              <p className="mb-2 text-sm text-slate-600">{t("sum.tipsForYou")}</p>
               <ul className="space-y-2">
                 {d.focus.map((f) => (
                   <li key={f.text} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
                     {f.text}
-                    <span className="mt-1 block text-xs text-amber-700">Méthode : {f.method}</span>
+                    <span className="mt-1 block text-xs text-amber-700">{t("sum.method", { method: f.method })}</span>
                   </li>
                 ))}
               </ul>
@@ -73,12 +74,12 @@ export default function ChapterSummaryPage() {
       </div>
 
       {d.essentials.length > 0 && (
-        <Card title="L'essentiel">
+        <Card title={t("sum.essentials")}>
           <div className="grid gap-4 md:grid-cols-3">
             {d.essentials.map((e) => (
               <div key={e.code}>
                 <h3 className="text-sm font-semibold text-slate-800">{e.label}</h3>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                <ul className="mt-1 list-disc space-y-1 ps-5 text-sm text-slate-700">
                   {e.points.map((p) => (
                     <li key={p}>{p}</li>
                   ))}
@@ -94,7 +95,7 @@ export default function ChapterSummaryPage() {
       ))}
 
       {d.vocabulary.length > 0 && (
-        <Card title="Vocabulaire">
+        <Card title={t("sum.vocabulary")}>
           <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
             {d.vocabulary.map((v) => (
               <div key={v.label}>
@@ -117,35 +118,35 @@ function MethodCard({ mt }: { mt: MethodOut }) {
       title={
         <span className="flex items-center gap-2">
           Méthode : {mt.label}
-          {mt.for_you && <Pill cls="bg-amber-50 text-amber-800 ring-amber-200">Pour toi</Pill>}
+          {mt.for_you && <Pill cls="bg-amber-50 text-amber-800 ring-amber-200">{t("sum.pillForYou")}</Pill>}
         </span>
       }
     >
       {mt.summary && <p className="text-sm text-slate-700">{mt.summary}</p>}
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pas à pas</h3>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("sum.stepByStep")}</h3>
+          <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm text-slate-700">
             {mt.steps.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ol>
-          <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Astuces</h3>
+          <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("sum.tips")}</h3>
           <ul className="mt-2 space-y-2">
-            {mt.tips.map((t) => (
+            {mt.tips.map((tip) => (
               <li
-                key={t.text}
-                className={`rounded-md p-2 text-sm ${t.for_you ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : t.overcome ? "bg-emerald-50/60 text-slate-700" : "bg-slate-50 text-slate-700"}`}
+                key={tip.text}
+                className={`rounded-md p-2 text-sm ${tip.for_you ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : tip.overcome ? "bg-emerald-50/60 text-slate-700" : "bg-slate-50 text-slate-700"}`}
               >
-                {t.for_you && <span className="mr-1 font-semibold">Pour toi :</span>}
-                {t.text}
-                {t.overcome && <span className="ml-1 text-xs font-medium text-emerald-700">✓ piège déjà surmonté</span>}
+                {tip.for_you && <span className="me-1 font-semibold">{t("sum.forYouColon")}</span>}
+                {tip.text}
+                {tip.overcome && <span className="ms-1 text-xs font-medium text-emerald-700">{t("sum.overcome")}</span>}
               </li>
             ))}
           </ul>
         </div>
         <div className="space-y-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Exemples résolus</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("sum.workedExamples")}</h3>
           {mt.examples.map((ex) => (
             <Example key={ex.statement} ex={ex} />
           ))}
@@ -178,19 +179,21 @@ export function Example({ ex }: { ex: WorkedExampleOut }) {
         <p className="mt-2 rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">
           {c.kind === "substitution" ? (
             <>
-              Vérification avec x = {pretty(c.value)} : {pretty(c.left)} = {pretty(c.left_value)}
-              {c.right !== c.right_value ? ` et ${pretty(c.right)} = ${pretty(c.right_value)}` : ""} : les deux membres valent {pretty(c.right_value)} ✓
+              {t("sum.checkSubst", { x: pretty(c.value), left: pretty(c.left), lv: pretty(c.left_value) })}
+              {c.right !== c.right_value ? t("sum.checkSubstRight", { right: pretty(c.right), rv: pretty(c.right_value) }) : ""}
+              {t("sum.checkSubstEnd", { rv: pretty(c.right_value) })}
             </>
           ) : (
             <>
-              Contrôle avec x = {pretty(c.value)}, qui fait partie des solutions ({pretty(c.solution)}) : {pretty(c.left)} = {pretty(c.left_value)}, et{" "}
-              {pretty(`${c.left_value} ${c.op} ${c.right_value}`)} est vrai ✓
+              {t("sum.checkIneq", { x: pretty(c.value), solution: pretty(c.solution), left: pretty(c.left), lv: pretty(c.left_value) })}
+              {pretty(`${c.left_value} ${c.op} ${c.right_value}`)}
+              {t("sum.isTrue")}
             </>
           )}
         </p>
       )}
       <p className="mt-1 text-[10px] text-slate-400" title={ex.verified_by}>
-        Calculs vérifiés par SymPy
+        {t("sum.checkedBySympy")}
       </p>
     </div>
   );

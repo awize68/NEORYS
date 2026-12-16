@@ -108,7 +108,7 @@ export default function ResourcesPage() {
           </p>
         ) : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="text-start text-xs uppercase tracking-wide text-slate-400">
               <tr>
                 <th className="pb-2">Document</th>
                 <th className="pb-2">Version</th>
@@ -154,7 +154,7 @@ export default function ResourcesPage() {
                         "—"
                       )}
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="py-2 text-end">
                       {(r.status === "pending" || r.status === "failed") && (
                         <button
                           type="button"
@@ -183,7 +183,7 @@ export default function ResourcesPage() {
                       {(r.status === "extracted" || r.status === "validated") && (
                         <Link
                           to={`/cours/${courseCode}/ressources/${r.id}`}
-                          className="ml-2 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                          className="ms-2 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50"
                         >
                           Voir le document
                         </Link>
