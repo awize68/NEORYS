@@ -25,6 +25,7 @@ from app.models.organization import (
     Country,
     Course,
     CoursePack,
+    CourseSection,
     CourseTeacher,
     ExternalIdentity,
     ExternalRef,

@@ -215,6 +215,18 @@ class CourseTeacher(Base):
 CHAPTER_STATUSES = ("draft", "to_validate", "published")
 
 
+class CourseSection(Base):
+    """Sous-dossier d'un dossier de matière (ex. « Physique » et « Chimie » dans Physique-chimie), créé et géré
+    par l'enseignant. Un seul niveau : le dossier de la matière, puis ses sous-dossiers, puis les chapitres."""
+
+    __tablename__ = "course_section"
+    __table_args__ = (UniqueConstraint("course_id", "title", name="uq_course_section_title"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class CoursePack(Base):
     """Chapitres (packs) d'un enseignement, dans l'ordre de la progression de l'enseignant, avec leur état :
     brouillon, à valider, publié. L'élève ne voit que les chapitres publiés."""
@@ -227,6 +239,8 @@ class CoursePack(Base):
     status: Mapped[str] = mapped_column(String(16), default="draft")
     position: Mapped[int] = mapped_column(Integer, default=0)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("course_section.id", ondelete="RESTRICT"))
+    """Sous-dossier où l'enseignant a rangé le chapitre (None : à la racine du dossier de la matière)."""
 
 
 class LearningSession(Base, Timestamped):

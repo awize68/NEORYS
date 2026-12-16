@@ -33,3 +33,15 @@ Limite connue : créer un chapitre entièrement nouveau à partir d'un document 
 - **L'enseignant** voit d'abord ses **niveaux**, puis dans chaque niveau le **dossier de sa matière** avec ses
   classes ; il gère seul les chapitres de son dossier (brouillon, à valider, publié, ordre).
 - **L'élève** : menu **Ma classe** avec un dossier par matière ; en ouvrant un dossier, les chapitres publiés.
+
+## Sous-dossiers gérés par l'enseignant
+Le responsable crée la racine : le dossier de la matière d'une classe (par niveau, voir plus haut). L'enseignant complète :
+il crée, renomme, ordonne et supprime ses sous-dossiers (ex. « Physique » et « Chimie » dans Physique-chimie, « Analyse »
+et « Géométrie » en mathématiques), puis range chaque chapitre à la racine ou dans un sous-dossier.
+- Un seul niveau de sous-dossiers : lisible sur un téléphone, et suffisant pour les parties d'un programme.
+- Un sous-dossier qui contient des chapitres n'est jamais supprimé (réponse 409) : ils peuvent porter le travail des élèves.
+  L'enseignant les déplace d'abord. La base le garantit aussi (`ON DELETE RESTRICT`).
+- L'élève voit la même organisation, sans les sous-dossiers vides ni les chapitres non publiés.
+- API : `POST /api/courses/{code}/sections {title}`, `PATCH .../sections/{id} {title?, move?}`, `DELETE .../sections/{id}`,
+  `PATCH .../chapters/{pack} {section}` (null : racine). `move` d'un chapitre le déplace parmi ceux du même sous-dossier.
+- Table `course_section` et colonne `course_pack.section_id` (migration 0015).

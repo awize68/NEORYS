@@ -11,7 +11,8 @@ import { ChapterCard } from "./MyProgress";
 /* Tableau de bord unique (lot S2) : Classe → Matière → Chapitres. */
 
 type Status = "draft" | "to_validate" | "published";
-interface Chapter { code: string; title: string; status: Status; position: number; published_at: string | null }
+interface Chapter { code: string; title: string; status: Status; position: number; published_at: string | null; section: string | null }
+interface Section { id: string; title: string }
 interface CourseCard {
   code: string;
   label: string;
@@ -22,6 +23,7 @@ interface CourseCard {
   teacher?: string | null;
   level: { code: string; label: string; order: number } | null;
   advice_open?: number;
+  sections?: Section[];
 }
 interface HomeOut { role: string; classes?: CourseCard[]; subjects?: CourseCard[] }
 
@@ -94,7 +96,12 @@ function subjectsOf(cards: CourseCard[]): [string, CourseCard[]][] {
   return [...by.entries()];
 }
 
-interface ChaptersOut { course: CourseCard; chapters: Chapter[]; available: { code: string; title: string }[] }
+interface ChaptersOut { course: CourseCard; chapters: Chapter[]; sections: Section[]; available: { code: string; title: string }[] }
+
+/** Chapitres rangés : d'abord ceux de la racine du dossier, puis chaque sous-dossier dans l'ordre. */
+function tree(chapters: Chapter[], sections: Section[]): { section: Section | null; chapters: Chapter[] }[] {
+  return [null, ...sections].map((sec) => ({ section: sec, chapters: chapters.filter((c) => c.section === (sec?.id ?? null)) }));
+}
 
 export function CourseChapters() {
   const { courseCode } = useParams();
@@ -104,7 +111,7 @@ export function CourseChapters() {
   const [pick, setPick] = useState("");
   const done = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["home"] }); };
   const patch = useMutation({
-    mutationFn: ({ code, body }: { code: string; body: { status?: Status; move?: number } }) =>
+    mutationFn: ({ code, body }: { code: string; body: { status?: Status; move?: number; section?: string | null } }) =>
       api(`/api/courses/${courseCode}/chapters/${code}`, { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: done,
   });
@@ -112,9 +119,16 @@ export function CourseChapters() {
     mutationFn: () => api(`/api/courses/${courseCode}/chapters`, { method: "POST", body: JSON.stringify({ pack: pick }) }),
     onSuccess: () => { setPick(""); done(); },
   });
+  const [newSection, setNewSection] = useState("");
+  const sectionCall = useMutation({
+    mutationFn: ({ id, method, body }: { id?: string; method: string; body?: unknown }) =>
+      api(`/api/courses/${courseCode}/sections${id ? `/${id}` : ""}`, { method, body: body ? JSON.stringify(body) : undefined }),
+    onSuccess: () => { setNewSection(""); done(); },
+  });
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
-  const { course, chapters, available } = q.data;
+  const { course, chapters, sections, available } = q.data;
+  const busy = patch.isPending || sectionCall.isPending;
   const next: Record<Status, { to: Status; label: string } | null> = {
     draft: { to: "to_validate", label: t("home.toValidateAction") },
     to_validate: { to: "published", label: t("home.publish") },
@@ -136,15 +150,30 @@ export function CourseChapters() {
       <AdviceBox courseCode={course.code} />
       <Card title={t("home.chaptersInOrder")}>
         {chapters.length === 0 && <p className="text-sm text-slate-500">{t("home.noChapter")}</p>}
-        <ol className="divide-y divide-slate-100">
-          {chapters.map((ch, i) => (
+        {tree(chapters, sections).map((group, gi) => (
+          <div key={group.section?.id ?? "racine"} className={group.section ? "mt-4" : ""}>
+            {group.section && (
+              <SectionHeader section={group.section} first={gi === 1} last={gi === sections.length} empty={group.chapters.length === 0} busy={busy}
+                onRename={(title) => sectionCall.mutate({ id: group.section!.id, method: "PATCH", body: { title } })}
+                onMove={(move) => sectionCall.mutate({ id: group.section!.id, method: "PATCH", body: { move } })}
+                onDelete={() => sectionCall.mutate({ id: group.section!.id, method: "DELETE" })} />
+            )}
+            {group.section && group.chapters.length === 0 && <p className="ps-6 text-xs text-slate-400">{t("folders.empty")}</p>}
+            <ol className={`divide-y divide-slate-100 ${group.section ? "ms-3 border-s border-slate-100 ps-3" : ""}`}>
+          {group.chapters.map((ch, i) => (
             <li key={ch.code} className="flex flex-wrap items-center gap-3 py-2">
               <span className="w-6 text-sm text-slate-400">{i + 1}.</span>
               <span className="flex-1 text-sm font-medium text-slate-800">{ch.title}</span>
               {pill(ch.status)}
               <div className="flex items-center gap-1">
-                <button type="button" aria-label={t("home.moveUp")} disabled={i === 0 || patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { move: -1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↑</button>
-                <button type="button" aria-label={t("home.moveDown")} disabled={i === chapters.length - 1 || patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { move: 1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↓</button>
+                {sections.length > 0 && (
+                  <select aria-label={t("folders.moveTo")} value={ch.section ?? ""} disabled={busy} onChange={(e) => patch.mutate({ code: ch.code, body: { section: e.target.value || null } })} className="max-w-40 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs">
+                    <option value="">{t("folders.root")}</option>
+                    {sections.map((x) => <option key={x.id} value={x.id}>📂 {x.title}</option>)}
+                  </select>
+                )}
+                <button type="button" aria-label={t("home.moveUp")} disabled={i === 0 || busy} onClick={() => patch.mutate({ code: ch.code, body: { move: -1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↑</button>
+                <button type="button" aria-label={t("home.moveDown")} disabled={i === group.chapters.length - 1 || busy} onClick={() => patch.mutate({ code: ch.code, body: { move: 1 } })} className="rounded px-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30">↓</button>
                 {next[ch.status] && (
                   <button type="button" disabled={patch.isPending} onClick={() => patch.mutate({ code: ch.code, body: { status: next[ch.status]!.to } })} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50">
                     {next[ch.status]!.label}
@@ -158,7 +187,15 @@ export function CourseChapters() {
               </div>
             </li>
           ))}
-        </ol>
+            </ol>
+          </div>
+        ))}
+        {sectionCall.error && <ErrorBox error={sectionCall.error} />}
+        <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (newSection.trim()) sectionCall.mutate({ method: "POST", body: { title: newSection } }); }}>
+          <input value={newSection} onChange={(e) => setNewSection(e.target.value)} placeholder={t("folders.newPlaceholder")} className="w-72 rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+          <button disabled={!newSection.trim() || busy} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50">{t("folders.create")}</button>
+          <span className="self-center text-xs text-slate-500">{t("folders.hint")}</span>
+        </form>
         {patch.error && <ErrorBox error={patch.error} />}
         <div className="mt-4 border-t border-slate-100 pt-4">
           <p className="mb-2 text-sm font-medium text-slate-700">{t("home.addChapter")}</p>
@@ -177,6 +214,32 @@ export function CourseChapters() {
           {add.error && <ErrorBox error={add.error} />}
         </div>
       </Card>
+    </div>
+  );
+}
+
+function SectionHeader({ section, first, last, empty, busy, onRename, onMove, onDelete }: {
+  section: Section; first: boolean; last: boolean; empty: boolean; busy: boolean;
+  onRename: (title: string) => void; onMove: (move: number) => void; onDelete: () => void;
+}) {
+  const [edit, setEdit] = useState<string | null>(null);
+  const btn = "rounded px-1.5 text-xs text-slate-500 hover:bg-slate-100 disabled:opacity-30";
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-1">
+      {edit === null ? (
+        <span className="text-sm font-semibold text-slate-800">📂 {section.title}</span>
+      ) : (
+        <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); if (edit.trim()) onRename(edit); setEdit(null); }}>
+          <input autoFocus value={edit} onChange={(e) => setEdit(e.target.value)} aria-label={t("folders.rename")} className="rounded border border-slate-300 px-2 py-0.5 text-sm" />
+          <button className="rounded bg-brand-600 px-2 text-xs text-white">{t("common.save")}</button>
+        </form>
+      )}
+      <div className="ms-auto flex items-center gap-1">
+        <button type="button" className={btn} disabled={busy} onClick={() => setEdit(section.title)}>{t("folders.rename")}</button>
+        <button type="button" className={btn} aria-label={t("home.moveUp")} disabled={first || busy} onClick={() => onMove(-1)}>↑</button>
+        <button type="button" className={btn} aria-label={t("home.moveDown")} disabled={last || busy} onClick={() => onMove(1)}>↓</button>
+        <button type="button" className={btn} disabled={!empty || busy} title={empty ? undefined : t("folders.notEmpty")} onClick={onDelete}>{t("common.delete")}</button>
+      </div>
     </div>
   );
 }
@@ -307,16 +370,21 @@ export function StudentFolder() {
       {s.chapters.length === 0 ? (
         <p className="text-sm text-slate-500">{t("student.noChapterYet")}</p>
       ) : (
-        <ol className="space-y-2">
-          {s.chapters.map((ch, i) => (
-            <li key={ch.code}>
-              <Link to={`/moi/cours/${s.code}/chapitres/${ch.code}`} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-brand-300">
-                <span className="text-sm text-slate-400">{i + 1}.</span>
-                <span className="font-medium text-brand-800">{ch.title}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
+        tree(s.chapters, s.sections ?? []).filter((g) => g.chapters.length > 0).map((g) => (
+          <section key={g.section?.id ?? "racine"} className="space-y-2">
+            {g.section && <h2 className="pt-2 text-lg font-semibold text-slate-800">📂 {g.section.title}</h2>}
+            <ol className="space-y-2">
+              {g.chapters.map((ch, i) => (
+                <li key={ch.code}>
+                  <Link to={`/moi/cours/${s.code}/chapitres/${ch.code}`} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-brand-300">
+                    <span className="text-sm text-slate-400">{i + 1}.</span>
+                    <span className="font-medium text-brand-800">{ch.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))
       )}
     </div>
   );
