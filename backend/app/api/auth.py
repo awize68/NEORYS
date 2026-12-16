@@ -25,7 +25,9 @@ class LoginIn(BaseModel):
 def user_out(db: Session, u: m.User) -> dict:
     courses: list[m.Course] = []
     if u.role == "teacher":
-        courses = list(db.scalars(select(m.Course).where(m.Course.teacher_id == u.id).order_by(m.Course.code)))
+        co = select(m.CourseTeacher.course_id).where(m.CourseTeacher.user_id == u.id)
+        courses = list(db.scalars(select(m.Course).where((m.Course.teacher_id == u.id) | m.Course.id.in_(co))
+                                  .order_by(m.Course.code)))
     elif u.role == "student":
         courses = list(db.scalars(select(m.Course).join(m.GroupMember, m.GroupMember.group_id == m.Course.group_id)
                                   .where(m.GroupMember.user_id == u.id).order_by(m.Course.code)))

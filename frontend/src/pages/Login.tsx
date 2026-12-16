@@ -31,7 +31,7 @@ const ROLE = { teacher: "Enseignant", student: "Élève", admin: "Admin" } as Re
 export default function Login() {
   const { user, login } = useAuth();
   const nav = useNavigate();
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(() => new URLSearchParams(window.location.search).get("u") ?? ""); // carte de connexion (QR)
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const demo = useQuery({ queryKey: ["demo-accounts"], queryFn: () => api<DemoAccounts>("/api/auth/demo-accounts") });

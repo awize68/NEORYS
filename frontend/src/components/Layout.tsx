@@ -58,7 +58,10 @@ export default function Layout() {
     tools.push({ to: "/referentiel", label: "Référentiel" });
     tools.push({ to: "/referentiel/reformulations", label: "Reformulations des indices" });
     tools.push({ to: "/essai", label: "Analyser une réponse" });
-    if (user.role === "admin") tools.push({ to: "/admin", label: "Administration" });
+    if (user.role === "admin") {
+      tools.push({ to: "/etablissement", label: "Mon établissement" });
+      tools.push({ to: "/admin", label: "Administration" });
+    }
   }
   return (
     <div className="min-h-screen">

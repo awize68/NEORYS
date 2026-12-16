@@ -7,6 +7,7 @@ import { Loading } from "./components/ui";
 import "./index.css";
 import { AuthProvider, homePath, useAuth } from "./lib/auth";
 import Admin from "./pages/Admin";
+import SchoolAdmin from "./pages/SchoolAdmin";
 import { StudentCapsulePage, TeacherCapsulePage } from "./pages/CapsulePage";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
@@ -66,6 +67,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/referentiel/reformulations" element={<RephrasingsPage />} />
               <Route path="/essai" element={<Practice />} />
               <Route path="/admin" element={<Admin />} />
+              <Route path="/etablissement" element={<SchoolAdmin />} />
             </Route>
             <Route path="*" element={<Home />} />
           </Routes>
