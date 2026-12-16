@@ -21,13 +21,20 @@ from app.models.learning import (
     XapiStatement,
 )
 from app.models.organization import (
+    Country,
     Course,
     CoursePack,
+    CourseTeacher,
     ExternalIdentity,
+    ExternalRef,
     Group,
     GroupMember,
     Institution,
     LearningSession,
+    Organization,
+    RoleAssignment,
+    SchoolYear,
+    Setting,
     User,
 )
 from app.models.referential import (

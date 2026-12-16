@@ -5,27 +5,129 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Date, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamped, enum_check, fk, uuid_pk
 
 ROLES = ("admin", "teacher", "student")
+"""Rôle principal du compte (écrans et contrôles historiques). Les droits fins viennent de `role_assignment`."""
+
+SCOPE_TYPES = ("platform", "country", "organization", "institution", "group", "course")
+SCHOOL_YEAR_STATUSES = ("planned", "active", "archived")
 
 
-class Institution(Base, Timestamped):
-    """2. Établissement."""
+class Country(Base, Timestamped):
+    """Pays : porte le pack pays actif et le profil légal (document de référence v1.3, 20.4).
 
-    __tablename__ = "institution"
-    __table_args__ = (enum_check("type", ("college", "lycee", "other")),)
+    Aucune règle propre à un pays n'est écrite dans le code : elle vient du pack pays ou des réglages."""
+
+    __tablename__ = "country"
+    code: Mapped[str] = mapped_column(String(2), primary_key=True)
+    """Code ISO 3166-1 alpha-2."""
+    name: Mapped[str] = mapped_column(String(100))
+    default_locale: Mapped[str] = mapped_column(String(16), default="en")
+    pack_code: Mapped[str | None] = mapped_column(String(100))
+    """Pack pays actif ; vide : pack générique (niveaux CITE 0 à 8, barème en pourcentage)."""
+    pack_version: Mapped[str | None] = mapped_column(String(32))
+    legal_profile: Mapped[dict[str, Any] | None]
+
+
+class Organization(Base, Timestamped):
+    """Ministère, région, réseau d'écoles, ONG... ; peut contenir d'autres organisations (`parent_id`)."""
+
+    __tablename__ = "organization"
     id: Mapped[uuid.UUID] = uuid_pk()
     code: Mapped[str] = mapped_column(String(64), unique=True)
     name: Mapped[str] = mapped_column(String(200))
-    type: Mapped[str] = mapped_column(String(16), default="college")
-    country: Mapped[str] = mapped_column(String(2), default="FR")
-    uai: Mapped[str | None] = mapped_column(String(16), unique=True)
-    """Code UAI (ex-RNE) : c'est lui que l'ENT transmet. Un établissement sans UAI n'accepte pas la connexion ENT."""
-    settings: Mapped[dict[str, Any] | None]
+    kind: Mapped[str] = mapped_column(String(32), default="network")
+    """Libre : ministry, region, network, ngo, standalone..."""
+    country_code: Mapped[str | None] = mapped_column(ForeignKey("country.code", ondelete="RESTRICT"), index=True)
+    """Vide pour un réseau présent dans plusieurs pays."""
+    parent_id: Mapped[uuid.UUID | None] = fk("organization.id", nullable=True, ondelete="RESTRICT")
+
+
+class Institution(Base, Timestamped):
+    """2. Établissement : école, collège, lycée, centre de formation, université."""
+
+    __tablename__ = "institution"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    type: Mapped[str] = mapped_column(String(32), default="school")
+    """Type défini par le pack pays (ex. college, lycee, primary, university) ; aucune liste figée dans le code."""
+    country: Mapped[str] = mapped_column(ForeignKey("country.code", ondelete="RESTRICT"), index=True)
+    organization_id: Mapped[uuid.UUID] = fk("organization.id", ondelete="RESTRICT")
+    timezone: Mapped[str | None] = mapped_column(String(64))
+
+
+class SchoolYear(Base, Timestamped):
+    """Année scolaire ou universitaire d'un établissement ; ses périodes viennent du pack pays, ajustables."""
+
+    __tablename__ = "school_year"
+    __table_args__ = (UniqueConstraint("institution_id", "code", name="uq_school_year_institution_code"),
+                      enum_check("status", SCHOOL_YEAR_STATUSES))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    institution_id: Mapped[uuid.UUID] = fk("institution.id")
+    code: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(100))
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    periods: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+
+
+class ExternalRef(Base, Timestamped):
+    """Identifiant d'un objet NEORYS dans un système extérieur : UAI, code de classe de l'ENT, code national,
+    identifiant RosarioSIS ou OneRoster... Ajouter un système n'exige aucune migration.
+
+    `scope_id` borne l'unicité quand le code n'est unique que dans un établissement (code de classe)."""
+
+    __tablename__ = "external_ref"
+    __table_args__ = (UniqueConstraint("system", "object_type", "scope_id", "value", name="uq_external_ref_value",
+                                       postgresql_nulls_not_distinct=True),
+                      UniqueConstraint("system", "object_type", "object_id", name="uq_external_ref_object"))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    system: Mapped[str] = mapped_column(String(64))
+    object_type: Mapped[str] = mapped_column(String(32))
+    object_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    scope_id: Mapped[uuid.UUID | None] = mapped_column()
+    value: Mapped[str] = mapped_column(String(255))
+
+
+class RoleAssignment(Base, Timestamped):
+    """Rôle attribué sur un périmètre (plateforme, pays, organisation, établissement, classe, cours).
+
+    `scope_key` : vide pour la plateforme, code pays, ou identifiant (UUID) de l'objet."""
+
+    __tablename__ = "role_assignment"
+    __table_args__ = (UniqueConstraint("user_id", "role", "scope_type", "scope_key", name="uq_role_assignment"),
+                      enum_check("scope_type", SCOPE_TYPES))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = fk("app_user.id")
+    role: Mapped[str] = mapped_column(String(32))
+    scope_type: Mapped[str] = mapped_column(String(16))
+    scope_key: Mapped[str] = mapped_column(String(64), default="")
+    granted_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL", index=False)
+
+
+class Setting(Base):
+    """Réglage posé à un niveau de la cascade plateforme → pays → organisation → établissement → classe.
+    `locked` interdit aux niveaux inférieurs de le remplacer (app/tenancy/settings.py)."""
+
+    __tablename__ = "setting"
+    __table_args__ = (UniqueConstraint("scope_type", "scope_key", "key", name="uq_setting_scope_key"),
+                      enum_check("scope_type", SCOPE_TYPES))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    scope_type: Mapped[str] = mapped_column(String(16))
+    scope_key: Mapped[str] = mapped_column(String(64), default="")
+    key: Mapped[str] = mapped_column(String(100))
+    value: Mapped[Any] = mapped_column(JSONB)
+    locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL", index=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                 onupdate=func.now())
 
 
 class User(Base, Timestamped):
@@ -68,14 +170,14 @@ class Group(Base, Timestamped):
     """Classe."""
 
     __tablename__ = "student_group"
-    __table_args__ = (UniqueConstraint("institution_id", "ent_code", name="uq_student_group_ent_code"),)
     id: Mapped[uuid.UUID] = uuid_pk()
     code: Mapped[str] = mapped_column(String(64), unique=True)
     institution_id: Mapped[uuid.UUID] = fk("institution.id")
     label: Mapped[str] = mapped_column(String(200))
     teacher_id: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
-    ent_code: Mapped[str | None] = mapped_column(String(64))
-    """Code de la classe dans l'ENT (attribut DIV) : les élèves y sont inscrits à leur connexion."""
+    school_year_id: Mapped[uuid.UUID | None] = fk("school_year.id", nullable=True, ondelete="RESTRICT")
+    level: Mapped[str | None] = mapped_column(String(32))
+    """Code de niveau de la structure scolaire du pack pays (ex. « 3e », « JSS3 », « L1 »)."""
     members: Mapped[list[GroupMember]] = relationship(cascade="all, delete-orphan")
 
 
@@ -96,6 +198,16 @@ class Course(Base, Timestamped):
     label: Mapped[str] = mapped_column(String(200))
     group_id: Mapped[uuid.UUID | None] = fk("student_group.id", nullable=True, ondelete="SET NULL")
     teacher_id: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL")
+
+
+class CourseTeacher(Base):
+    """Enseignants d'un cours (co-enseignement). `course.teacher_id` reste l'enseignant principal."""
+
+    __tablename__ = "course_teacher"
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True,
+                                               index=True)
+    role: Mapped[str] = mapped_column(String(16), default="main")
 
 
 class CoursePack(Base):

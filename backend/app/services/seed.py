@@ -19,6 +19,8 @@ from app.packs.loader import LoadReport, load_pack, pack_from_db
 from app.services import xapi
 from app.services.demo_data import read_demo
 from app.services.pipeline import recompute_student
+from app.tenancy import refs
+from app.tenancy.permissions import grant_default
 
 
 def username_for(display_name: str) -> str:
@@ -51,8 +53,21 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
         report = load_pack(db, data_dir / "packs" / pack_code)
 
     i = inst_data["institution"]
-    inst = m.Institution(code=i["id"], name=i["name"], type=i.get("type", "college"), country=i.get("country", "FR"))
+    country = i.get("country", "FR").upper()
+    if db.get(m.Country, country) is None:
+        db.add(m.Country(code=country, name=i.get("country_name", country), default_locale=i.get("locale", "fr")))
+    o = inst_data.get("organization") or {"id": "ORG-DEMO", "name": "Réseau de démonstration NEORYS"}
+    org = m.Organization(code=o["id"], name=o["name"], kind=o.get("kind", "network"), country_code=country)
+    db.add(org)
+    db.flush()
+    inst = m.Institution(code=i["id"], name=i["name"], type=i.get("type", "school"), country=country,
+                         organization_id=org.id)
     db.add(inst)
+    db.flush()
+    y = inst_data.get("school_year") or {"id": "CURRENT", "label": "Année en cours"}
+    year = m.SchoolYear(institution_id=inst.id, code=y["id"], label=y["label"], starts_on=y.get("starts_on"),
+                        ends_on=y.get("ends_on"), periods=y.get("periods"), status="active")
+    db.add(year)
     db.flush()
 
     pseudonyms = {st["id"]: st.get("pseudonym") for st in demo.events.get("students", [])}
@@ -64,10 +79,13 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
                                 password_hash=pwd_hash)
         db.add(users[u["id"]])
     db.flush()
+    for user in users.values():
+        grant_default(db, user)
 
     groups = {}
     for g in inst_data["groups"]:
-        grp = m.Group(code=g["id"], institution_id=inst.id, label=g["label"], teacher_id=users[g["teacher"]].id)
+        grp = m.Group(code=g["id"], institution_id=inst.id, label=g["label"], teacher_id=users[g["teacher"]].id,
+                      school_year_id=year.id, level=g.get("level"))
         db.add(grp)
         db.flush()
         for sid in g["students"]:
@@ -80,6 +98,7 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
                        group_id=groups[c["group"]].id, teacher_id=users[c["teacher"]].id)
         db.add(crs)
         db.flush()
+        db.add(m.CourseTeacher(course_id=crs.id, user_id=crs.teacher_id, role="main"))
         for pcode in c.get("packs", []):
             p = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == pcode))
             db.add(m.CoursePack(course_id=crs.id, pack_id=p.id, pack_version=p.version))
@@ -145,11 +164,11 @@ def apply_ent_links(db: Session, inst_data: dict | None = None) -> int:
     if inst is None:
         return 0
     if i.get("uai"):
-        inst.uai = i["uai"]
+        refs.set_ref(db, refs.UAI, "institution", inst.id, i["uai"])
     for g in inst_data["groups"]:
         grp = db.scalar(select(m.Group).where(m.Group.code == g["id"]))
         if grp is not None and g.get("ent_code"):
-            grp.ent_code = g["ent_code"]
+            refs.set_ref(db, refs.ENT_CLASS, "group", grp.id, g["ent_code"], scope_id=inst.id)
     n = 0
     for u in inst_data["users"]:
         user = db.scalar(select(m.User).where(m.User.code == u["id"]))

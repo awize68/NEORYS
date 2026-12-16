@@ -17,6 +17,7 @@ from sqlalchemy import select
 from app import models as m
 from app.config import get_settings
 from app.services.provisioning import ProvisioningError, display_name, profile_from_claims, provision
+from app.tenancy import refs
 
 UAI = "0999999Z"
 
@@ -52,13 +53,13 @@ def test_demo_accounts_are_found_by_their_opaque_id(db):
 def test_new_student_joins_her_class_then_changes_class(db):
     u = provision(db, claims(ent_ido="new-1"))
     assert u.role == "student" and u.email is None and u.password_hash == "!ent"
-    g3a = db.scalar(select(m.Group).where(m.Group.ent_code == "3A"))
+    g3a = db.get(m.Group, refs.find(db, refs.ENT_CLASS, "group", "3A", scope_id=u.institution_id))
     assert db.get(m.GroupMember, (g3a.id, u.id)) is not None
     assert provision(db, claims(ent_ido="new-1")).id == u.id  # deuxième connexion : même compte
     provision(db, claims(ent_ido="new-1", ent_classes=["3C##3e C"]))
     db.expire_all()
     assert db.get(m.GroupMember, (g3a.id, u.id)) is None
-    g3c = db.scalar(select(m.Group).where(m.Group.ent_code == "3C"))
+    g3c = db.get(m.Group, refs.find(db, refs.ENT_CLASS, "group", "3C", scope_id=u.institution_id))
     assert g3c.label == "3e C" and db.get(m.GroupMember, (g3c.id, u.id)) is not None
 
 

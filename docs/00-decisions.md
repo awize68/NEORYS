@@ -26,6 +26,18 @@
 | D18 | Fournisseur LLM interchangeable : **Qwen local via Ollama** (`qwen3.5:9b`, repli `qwen3:4b`, extraction découpée par type d'élément et par morceau), **API compatible OpenAI** (offre gratuite) ou **API Claude** (`claude-opus-5-5`) ; mode **rejeu** par défaut, sans réseau. | Pas de crédit API au départ : le local est gratuit et garde les documents sur le poste. Démo et tests sans modèle ; mesure du vrai modèle sur demande (`eval-corpus --provider ollama`). Tranche O4. |
 | D19 | Méthodes, exemples et exercices validés restent **rattachés à la ressource** ; ils ne créent pas encore d'objet du référentiel. | Pas d'objet « méthode » dans le modèle ; un exercice deviendra une activité quand le moteur de domaine pourra en calculer la solution (F05). |
 | D20 | **Identité par Keycloak** : NEORYS est client OIDC d'un seul royaume ; les ENT et le GAR y sont branchés comme fournisseurs d'identité. Comptes, classes et cours créés à la connexion à partir des attributs ENT, sans saisie de l'enseignant ; on ne garde que l'identifiant opaque, l'UAI, le profil, les classes, les matières et un nom réduit. **Traces xAPI 1.0.3 pseudonymisées** écrites avec chaque trace, exportables pour pyBKT. | Un connecteur par ENT dans le code serait ingérable ; élèves mineurs (RGPD) ; un modèle appris (BKT, DKT) ne peut s'entraîner que sur des traces collectées dès maintenant. Voir docs/11. |
+| D21 | Marchés prioritaires : Afrique, Asie, Amérique latine ; la France devient un pack pays parmi d'autres. | Document de référence v1.3, section 20. |
+| D22 | Hiérarchie pays → organisation → établissement → année → classe → enseignement → chapitre, avec RLS par établissement. | Lot S0, docs/12. |
+| D23 | Aucune règle de pays dans le code : packs pays versionnés ; CITE (ISCED 2011) comme pivot. Identifiants externes dans `external_ref`. | Ajouter un pays sans migration. |
+| D24 | Réglages en cascade avec verrous, de la plateforme à la classe. | Un ministère impose, une école ajuste. |
+| D25 | Module Administration natif ; aucune intégration obligatoire ; RosarioSIS seulement en adaptateur optionnel, non modifié. | Beaucoup d'établissements n'ont ni ENT ni logiciel de vie scolaire. |
+| D26 | Hors connexion d'abord : traces en ajout seul, état dérivé recalculé, contenus signés descendants, un seul écrivain par donnée d'administration. | Réseau intermittent. |
+| D27 | Moteur de domaine en deux versions : complète sur le serveur, légère dans le navigateur. | Correction hors connexion. |
+| D28 | IA à paliers 0 à 3 ; NEORYS reste complet sans modèle. | Serveurs modestes, pas de budget d'API. |
+| D29 | Rôles attribués sur un périmètre ; le code vérifie des droits nommés. | Une personne peut être enseignante ici et responsable là. |
+| D30 | Une seule image, trois déploiements : nuage, serveur national ou régional, serveur d'établissement. | Hébergement imposé par certains pays. |
+| D31 | Conseils à l'enseignant quand une part importante de la classe bute sur la même partie du cours ; aides choisies par l'enseignant, effet mesuré. | Demande de Hafid (v1.3, 9.6). |
+| D32 | Priorité au socle, ouvert à tous les niveaux (CITE 0 à 8), toutes les matières et tous les pays ; contenus et packs pays plus tard. | Choix de Hafid du 16 décembre 2026. |
 
 ## Points ouverts (à trancher avec l'enseignant partenaire)
 

@@ -7,6 +7,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
+from app.tenancy import rls  # noqa: F401  (pose neorys.scope à chaque transaction)
 
 
 @lru_cache
