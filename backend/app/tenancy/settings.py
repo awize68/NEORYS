@@ -24,7 +24,8 @@ class SettingDef:
 REGISTRY: dict[str, SettingDef] = {
     "locale.ui": SettingDef("fr", "Langue d'interface par défaut."),
     "locale.content": SettingDef("fr", "Langue de contenu par défaut des chapitres."),
-    "locales.available": SettingDef(["fr", "en"], "Langues d'interface proposées."),
+    "locales.available": SettingDef(["fr", "en", "ar"],
+                                    "Langues d'interface proposées (à restreindre par pays ou établissement)."),
     "ai.max_tier": SettingDef(3, "Palier d'IA le plus élevé autorisé : 0 sans modèle, 1 local, 2 régional, 3 API."),
     "auth.methods": SettingDef(["password", "oidc"], "Modes de connexion ouverts."),
     "sync.mode": SettingDef("online", "Synchronisation : online, scheduled ou manual."),

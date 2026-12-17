@@ -32,6 +32,8 @@ La langue des nombres est celle du CHAPITRE (`manifest.locale`), posée par `eng
 - **Modèles de langue** : les consignes restent en français (langue source). Pour les réponses lues en direct par une personne (explication d'un indice, explication d'une remédiation), une consigne de langue est ajoutée selon la langue de la requête. L'extraction, les capsules et les reformulations de nuit restent dans la langue du chapitre.
 - Tests : `test_i18n.py` vérifie le catalogue (français et anglais présents, mêmes variables dans chaque langue), le choix de langue par requête, le tuteur en anglais et en arabe, et la consigne de langue des modèles.
 
+- Par défaut, les trois langues (fr, en, ar) sont proposées partout ; un pays ou un établissement restreint la liste avec `locales.available`. La page de connexion propose donc les mêmes langues qu'après la connexion.
+
 ## Reste à faire
 - Contenus des chapitres : langue source et traductions par pack (avec S4, packs pays).
 - Messages d'erreur d'administration et de préparation (côté enseignant et responsable) : encore en français.
