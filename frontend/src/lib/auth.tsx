@@ -14,6 +14,9 @@ interface AuthState {
   setUser: (user: Me) => void;
 }
 
+/** Langue choisie sur l'écran de connexion, par la personne qui va se connecter (pas celle d'avant). */
+export const LOGIN_CHOICE = "neorys.locale.login";
+
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -38,6 +41,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // Langue choisie sur l'écran de connexion (avant d'avoir un compte) : elle est enregistrée sur le compte
+  // à la connexion, au lieu d'être écrasée par la langue par défaut de l'établissement.
+  const adoptChosenLocale = useCallback(async (me: Me): Promise<Me> => {
+    const chosen = asLocale(sessionStorage.getItem(LOGIN_CHOICE));
+    sessionStorage.removeItem(LOGIN_CHOICE);
+    if (!chosen || chosen === me.locale || !(me.locales ?? []).includes(chosen)) return me;
+    try {
+      return await api<Me>("/api/auth/me", { method: "PATCH", body: JSON.stringify({ locale: chosen }) });
+    } catch {
+      return me;
+    }
+  }, []);
+
   const login = useCallback(async (username: string, password: string) => {
     const res = await api<{ access_token: string; user: Me }>("/api/auth/login", {
       method: "POST",
@@ -45,16 +61,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     tokenStore.set(res.access_token);
     ssoLogoutStore.clear();
-    setUser(res.user);
-    return res.user;
-  }, []);
+    const me = await adoptChosenLocale(res.user);
+    setUser(me);
+    return me;
+  }, [adoptChosenLocale]);
 
   const loginWithToken = useCallback((token: string, me: Me, ssoLogoutUrl?: string) => {
     tokenStore.set(token);
     if (ssoLogoutUrl) ssoLogoutStore.set(ssoLogoutUrl);
     else ssoLogoutStore.clear();
     setUser(me);
-  }, []);
+    void adoptChosenLocale(me).then((u) => u !== me && setUser(u));
+  }, [adoptChosenLocale]);
 
   const logout = useCallback(() => {
     const sso = ssoLogoutStore.get();
