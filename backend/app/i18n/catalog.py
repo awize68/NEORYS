@@ -161,4 +161,6 @@ CATALOG: dict[str, tuple[str, ...]] = {
     'field.nudge': ('Relance (niveau 1)', 'Nudge (level 1)', 'تحفيز (المستوى 1)'),
     'field.nudge_error': ('Relance après une erreur (niveau 1)', 'Nudge after a mistake (level 1)', 'تحفيز بعد خطأ (المستوى 1)'),
     'field.rule': ('La règle (niveau 3)', 'The rule (level 3)', 'القاعدة (المستوى 3)'),
+    'capsule.whoRight': ('Qui a raison ?', 'Who is right?', 'من على حق؟'),
+    'capsule.board': ('Regarde la méthode au tableau', 'Watch the method on the board', 'شاهد الطريقة على السبورة'),
 }

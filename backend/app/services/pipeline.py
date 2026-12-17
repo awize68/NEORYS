@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.timeline import StudentTimeline, TraceInput
 from app.domain_engines import Response
+from app.i18n.detect import chapter_language
 from app.i18n.messages import ui_language
 from app.packs.loader import pack_from_db
 from app.packs.schema import Pack
-from app.tenancy import settings as st
 
 
 def hint_usage(db: Session, student_id: uuid.UUID, course_id: uuid.UUID) -> dict[tuple, tuple[int, int]]:
@@ -68,11 +68,12 @@ def _clear_derived(db: Session, student_id: uuid.UUID, course_id: uuid.UUID) -> 
 
 def recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, pack: Pack | None = None) -> \
         StudentTimeline:
-    """Les textes enregistrés (justifications, explications de maîtrise) sont écrits dans la langue de
-    l'établissement (`locale.ui`), quelle que soit la personne dont l'action a déclenché le recalcul."""
-    course = db.get(m.Course, course_id)
-    locale = st.resolve(db, "locale.ui", course.institution_id).value if course else None
-    with ui_language(locale):
+    """Les textes enregistrés (justifications du tuteur, explications de maîtrise) sont écrits dans la langue du
+    chapitre (celle du cours de l'enseignant), quelle que soit la personne dont l'action a déclenché le recalcul."""
+    if pack is None:
+        course_pack = db.scalar(select(m.CoursePack).where(m.CoursePack.course_id == course_id))
+        pack = pack_from_db(db, db.get(m.ChapterPack, course_pack.pack_id).code)
+    with ui_language(chapter_language(pack)):
         return _recompute_student(db, student_id, course_id, pack)
 
 

@@ -34,6 +34,14 @@ La langue des nombres est celle du CHAPITRE (`manifest.locale`), posée par `eng
 
 - Par défaut, les trois langues (fr, en, ar) sont proposées partout ; un pays ou un établissement restreint la liste avec `locales.available`. La page de connexion propose donc les mêmes langues qu'après la connexion.
 
+
+## Langue du cours : l'IA et le tuteur suivent la langue de l'enseignant
+- Pas de traduction des énoncés : l'enseignant téléverse son cours dans la langue de sa classe (arabe, anglais, français) et tout ce qui en découle est produit dans cette langue.
+- Langue détectée sur le texte (`app/i18n/detect.py` : écriture arabe, sinon mots-outils anglais ou français), sans réglage.
+- **IA** (`in_content_language`, `app/llm/provider.py`) : les consignes restent en français, mais si le cours fourni au modèle (document, passages, indice) est en arabe ou en anglais, le modèle doit rédiger TOUTE sa réponse dans cette langue et recopier les citations sans les traduire. Vaut pour l'analyse du document (notions, compétences, méthodes, exercices proposés), les capsules (situation, règles, démonstration, activités, quiz), les reformulations d'indices et les explications pour l'élève. Un cours en français ne change rien (mêmes réponses en cache).
+- **Tuteur** : il parle la langue du chapitre, quelle que soit la langue de l'interface (indices, vérification ligne par ligne, solution, textes enregistrés dans l'historique). Langue du chapitre : celle de ses textes (titre, énoncés, indices), sinon `manifest.locale`.
+- **Affichage** : énoncés et indices en `dir="auto"` (un énoncé arabe s'affiche de droite à gauche même dans une interface en français) ; une capsule rédigée en arabe ouvre le lecteur en arabe.
+
 ## Reste à faire
-- Contenus des chapitres : langue source et traductions par pack (avec S4, packs pays).
+- Générer de nouveaux exercices à partir du cours (aujourd'hui l'IA repère les exercices du document et prépare les capsules) : ils suivront la même règle de langue.
 - Messages d'erreur d'administration et de préparation (côté enseignant et responsable) : encore en français.

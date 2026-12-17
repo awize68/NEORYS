@@ -532,7 +532,7 @@ if (EMBED){
   window.addEventListener('message', e => {
     if (e.source !== window.parent || e.origin !== location.origin) return;
     const d = e.data || {};
-    if (d.type === 'capsule:brique' && d.brique){ MODE = d.mode || 'eleve'; setLang(d.locale); ALL = [d.brique]; try { pick(); } catch (x) { fail(x); } }
+    if (d.type === 'capsule:brique' && d.brique){ MODE = d.mode || 'eleve'; setLang(/[\u0600-\u06ff]/.test((d.brique.titre || '') + (d.brique.objectif || '')) ? 'ar' : d.locale); /* capsule rédigée en arabe : lecteur en arabe, de droite à gauche */ ALL = [d.brique]; try { pick(); } catch (x) { fail(x); } }
     if (d.type === 'capsule:enregistre' && $('finishNote')) $('finishNote').textContent = d.message || T('saved');
   });
   try { window.parent.postMessage({ type: 'capsule:pret' }, location.origin); } catch (e) {}

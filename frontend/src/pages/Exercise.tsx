@@ -252,7 +252,7 @@ export default function Exercise() {
                 ))}
               </select>
             </label>
-            {act && <p className="rounded-md bg-slate-50 p-3 text-base text-slate-800">{act.statement}</p>}
+            {act && <p dir="auto" className="rounded-md bg-slate-50 p-3 text-base text-slate-800">{act.statement}</p>}
 
             <div>
               <span className="text-slate-600">{t("ex.myWork")}</span>
@@ -375,7 +375,7 @@ export default function Exercise() {
             <div className="mb-3 space-y-2">
               {[...answers].reverse().map((a, i) => (
                 <div key={answers.length - i} className={`rounded-lg border border-slate-200 bg-white p-3 text-sm ${i > 0 ? "opacity-70" : ""}`}>
-                  <p className="text-slate-800">{a.text}</p>
+                  <p dir="auto" className="text-slate-800">{a.text}</p>
                   {a.sources.map((src) => (
                     <blockquote key={`${src.resource}#${src.anchor}`} className="mt-2 border-s-2 border-slate-200 ps-2 text-xs text-slate-600">
                       <p className="font-medium text-slate-700">§ {src.title}</p>
@@ -457,7 +457,7 @@ export default function Exercise() {
               {solution.twin && (
                 <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm">
                   <p className="font-medium text-brand-900">{t("ex.yourTurn")}</p>
-                  <p className="mt-1 text-slate-700">{solution.twin.statement}</p>
+                  <p dir="auto" className="mt-1 text-slate-700">{solution.twin.statement}</p>
                   <button type="button" onClick={() => setCode(solution.twin!.code)} className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white hover:bg-brand-700">
                     {t("ex.doThis")}
                   </button>

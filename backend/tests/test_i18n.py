@@ -89,7 +89,7 @@ def test_server_texts_follow_the_language_of_the_request():
     assert parse_accept_language(None) == "fr"
 
 
-def test_tutor_answers_in_the_language_of_the_student(seeded_db):
+def test_tutor_speaks_the_language_of_the_chapter_not_of_the_interface(seeded_db):
     from fastapi.testclient import TestClient
 
     from app.main import app
@@ -98,23 +98,39 @@ def test_tutor_answers_in_the_language_of_the_student(seeded_db):
     client = TestClient(app)
     ines = login(client, "ines")
     work = {"activity": "E01", "steps": ["3x + 5 = 20", "3x = 20 + 5"]}
-    fr = client.post("/api/tutor/check", json=work, headers=ines).json()
-    en = client.post("/api/tutor/check", json=work, headers=ines | {"Accept-Language": "en"}).json()
-    ar = client.post("/api/tutor/check", json=work, headers=ines | {"Accept-Language": "ar"}).json()
-    assert "Ta 1re ligne est juste" in fr["message"]
-    assert "Your 1st line is right" in en["message"]
-    assert "سطرك الأول صحيح" in ar["message"]
-    assert [x["status"] for x in en["lines"]] == [x["status"] for x in fr["lines"]]
+    for lang in ("fr", "en", "ar"):
+        c = client.post("/api/tutor/check", json=work, headers=ines | {"Accept-Language": lang}).json()
+        assert "Ta 1re ligne est juste" in c["message"], lang  # chapitre de démonstration rédigé en français
 
 
-def test_live_ai_explanations_are_asked_in_the_language_of_the_reader():
-    from app.i18n.messages import ui_language
+def test_course_language_is_detected():
+    from app.i18n.detect import detect_language
+
+    assert detect_language("حل المعادلة التالية: 3x + 5 = 20. ما قيمة x ؟") == "ar"
+    assert detect_language("Solve the equation and check that the value of x is a solution.") == "en"
+    assert detect_language("Résoudre l'équation et vérifier que la valeur trouvée est une solution.") == "fr"
+    assert detect_language("3x + 5 = 20") == "fr"
+    assert detect_language("3x + 5 = 20", default="en") == "en"
+
+
+def test_ai_writes_in_the_language_of_the_course():
     from app.llm.prompts import PROMPTS
-    from app.llm.provider import in_user_language
+    from app.llm.provider import in_content_language
 
-    p = PROMPTS["explain_with_sources"]
-    assert in_user_language(p) is p
+    extract = PROMPTS["extract_course_structure"]
+    fr = {"title": "Équations", "chunks": "[b001] Une équation est une égalité où figure une inconnue."}
+    ar = {"title": "المعادلات", "chunks": "[b001] المعادلة مساواة تتضمن مجهولا. نحل المعادلة بعزل المجهول."}
+    en = {"title": "Equations", "chunks": "[b001] An equation is an equality with an unknown, and the unknown is x."}
+    assert in_content_language(extract, fr) is extract  # cours en français : rien ne change (cache conservé)
+    assert "arabe" in in_content_language(extract, ar).system
+    assert "anglais" in in_content_language(extract, en).system
+    capsule = PROMPTS["generate_capsule"]
+    assert "arabe" in in_content_language(capsule, {"passages": ar["chunks"], "target_label": "حل معادلة"}).system
+
+
+def test_tutor_messages_exist_in_arabic_for_an_arabic_chapter():
+    from app.core.hints import _progress_text
+    from app.i18n.messages import ui_language
+
     with ui_language("ar"):
-        assert "arabe" in in_user_language(p).system
-        extract = PROMPTS["extract_course_structure"]
-        assert in_user_language(extract) is extract
+        assert _progress_text(2, 3) == "2 أسطر صحيحة من 3"

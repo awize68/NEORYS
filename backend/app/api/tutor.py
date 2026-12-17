@@ -22,7 +22,8 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.ai.embeddings import get_embedder
 from app.ai.retrieval import Retriever, sources_for
-from app.api.common import course_pack_row, load_pack_cached, pick_session, sessions_of
+from app.api.common import course_pack_row, pick_session, sessions_of
+from app.api.common import load_pack_cached as _load_pack
 from app.api.students import _resolve
 from app.auth.deps import current_user, require_roles
 from app.config import get_settings
@@ -39,7 +40,8 @@ from app.core.hints import (
 )
 from app.db import get_db
 from app.domain_engines import Response, engine_for
-from app.i18n.messages import tr
+from app.i18n.detect import chapter_language
+from app.i18n.messages import set_ui_locale, tr
 from app.llm.provider import LlmService, get_provider
 from app.packs.schema import Activity, Pack
 from app.services import xapi
@@ -75,6 +77,14 @@ class HintIn(WorkIn):
 
 class PreviewHintIn(WorkIn):
     previous: dict[str, int] = Field(default_factory=dict, description="Niveau déjà atteint par échelle")
+
+
+def load_pack_cached(db: Session, pack_row: m.ChapterPack) -> Pack:
+    """Chapitre de l'exercice ; le tuteur parle la langue du chapitre (celle du cours de l'enseignant), quelle
+    que soit la langue de l'interface : indices, vérification et messages restent cohérents avec l'énoncé."""
+    pack = _load_pack(db, pack_row)
+    set_ui_locale(chapter_language(pack))
+    return pack
 
 
 def _pack_for(db: Session, user: m.User, body: WorkIn) -> tuple[Pack, m.ChapterPack, m.Course | None]:

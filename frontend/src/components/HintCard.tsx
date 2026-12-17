@@ -32,7 +32,7 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
         </span>
         {h.level === 2 && <span className="text-xs text-slate-400">{t("hint.sympy")}</span>}
       </div>
-      <p className="whitespace-pre-line text-slate-800">{rephrased?.ai ? rephrased.text : h.text}</p>
+      <p dir="auto" className="whitespace-pre-line text-slate-800">{rephrased?.ai ? rephrased.text : h.text}</p>
       {rephrased?.ai && (
         <p className="mt-1 flex items-center gap-2 text-xs text-slate-500">
           <Tag kind="ai" /> {t("hint.rephrased")}{rephrased.validated ? t("hint.reviewed") : ""}{t("hint.original", { text: h.text })}
