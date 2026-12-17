@@ -1,6 +1,6 @@
 """« Préparer le Brevet / le Bac » (lot S10, docs/20-annales.md).
 
-Enseignants et administrateurs : catalogue des examens et des sources du pack pays, import d'un sujet officiel
+Responsables (rôle `admin`) : catalogue des examens et des sources du pack pays, import d'un sujet officiel
 (fichier ou lien d'une source déclarée), préparation par le LLM, relecture question par question, licence,
 publication. Élèves : la bibliothèque n'apparaît qu'aux niveaux d'examen (3e, 1re, Tle en France) et elle est
 la même pour tous les élèves du niveau dans le pays, quels que soient leur classe ou leur prof.
@@ -27,7 +27,7 @@ from app.llm.provider import LlmService, get_provider
 from app.services import exams as xs
 
 router = APIRouter(prefix="/api/exams", tags=["annales"])
-staff = require_roles("teacher", "admin")
+staff = require_roles("admin")  # le Responsable gère la bibliothèque de son établissement
 student = require_roles("student")
 
 

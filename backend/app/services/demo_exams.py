@@ -37,6 +37,8 @@ def add(db: Session) -> list[str]:
     pack = get_pack(country.pack_code)
     teacher = db.scalar(select(m.User).where(m.User.role == "teacher", m.User.institution_id == inst.id)
                         .order_by(m.User.username))
+    manager = db.scalar(select(m.User).where(m.User.role == "admin", m.User.institution_id == inst.id)
+                        .order_by(m.User.username)) or teacher  # le Responsable gère les annales
     student = db.scalar(select(m.User).where(m.User.code == STUDENT))
     if student is None:
         student = m.User(code=STUDENT, institution_id=inst.id, role="student", display_name="Noah (élève 3e)",
@@ -57,7 +59,7 @@ def add(db: Session) -> list[str]:
     for name, year, session, publish in PAPERS:
         data = (s.data_dir / "exams" / "fr" / name).read_bytes()
         try:
-            paper = xs.import_paper(db, teacher, pack, exam="brevet", subject="mathematiques", year=year,
+            paper = xs.import_paper(db, manager, pack, exam="brevet", subject="mathematiques", year=year,
                                     source="neorys", filename=name, data=data, session=session)
         except xs.ExamError as exc:
             if exc.code == "exams.duplicate":
@@ -66,8 +68,8 @@ def add(db: Session) -> list[str]:
         xs.prepare(db, paper, svc, _embedder())
         if publish:
             for q in xs.questions_of(db, paper):
-                xs.validate_question(q, teacher)
-            xs.publish(db, paper, teacher, _embedder())
+                xs.validate_question(q, manager)
+            xs.publish(db, paper, manager, _embedder())
         out.append(f"sujet « {paper.title} » " + ("publié" if publish else "préparé, à relire"))
     db.flush()
     return out or ["déjà en place"]

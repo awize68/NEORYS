@@ -66,7 +66,11 @@ class ClaudeProvider(LlmProvider):
         if self._client is None:
             import anthropic
 
-            self._client = anthropic.Anthropic()
+            from app.config import get_settings
+
+            # Clé de backend/.env (ANTHROPIC_API_KEY) ; sinon le SDK la cherche dans l'environnement.
+            key = get_settings().anthropic_api_key or None
+            self._client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
         return self._client
 
     def complete_json(self, prompt: Prompt, variables: dict[str, Any], schema: dict[str, Any]) -> LlmRawResult:

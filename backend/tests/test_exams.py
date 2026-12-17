@@ -97,8 +97,8 @@ def test_mock_exam_is_silent_until_submitted_then_scored(client):
                        headers=noah).status_code == 409
 
 
-def test_teacher_reviews_then_publishes_with_licence(client):
-    t = login(client, "martin")
+def test_manager_reviews_then_publishes_with_licence(client):
+    t = login(client, "admin")
     papers = client.get("/api/exams/papers", headers=t).json()
     b = next(p for p in papers if p["status"] == "review")
     assert b["licence_checked"]  # source NEORYS : réutilisation permise d'office
@@ -129,8 +129,9 @@ def test_teacher_reviews_then_publishes_with_licence(client):
 
 
 def test_import_rules_and_students_cannot_manage(client):
-    t, noah = login(client, "martin"), login(client, "noah")
+    t, noah = login(client, "admin"), login(client, "noah")
     assert client.get("/api/exams/papers", headers=noah).status_code == 403
+    assert client.get("/api/exams/papers", headers=login(client, "martin")).status_code == 403  # réservé au Responsable
     cat = client.get("/api/exams/catalog", headers=t).json()
     assert {e["code"] for e in cat["exams"]} == {"brevet", "bac", "bac-anticipe"}
     files = {"file": ("sujet.md", b"# Sujet\n\n1. Calculer 2 + 2.", "text/markdown")}

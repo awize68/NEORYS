@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     `single` ou `focused` pour forcer."""
     extraction_window_chars: int = 8000
     """Taille d'un morceau (caractères). 8 000 caractères ≈ 2 500 jetons : tient avec la réponse dans num_ctx 8192."""
+    anthropic_api_key: str = Field("", validation_alias=_env("anthropic_api_key"), repr=False)
+    """Clé de l'API Claude (backend/.env, jamais dans le dépôt)."""
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: str = "high"
     llm_recordings_dir_override: Path | None = None

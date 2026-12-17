@@ -102,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("reset-demo")
     sub.add_parser("demo-advice", help="prépare la démo des conseils à l'enseignant (pastille 💡)")
     sub.add_parser("demo-geometry", help="ajoute la démo de la fenêtre Figure (6e A, élève lea), sans rien effacer")
+    sub.add_parser("check-exam-llm", help="vérifie que le fournisseur d'IA des annales répond (un petit appel)")
     sub.add_parser("demo-annales", help="ajoute la démo « Préparer le Brevet / le Bac » (3e B, élève noah), sans rien "
                                         "effacer")
     sd = sub.add_parser("seed-demo")
@@ -330,6 +331,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(exc)
                 return 1
             print("\n".join(lines))
+        elif args.cmd == "check-exam-llm":
+            from app.services import exams as xs
+
+            ok, msg = xs.check_llm()
+            print(msg)
+            return 0 if ok else 1
         elif args.cmd == "demo-annales":
             from app.services import demo_exams
 

@@ -546,3 +546,25 @@ def on_scale(pack: CountryPack, paper: m.ExamPaper, value: float | None) -> floa
     if g.scale in ("points", "percent") and g.max:
         return round(value / paper.points * g.max, 1)
     return None
+
+
+def check_llm() -> tuple[bool, str]:
+    """Petit appel réel au fournisseur des annales (NEORYS_EXAM_LLM_PROVIDER, sinon LLM_PROVIDER)."""
+    from app.config import get_settings
+    from app.llm.provider import get_provider
+
+    s = get_settings()
+    name, model = (s.exam_llm_provider or s.llm_provider), (s.exam_llm_model or None)
+    try:
+        provider = get_provider(name, model=model)
+        svc = LlmService(provider)
+        svc.use_cache = False
+        chunks = "[b001] 1. Calculer 2 + 3."
+        out, _ = svc.run(PROMPT_ID, {"exam": "Test", "subject": "Mathématiques", "level": "3e", "title": "Test",
+                                     "chunks": chunks, "_lang": "fr"})
+    except Exception as exc:  # noqa: BLE001
+        return False, f"ÉCHEC ({name}) : {exc}"
+    q = out.questions[0]
+    where = "distante" if is_remote(provider) else "locale"
+    return True, (f"OK : fournisseur {name} ({where}, modèle {getattr(provider, 'model', '?')}) ; "
+                  f"réponse attendue à « {q.statement} » : {q.expected}")

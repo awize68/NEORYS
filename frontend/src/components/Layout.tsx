@@ -69,9 +69,9 @@ export default function Layout() {
     tools.push({ to: "/referentiel", label: t("nav.referential") });
     tools.push({ to: "/referentiel/reformulations", label: t("nav.rephrasings") });
     tools.push({ to: "/essai", label: t("nav.analyse") });
-    tools.push({ to: "/annales", label: t("nav.examPapers") });
     if (user.role === "admin") {
       tools.push({ to: "/etablissement", label: t("nav.mySchool") });
+      tools.push({ to: "/annales", label: t("nav.examPapers") });  // le Responsable gère les annales
       tools.push({ to: "/admin", label: t("nav.admin") });
     }
   }
@@ -100,8 +100,9 @@ export default function Layout() {
                 {!!l.badge && <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold leading-5 text-white">{l.badge}</span>}
               </NavLink>
             ))}
-            {tools.length > 0 && <ToolsMenu links={tools} />}
           </nav>
+          {/* Hors de la barre défilante : son défilement horizontal coupait la liste déroulante. */}
+          {tools.length > 0 && <div className="text-sm"><ToolsMenu links={tools} /></div>}
           <div className="ms-auto flex items-center gap-3 text-sm">
             <LanguageSelect />
             <span className="whitespace-nowrap text-slate-600">

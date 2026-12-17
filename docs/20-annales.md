@@ -13,7 +13,7 @@ classe ou leur professeur. Elle ne dépend pas des dossiers des enseignants.
 
 ## Chaîne de préparation
 
-1. **Import** (enseignant ou administrateur, menu Outils → Annales d'examens) : fichier PDF/DOCX ou lien officiel.
+1. **Import** (le Responsable de l'établissement, menu Outils → Annales d'examens) : fichier PDF/DOCX ou lien officiel.
    Le texte est lu sans IA, en blocs. Un même fichier ne peut pas entrer deux fois.
 2. **Préparation par l'IA** : prompt versionné `exam_prepare` ; le fournisseur se règle à part avec
    `NEORYS_EXAM_LLM_PROVIDER` et `NEORYS_EXAM_LLM_MODEL` (vide : celui de `LLM_PROVIDER`), il reste
