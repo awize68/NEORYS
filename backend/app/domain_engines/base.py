@@ -99,6 +99,16 @@ class DomainEngine(ABC):
         choisi parmi les solutions de la ligne FAUSSE (jamais une solution de l'exercice)."""
         return None
 
+    # ------------------------------------------------------------------ version légère (hors connexion, D27)
+    light_version: str | None = None
+    """Version du moteur léger exécuté dans le navigateur (frontend/src/offline/light.ts), None s'il n'existe pas."""
+
+    def light_kit(self, activity: Activity, misconceptions: dict[str, Misconception]) -> dict[str, Any] | None:
+        """Données dont le moteur léger a besoin pour corriger hors connexion une réponse FINALE : empreintes de
+        la réponse attendue et des réponses typiques d'une erreur connue (jamais la réponse en clair). None si
+        l'activité ne se corrige pas hors connexion : la correction est alors différée au retour du réseau."""
+        return None
+
     def solution_check(self, activity: Activity) -> dict[str, Any] | None:
         """Contrôle d'une solution calculé par le moteur, à montrer sous un exemple résolu
         (substitution de la solution, valeur test...). None si le moteur ne sait pas le produire."""

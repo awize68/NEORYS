@@ -163,4 +163,7 @@ CATALOG: dict[str, tuple[str, ...]] = {
     'field.rule': ('La règle (niveau 3)', 'The rule (level 3)', 'القاعدة (المستوى 3)'),
     'capsule.whoRight': ('Qui a raison ?', 'Who is right?', 'من على حق؟'),
     'capsule.board': ('Regarde la méthode au tableau', 'Watch the method on the board', 'شاهد الطريقة على السبورة'),
+    'offline.locate': ("Remplace x par une valeur simple dans l'énoncé puis dans ta réponse : les deux doivent être d'accord. Sinon, reprends ligne par ligne.", 'Replace x with a simple value in the statement, then in your answer: both must agree. If not, go back over your work line by line.', 'عوّض x بقيمة بسيطة في نص التمرين ثم في جوابك: يجب أن يتفقا. وإلا فراجع عملك سطرا سطرا.'),
+    'offline.noSession': ('Aucune séance ouverte pour ce cours : les réponses restent sur le téléphone.', 'No open session for this course: the answers stay on the phone.', 'لا توجد حصة مفتوحة لهذا الدرس: تبقى الأجوبة على الهاتف.'),
+    'offline.unknownActivity': ('Exercice inconnu dans ce chapitre : {code}', 'Unknown exercise in this chapter: {code}', 'تمرين غير معروف في هذا الفصل: {code}'),
 }

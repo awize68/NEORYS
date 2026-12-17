@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, ssoLogoutStore, tokenStore, type Me } from "./api";
+import { api, rememberOfflineUser, ssoLogoutStore, tokenStore, type Me } from "./api";
 import { asLocale, useI18n } from "../i18n";
 
 interface AuthState {
@@ -37,7 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     api<Me>("/api/auth/me")
       .then(setUser)
-      .catch(() => tokenStore.clear())
+      // Sans réseau, la session reste ouverte (le jeton n'est effacé que sur un refus du serveur, dans api()).
+      .catch(() => undefined)
       .finally(() => setLoading(false));
   }, []);
 
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ username, password }),
     });
     tokenStore.set(res.access_token);
+    rememberOfflineUser(res.user);
     ssoLogoutStore.clear();
     const me = await adoptChosenLocale(res.user);
     setUser(me);
@@ -68,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithToken = useCallback((token: string, me: Me, ssoLogoutUrl?: string) => {
     tokenStore.set(token);
+    rememberOfflineUser(me);
     if (ssoLogoutUrl) ssoLogoutStore.set(ssoLogoutUrl);
     else ssoLogoutStore.clear();
     setUser(me);
@@ -78,6 +81,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const sso = ssoLogoutStore.get();
     tokenStore.clear();
     ssoLogoutStore.clear();
+    // Appareil partagé : les données de l'élève restent rangées sous son identifiant (effaçables depuis
+    // « Hors connexion ») ; ses réponses en attente partiront à sa prochaine connexion.
+    rememberOfflineUser(null);
     setUser(null);
     if (sso) {
       window.location.assign(sso);

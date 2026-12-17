@@ -13,10 +13,12 @@ Porté depuis le prototype tools/validate_pack.py.
 """
 from __future__ import annotations
 
+import hashlib
 import math
+import secrets
 from typing import Any
 
-from sympy import Add, Eq, FiniteSet, Interval, Mul, S, Symbol, expand, oo, solveset, sympify
+from sympy import Add, Eq, FiniteSet, Interval, Mul, Rational, S, Symbol, expand, oo, solveset, sympify
 from sympy.core.relational import Ge, Gt, Le, Lt
 from sympy.parsing.sympy_parser import (
     convert_xor,
@@ -424,6 +426,60 @@ class AlgebraLinearEngine(DomainEngine):
             out.append({"text": text, "left": str(lv), "op": op, "right": str(rv), "holds": holds})
         return {"value": str(value), "lines": out}
 
+    # ------------------------------------------------------------------ version légère (hors connexion)
+    light_version = "1"
+
+    def light_kit(self, activity: Activity, misconceptions: dict[str, Misconception]) -> dict[str, Any] | None:
+        """Équation ou inéquation du premier degré : la réponse finale est ramenée à une forme canonique
+        (« eq:5/1 », « gt:-3/1 », « none »...), identique dans frontend/src/offline/light.ts. Le téléphone ne
+        reçoit que des empreintes salées de ces formes."""
+        t = activity.type
+        salt = secrets.token_hex(6)
+        if t in ("verification", "true_false") and "boolean" in activity.expected:
+            return {"kind": "boolean", "salt": salt,
+                    "answer": light_hash(salt, str(bool(activity.expected["boolean"])).lower())}
+        if t not in SOLVABLE_TYPES:
+            return None
+        try:
+            target = solset(parse_rel(activity.math["relation"]))
+        except (UnreadableLine, KeyError, TypeError):
+            return None
+        key = solution_key(target)
+        if key is None:
+            return None
+        signatures: dict[str, str] = {}
+        samples: dict[str, str] = {}  # réponse typique de chaque erreur, pour préparer ses indices (jamais envoyée)
+        for m, d in self._detectors(misconceptions, "answer_signature"):
+            for cand in mutations(d.mutation, activity.math["relation"]):
+                cset = solset(cand)
+                k = solution_key(cset)
+                if k and k != key:
+                    signatures.setdefault(light_hash(salt, k), m.id)
+                    samples.setdefault(m.id, show(cset))
+        # Réponse fausse « quelconque » (ni juste ni typique d'une erreur connue), pour l'échelle d'indices générale.
+        taken = {key} | {solution_key(answer_set(a)) for a in samples.values() if a}
+        for shift in (7, 11, 13, 17, 101):
+            if isinstance(target, FiniteSet) and len(target) == 1:
+                wrong = FiniteSet(next(iter(target)) + shift)
+            elif isinstance(target, Interval) and target.sup == oo and target.inf != -oo:
+                wrong = Interval(target.inf + shift, oo, left_open=target.left_open)
+            elif isinstance(target, Interval) and target.inf == -oo and target.sup != oo:
+                wrong = Interval(-oo, target.sup + shift, right_open=target.right_open)
+            else:
+                wrong = FiniteSet(shift)
+            if solution_key(wrong) not in taken:
+                samples["_wrong"] = show(wrong)
+                break
+        kit: dict[str, Any] = {"kind": "solution_set", "salt": salt, "answer": light_hash(salt, key),
+                               "signatures": signatures, "_samples": samples,
+                               "number_line_flip": self._detector_for_rule(misconceptions, "notation",
+                                                                           "number_line_bound_flip")}
+        if "context_answer" in activity.expected:
+            kit["context"] = light_hash(salt, str(activity.expected["context_answer"]))
+            kit["context_misconception"] = self._detector_for_rule(misconceptions, "context",
+                                                                   "integer_answer_expected")
+        return kit
+
     # ------------------------------------------------------------------ contrôle affiché sous un exemple résolu
     def solution_check(self, activity: Activity) -> dict[str, Any] | None:
         """Équation : on remplace x par la solution dans chaque membre. Inéquation : on teste une valeur
@@ -456,6 +512,38 @@ class AlgebraLinearEngine(DomainEngine):
                     "right_value": str(rv), "op": op, "solution": show(target)}
         except (UnreadableLine, KeyError, TypeError, ValueError):
             return None
+
+
+def light_hash(salt: str, key: str) -> str:
+    """Empreinte d'une forme canonique, calculée de la même façon par le moteur léger (SHA-256, 16 caractères)."""
+    return hashlib.sha256(f"{salt}|{key}".encode()).hexdigest()[:16]
+
+
+def solution_key(sset) -> str | None:
+    """Forme canonique d'un ensemble de solutions, lisible par le moteur léger ; None s'il ne sait pas la lire
+    (valeur non rationnelle, ensemble à plusieurs morceaux)."""
+
+    def num(v) -> str | None:
+        v = S(v)
+        if v.is_Float:  # 1.5 saisi par l'élève -> 3/2, comme le moteur léger
+            v = Rational(str(v))
+        return f"{v.p}/{v.q}" if v.is_Rational else None
+
+    if sset == S.EmptySet:
+        return "none"
+    if sset == S.Reals:
+        return "all"
+    if isinstance(sset, FiniteSet) and len(sset) == 1:
+        n = num(next(iter(sset)))
+        return f"eq:{n}" if n else None
+    if isinstance(sset, Interval):
+        if sset.sup == oo and sset.inf != -oo:
+            n = num(sset.inf)
+            return f"{'gt' if sset.left_open else 'ge'}:{n}" if n else None
+        if sset.inf == -oo and sset.sup != oo:
+            n = num(sset.sup)
+            return f"{'lt' if sset.right_open else 'le'}:{n}" if n else None
+    return None
 
 
 def _has_distributable(expr) -> bool:

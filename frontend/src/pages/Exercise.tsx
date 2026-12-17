@@ -5,6 +5,7 @@ import { HintCard } from "../components/HintCard";
 import { Card, ErrorBox, Loading, NumberLineView } from "../components/ui";
 import {
   api,
+  isOffline,
   type AskReply,
   type HintOut,
   type LineCheck,
@@ -15,6 +16,9 @@ import {
   type SolutionState,
 } from "../lib/api";
 import { uuid } from "../lib/uuid";
+import { ladderKey, lightLineCheck, lightVerdict } from "../offline/exercise";
+import { LIGHT_ENGINE } from "../offline/light";
+import { enqueue, getBundle, offlineHint, type OfflineActivity } from "../offline/sync";
 import { t } from "../i18n";
 import { Example } from "./ChapterSummaryPage";
 
@@ -32,7 +36,16 @@ type Rephrased = { text: string; ai: boolean; reason?: string; validated?: boole
  * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution. */
 export default function Exercise() {
   const qc = useQueryClient();
-  const acts = useQuery({ queryKey: ["sandbox-activities"], queryFn: () => api<SandboxActivity[]>("/api/analysis/activities") });
+  const acts = useQuery({
+    queryKey: ["sandbox-activities"],
+    queryFn: () =>
+      api<SandboxActivity[]>("/api/analysis/activities").catch(async (e) => {
+        // Sans réseau : les exercices du chapitre téléchargé.
+        const b = isOffline(e) ? await getBundle() : undefined;
+        if (!b) throw e;
+        return Object.values(b.activities).map((a) => ({ ...a, role: "", relation: "", worked_solution: [] }));
+      }),
+  });
   const next = useQuery({ queryKey: ["next"], queryFn: () => api<NextActivity>("/api/students/me/next") });
   const [code, setCode] = useState("");
   const [lines, setLines] = useState<string[]>([""]);
@@ -44,7 +57,9 @@ export default function Exercise() {
   const [check, setCheck] = useState<LineCheck | null>(null);
   const [question, setQuestion] = useState("");
   const [answers, setAnswers] = useState<AskReply[]>([]);
-  const [saved, setSaved] = useState<{ correct: boolean; helped: boolean; solution: boolean } | null>(null);
+  const [saved, setSaved] = useState<{ correct: boolean; helped: boolean; solution: boolean; offline?: boolean } | null>(null);
+  // Exercice du chapitre téléchargé : sert dès que le réseau manque (correction provisoire, indices préparés).
+  const [offAct, setOffAct] = useState<OfflineActivity | null>(null);
   // Signes de blocage (porte de sortie) : essais faux d'affilée sur la même ligne, temps sans nouvelle ligne juste.
   const [solState, setSolState] = useState<SolutionState | null>(null);
   const [solution, setSolution] = useState<SolutionOut | null>(null);
@@ -77,6 +92,7 @@ export default function Exercise() {
   useEffect(() => {
     reset();
     setSaved(null);
+    void getBundle().then((b) => setOffAct((code && b?.activities[code]) || null));
   }, [code]);
 
   const work = () => ({
@@ -130,14 +146,25 @@ export default function Exercise() {
           setCheck(c);
           if (c.solution) setSolState(c.solution);
         })
-        .catch(() => setCheck(null));
+        .catch((e) => {
+          if (!(isOffline(e) && offAct)) return setCheck(null);
+          const c = lightLineCheck(offAct, w);
+          track(c);
+          setCheck(c);
+        });
     }, 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkKey, tick]);
 
   const hint = useMutation({
-    mutationFn: () => api<HintOut>("/api/tutor/hints", { method: "POST", body: JSON.stringify({ ...work(), ...signals() }) }),
+    mutationFn: () =>
+      api<HintOut>("/api/tutor/hints", { method: "POST", body: JSON.stringify({ ...work(), ...signals() }) }).catch(async (e) => {
+        const w = work();
+        const h = isOffline(e) && offAct ? await offlineHint(offAct, ladderKey(offAct, w), hints, attempt, w.steps) : null;
+        if (!h) throw e;
+        return h;
+      }),
     onSuccess: (h) => {
       setHints((hs) => [...hs, h]);
       if (h.solution) setSolState(h.solution);
@@ -168,14 +195,27 @@ export default function Exercise() {
       setRephrased((x) => ({ ...x, [id]: { text: r.text, ai: r.rephrased, reason: r.reason, validated: !!r.provenance?.validated_by_teacher } })),
   });
   const submit = useMutation({
-    mutationFn: () =>
-      api<{ created_event: string; events: { id: string; analysis: { correct: boolean } | null }[] }>("/api/students/me/attempts", {
-        method: "POST",
-        body: JSON.stringify({ ...work(), attempt_id: attempt }),
-      }),
+    mutationFn: async (): Promise<{ correct: boolean; offline: boolean }> => {
+      const body = { ...work(), attempt_id: attempt };
+      try {
+        const r = await api<{ created_event: string; events: { id: string; analysis: { correct: boolean } | null }[] }>(
+          "/api/students/me/attempts",
+          { method: "POST", body: JSON.stringify(body) },
+        );
+        return { correct: !!r.events.find((e) => e.id === r.created_event)?.analysis?.correct, offline: false };
+      } catch (e) {
+        if (!isOffline(e) || !offAct) throw e;
+        // Sans réseau : la réponse attend dans la file d'envoi, avec la correction provisoire du moteur léger.
+        const v = lightVerdict(offAct, body);
+        const correct = v.status === "correct" && !v.missing;
+        await enqueue("events", {
+          ...body, offline: { correct: v.status === "unknown" ? null : correct, misconception: v.misconception, engine: LIGHT_ENGINE },
+        });
+        return { correct, offline: true };
+      }
+    },
     onSuccess: (r) => {
-      const ev = r.events.find((e) => e.id === r.created_event);
-      setSaved({ correct: !!ev?.analysis?.correct, helped: hints.some((h) => h.level > 0), solution: !!solution });
+      setSaved({ correct: r.correct, helped: hints.some((h) => h.level > 0), solution: !!solution, offline: r.offline });
       reset();
       void qc.invalidateQueries({ queryKey: ["student"] });
       void qc.invalidateQueries({ queryKey: ["progress"] });
@@ -312,7 +352,7 @@ export default function Exercise() {
             {check && (
               <div className={`flex items-start justify-between gap-3 rounded-md px-3 py-2 ${check.solved ? "bg-emerald-50 text-emerald-800" : check.situation === "stuck" ? "bg-slate-50 text-slate-700" : "bg-amber-50 text-amber-900"}`}>
                 <p>{check.message}</p>
-                {check.progress.total > 0 && (
+                {check.progress.total > 0 && check.progress.text && (
                   <span className="shrink-0 rounded-full bg-white/70 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
                     {check.progress.text}
                   </span>
@@ -357,7 +397,9 @@ export default function Exercise() {
             </form>
             {saved && (
               <p className={saved.correct ? "text-emerald-700" : "text-slate-700"}>
-                {saved.solution
+                {saved.offline
+                  ? t(saved.correct ? "offline.saved.correct" : "offline.saved.pending")
+                  : saved.solution
                   ? t("ex.saved.solution")
                   : saved.correct
                     ? saved.helped

@@ -7,6 +7,7 @@ import { useAuth } from "../lib/auth";
 import { reviewQueueKey, type ReviewQueue } from "../pages/ReviewQueue";
 import { t } from "../i18n";
 import LanguageSelect from "./LanguageSelect";
+import { startAutoSync, useOfflineStatus } from "../offline/sync";
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   `inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 ${isActive ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`;
@@ -42,6 +43,9 @@ export default function Layout() {
     queryFn: () => api<ReviewQueue>(`/api/courses/${course}/review-queue`),
     enabled: isTeacher && !!course,
   });
+  const offline = useOfflineStatus();
+  const isStudent = user?.role === "student";
+  useEffect(() => (isStudent ? startAutoSync() : undefined), [isStudent]);
   if (!user) return null;
   const links: { to: string; label: string; badge?: number }[] = [];
   const tools: { to: string; label: string }[] = [];
@@ -49,6 +53,7 @@ export default function Layout() {
     links.push({ to: "/moi", label: t("nav.myClass") });
     links.push({ to: "/moi/parcours", label: t("nav.myProgress") });
     links.push({ to: "/essai", label: t("nav.practice") });
+    links.push({ to: "/moi/hors-connexion", label: t("nav.offline"), badge: offline.pending });
   } else {
     // Trois entrées pour le quotidien : suivre la classe, préparer un chapitre, valider ce que l'IA propose.
     links.push({ to: "/mes-classes", label: t("nav.myClasses") });
@@ -68,7 +73,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold tracking-tight text-brand-900">NEORYS</span>
             {user.institution ? (
@@ -77,13 +82,13 @@ export default function Layout() {
               <span className="hidden text-xs text-slate-400 2xl:inline">{t("app.tagline")}</span>
             )}
           </div>
-          <nav className="flex items-center gap-1 text-sm">
+          <nav className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto text-sm">
             {links.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 end
-                title={l.badge ? t("nav.toValidateTitle", { count: l.badge }) : undefined}
+                title={l.badge ? (isStudent ? t("offline.bannerPending", { count: l.badge }) : t("nav.toValidateTitle", { count: l.badge })) : undefined}
                 className={linkCls}
               >
                 {l.label}
@@ -108,6 +113,11 @@ export default function Layout() {
             </button>
           </div>
         </div>
+        {isStudent && !offline.online && (
+          <NavLink to="/moi/hors-connexion" className="block bg-amber-100 px-6 py-1.5 text-center text-sm text-amber-900">
+            {t("offline.banner", { count: offline.pending })}
+          </NavLink>
+        )}
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6">
         <ErrorBoundary resetKey={pathname}>

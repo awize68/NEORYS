@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -254,7 +255,7 @@ def offers(db: Session, pack_row: m.ChapterPack, student_id, course_id) -> tuple
 
 
 def record_result(db: Session, capsule: m.Capsule, student: m.User, course: m.Course,
-                  payload: dict[str, Any]) -> m.CapsuleResult:
+                  payload: dict[str, Any], row_id: uuid.UUID | None = None) -> m.CapsuleResult:
     s = summarize_result(payload)
     if s["decision"] is None or s["total"] <= 0:
         raise ValueError("Résultat incomplet : la capsule n'est pas terminée")
@@ -264,7 +265,7 @@ def record_result(db: Session, capsule: m.Capsule, student: m.User, course: m.Co
     last = db.scalar(select(m.LearningEvent.occurred_at).where(m.LearningEvent.student_id == student.id)
                      .order_by(m.LearningEvent.occurred_at.desc()).limit(1))
     now = datetime.now(UTC)
-    row = m.CapsuleResult(created_at=max(now, last + timedelta(seconds=1)) if last else now,
+    row = m.CapsuleResult(id=row_id or uuid.uuid4(), created_at=max(now, last + timedelta(seconds=1)) if last else now,
                           capsule_id=capsule.id, student_id=student.id, course_id=course.id, decision=decision,
                           score=s["score"], total=s["total"], help_requested=s["demande_aide"],
                           next_review=datetime.now(UTC) + timedelta(days=days) if days is not None else None,

@@ -18,6 +18,7 @@ import RephrasingsPage from "./pages/Rephrasings";
 import EntCallback from "./pages/EntCallback";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
+import OfflinePage from "./pages/OfflinePage";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
 import ResourcesPage from "./pages/Resources";
@@ -45,6 +46,12 @@ function Home() {
   return user ? <Navigate to={homePath(user)} replace /> : <Navigate to="/connexion" replace />;
 }
 
+// Application installable (lot S5) : le service worker garde l'application elle-même pour l'ouvrir sans réseau.
+// Il n'est accepté par le navigateur qu'en HTTPS ou sur localhost (voir docs/18-hors-connexion.md).
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => undefined));
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
@@ -60,6 +67,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/cours/:courseCode/eleves/:studentId" element={<StudentPage />} />
               <Route path="/moi" element={<StudentHome />} />
               <Route path="/moi/parcours" element={<MyProgress />} />
+              <Route path="/moi/hors-connexion" element={<OfflinePage />} />
               <Route path="/moi/dossiers/:courseCode" element={<StudentFolder />} />
               <Route path="/moi/cours/:courseCode/chapitres/:packCode" element={<StudentChapter />} />
               <Route path="/mes-classes" element={<MyClasses />} />
