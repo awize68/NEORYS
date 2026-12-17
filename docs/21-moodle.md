@@ -45,3 +45,10 @@
 `python -m app.cli demo-moodle --tool-url http://IP:5173` installe un Moodle simulé (cours 3e A, contrôle n°2 :
 Inès 7/20, Tom 9/20, Sami 13,5/20). Le lancement passe par le vrai chemin LTI avec un jeton signé par la clé de
 la plateforme simulée. Écran Moodle du Responsable → « Mon tuteur, comme ines ».
+
+## HTTPS (obligatoire avec un vrai Moodle)
+
+`./scripts/https.sh neorys.mon-lycee.fr` installe Caddy devant NEORYS et obtient un certificat Let's Encrypt
+(le nom doit pointer vers la VM, ports 80 et 443 ouverts depuis Internet). Puis, dans l'écran Moodle du
+Responsable, « Adresse de NEORYS » = `https://neorys.mon-lycee.fr`. Avec une simple adresse IP, le script pose un
+certificat interne : utile pour essayer, mais les navigateurs l'avertissent et Moodle ne doit pas l'utiliser.
