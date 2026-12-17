@@ -8,6 +8,7 @@ la même pour tous les élèves du niveau dans le pays, quels que soient leur cl
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
@@ -65,7 +66,7 @@ def _question_staff(q: m.ExamQuestion) -> dict[str, Any]:
     return {"id": str(q.id), "position": q.position, "number": q.number, "exercise": q.exercise,
             "statement": q.statement, "points": q.points, "answer_kind": q.answer_kind, "expected": q.expected,
             **{k: (q.prep or {}).get(k, [] if k != "method" else "") for k in xs.PREP_KEYS},
-            "source_blocks": (q.prep or {}).get("source_blocks", []),
+            "source_blocks": (q.prep or {}).get("source_blocks", []), "figure": (q.prep or {}).get("figure"),
             "validated": q.validated_by is not None}
 
 
@@ -216,6 +217,7 @@ class QuestionEdit(BaseModel):
     tips: list[str] | None = None
     skills: list[str] | None = None
     criteria: list[str] | None = None
+    figure: dict[str, Any] | None = None
     validate_: bool = Field(False, alias="validate")
 
 
@@ -300,11 +302,13 @@ def exam_library(db: Session = Depends(get_db), user: m.User = Depends(student))
 def _question_student(q: m.ExamQuestion, entry: dict[str, Any] | None, reveal: bool) -> dict[str, Any]:
     out = {"id": str(q.id), "number": q.number, "exercise": q.exercise, "statement": q.statement,
            "points": q.points, "answer_kind": q.answer_kind, "skills": (q.prep or {}).get("skills", []),
-           "help_total": len(xs.help_rungs(q)), "work": entry or {}}
+           "help_total": len(xs.help_rungs(q)), "work": entry or {},
+           "figure": (xs.figure_views((q.prep or {}).get("figure")) or {}).get("given")}
     if reveal:
         out["correction"] = {"expected": q.expected, "solution": (q.prep or {}).get("solution", []),
                              "criteria": (q.prep or {}).get("criteria", []), "tips": (q.prep or {}).get("tips", []),
-                             "method": (q.prep or {}).get("method", "")}
+                             "method": (q.prep or {}).get("method", ""),
+                             "figure": (xs.figure_views((q.prep or {}).get("figure")) or {}).get("solution")}
     return out
 
 
@@ -425,3 +429,56 @@ def paper_check(paper_id: str, question: str = Query(...), db: Session = Depends
     if q is None or q.paper_id != p.id or (emb := _embedder()) is None:
         return []
     return xs.similar(db, q, emb)
+
+
+# --------------------------------------------------------------------------- hors connexion
+@router.get("/offline")
+def exams_offline(db: Session = Depends(get_db), user: m.User = Depends(student)):
+    """Annales à garder sur le téléphone (entraînement et examen blanc sans réseau)."""
+    try:
+        return xs.offline_bundle(db, user)
+    except xs.ExamError as exc:
+        raise _fail(exc) from exc
+
+
+class OfflineWork(BaseModel):
+    answer: str | None = Field(None, max_length=4000)
+    help: int = Field(0, ge=0, le=20)
+    self_points: float | None = Field(None, ge=0)
+
+
+class OfflineAttempt(BaseModel):
+    id: uuid.UUID = Field(description="Identifiant créé sur le téléphone : un renvoi ne crée pas de doublon")
+    paper: uuid.UUID
+    mode: Literal["practice", "mock"]
+    deadline: datetime | None = None
+    submitted_at: datetime | None = None
+    answers: dict[str, OfflineWork] = Field(default_factory=dict)
+
+
+class OfflineSync(BaseModel):
+    attempts: list[OfflineAttempt] = Field(default_factory=list, max_length=50)
+
+
+@router.post("/offline/sync")
+def exams_sync(body: OfflineSync, db: Session = Depends(get_db), user: m.User = Depends(student)):
+    out = [xs.sync_attempt(db, user, a.model_dump()) for a in body.attempts]
+    db.commit()
+    return {"attempts": out}
+
+
+# --------------------------------------------------------------------------- enseignant : résultats de la classe
+@router.get("/classes/{course_code}/results")
+def class_results(course_code: str, db: Session = Depends(get_db),
+                  user: m.User = Depends(require_roles("teacher", "admin"))):
+    """Examens blancs des élèves de la classe (niveau d'examen seulement) et questions les moins réussies."""
+    from app.api.common import get_course
+    from app.auth.deps import can_access_course
+
+    course = get_course(db, course_code)
+    if not can_access_course(db, user, course):
+        raise HTTPException(403, "Ce cours n'est pas le vôtre")
+    try:
+        return xs.class_results(db, course)
+    except xs.ExamError as exc:
+        raise _fail(exc) from exc

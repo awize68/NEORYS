@@ -23,6 +23,7 @@ type QuestionStaff = {
   id: string; number: string; exercise: string | null; statement: string; points: number | null;
   answer_kind: "value" | "expression" | "open"; expected: string | null; method: string; hints: string[]; solution: string[];
   mistakes: Mistake[]; tips: string[]; skills: string[]; criteria: string[]; validated: boolean;
+  figure: Record<string, unknown> | null;
 };
 type PaperFull = Paper & { questions: QuestionStaff[] };
 
@@ -231,10 +232,21 @@ function QuestionEditor({ paperId, q, locked }: { paperId: string; q: QuestionSt
     statement: q.statement, points: q.points === null ? "" : String(q.points), answer_kind: q.answer_kind, expected: q.expected ?? "",
     method: q.method, hints: q.hints.join("\n"), solution: q.solution.join("\n"), tips: q.tips.join("\n"), criteria: q.criteria.join("\n"),
     mistakes: q.mistakes.map((m) => [m.answer, m.feedback].join(" | ")).join("\n"),
+    figure: q.figure ? JSON.stringify(q.figure, null, 1) : "",
   }));
+  const [figErr, setFigErr] = useState(false);
   const [open, setOpen] = useState(!q.validated);
   const save = useMutation({
-    mutationFn: () => api<QuestionStaff>(`/api/exams/papers/${paperId}/questions/${q.id}`, {
+    mutationFn: () => {
+      let figure: unknown = null;
+      try {
+        figure = f.figure.trim() ? JSON.parse(f.figure) : null;
+        setFigErr(false);
+      } catch {
+        setFigErr(true);
+        throw new Error(t("exams.admin.figureInvalid"));
+      }
+      return api<QuestionStaff>(`/api/exams/papers/${paperId}/questions/${q.id}`, {
       method: "PATCH",
       body: JSON.stringify({
         statement: f.statement, points: f.points === "" ? null : Number(f.points.replace(",", ".")), answer_kind: f.answer_kind,
@@ -245,9 +257,11 @@ function QuestionEditor({ paperId, q, locked }: { paperId: string; q: QuestionSt
           const old = q.mistakes.find((m) => m.answer === answer.trim());
           return { answer: answer.trim(), why: old?.why ?? "", feedback: rest.join("|").trim() };
         }),
+        figure,
         validate: true,
       }),
-    }),
+    });
+    },
     onSuccess: () => {
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["exams", "paper", paperId] });
@@ -290,6 +304,8 @@ function QuestionEditor({ paperId, q, locked }: { paperId: string; q: QuestionSt
             {area("mistakes", t("exams.admin.mistakes"), 3, t("exams.admin.mistakesHint"))}
             {area("criteria", t("exams.criteria"), 2, t("exams.admin.onePerLine"))}
             {area("tips", t("exams.admin.tips"), 2, t("exams.admin.onePerLine"))}
+            {area("figure", t("exams.admin.figure"), 3, t("exams.admin.figureHint"))}
+            {figErr && <p className="text-xs text-red-700">{t("exams.admin.figureInvalid")}</p>}
             {!locked && (
               <button type="button" className={btn} disabled={save.isPending} onClick={() => save.mutate()}>{t("exams.admin.saveValidate")}</button>
             )}

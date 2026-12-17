@@ -245,6 +245,29 @@ def run_prepare(db: Session, paper: m.ExamPaper, svc: LlmService, embedder: Embe
 
 # --------------------------------------------------------------------------- relecture et publication
 EDITABLE = ("number", "exercise", "statement", "points", "answer_kind", "expected")
+
+
+def figure_views(spec: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Figure du sujet : `given` (ce que voit l'élève avec l'énoncé) et `solution` (construction pas à pas,
+    seulement s'il y en a une). None si la figure est absente ou invalide."""
+    if not spec:
+        return None
+    from app.figures.check import replay
+    from app.figures.schema import FigureSpec
+
+    try:
+        full = replay(FigureSpec.model_validate(spec))
+    except Exception:  # noqa: BLE001
+        return None
+    return {"given": dict(full, steps=[]), "solution": full if full["steps"] else None}
+
+
+def check_figure(spec: dict[str, Any] | None) -> dict[str, Any] | None:
+    if spec in (None, {}):
+        return None
+    if figure_views(spec) is None:
+        raise ExamError("exams.figure", "Figure illisible : vérifie les objets et leurs coordonnées.", 422)
+    return spec
 PREP_KEYS = ("method", "hints", "solution", "mistakes", "tips", "skills", "criteria")
 
 
@@ -260,6 +283,8 @@ def update_question(q: m.ExamQuestion, data: dict[str, Any]) -> None:
     for k in PREP_KEYS:
         if k in data:
             prep[k] = data[k]
+    if "figure" in data:
+        prep["figure"] = check_figure(data["figure"])
     q.prep = prep
     q.validated_by, q.validated_at = None, None  # toute modification se relit
 
@@ -491,8 +516,10 @@ def help_rungs(q: m.ExamQuestion) -> list[dict[str, Any]]:
     prep = q.prep or {}
     rungs = [{"kind": "method", "text": prep.get("method", "")}] if prep.get("method") else []
     rungs += [{"kind": "hint", "text": h} for h in prep.get("hints", [])]
+    fig = figure_views(prep.get("figure"))
     rungs.append({"kind": "solution", "steps": prep.get("solution", []), "expected": q.expected,
-                  "tips": prep.get("tips", []), "criteria": prep.get("criteria", [])})
+                  "tips": prep.get("tips", []), "criteria": prep.get("criteria", []),
+                  "figure": fig["solution"] if fig else None})
     return rungs
 
 
@@ -568,3 +595,149 @@ def check_llm() -> tuple[bool, str]:
     where = "distante" if is_remote(provider) else "locale"
     return True, (f"OK : fournisseur {name} ({where}, modèle {getattr(provider, 'model', '?')}) ; "
                   f"réponse attendue à « {q.statement} » : {q.expected}")
+
+
+# --------------------------------------------------------------------------- hors connexion (S10, seconde partie)
+def light_key(text: str) -> str | None:
+    """Forme canonique d'une réponse rationnelle (« eq:19/12 »), lisible par le moteur léger du téléphone."""
+    import sympy as sp
+
+    try:
+        v = _expr(text)
+    except Exception:  # noqa: BLE001
+        return None
+    if v.is_Float:
+        v = sp.Rational(str(v))
+    return f"eq:{v.p}/{v.q}" if getattr(v, "is_Rational", False) else None
+
+
+def light_check(q: m.ExamQuestion) -> dict[str, Any] | None:
+    """Empreintes salées de la réponse attendue et des erreurs fréquentes : le téléphone vérifie un nombre sans
+    connaître la réponse. None : vérification au retour du réseau (expression, valeur non rationnelle)."""
+    from app.domain_engines.algebra_linear.engine import light_hash
+
+    if q.answer_kind != "value" or not q.expected:
+        return None
+    key = light_key(q.expected)
+    if key is None:
+        return None
+    salt = hashlib.sha256(f"exam|{q.id}".encode()).hexdigest()[:12]
+    mistakes = []
+    for mk in (q.prep or {}).get("mistakes", []):
+        k = light_key(mk["answer"]) if mk.get("answer") else None
+        if k and k != key:
+            mistakes.append({"hash": light_hash(salt, k), "feedback": mk.get("feedback")})
+    return {"salt": salt, "hash": light_hash(salt, key), "mistakes": mistakes}
+
+
+def offline_bundle(db: Session, user: m.User) -> dict[str, Any]:
+    """Annales publiées pour le niveau de l'élève, prêtes pour l'entraînement et l'examen blanc sans réseau."""
+    pack, exams = exams_for_student(db, user)
+    papers = list(db.scalars(select(m.ExamPaper).where(
+        m.ExamPaper.status == "published", m.ExamPaper.country_pack == pack.manifest.code,
+        m.ExamPaper.exam.in_([e.code for e in exams])).order_by(m.ExamPaper.year.desc(), m.ExamPaper.title))) \
+        if exams else []
+    out = []
+    for p in papers:
+        qs = []
+        for q in questions_of(db, p):
+            qs.append({"id": str(q.id), "number": q.number, "exercise": q.exercise, "statement": q.statement,
+                       "points": q.points, "answer_kind": q.answer_kind, "skills": (q.prep or {}).get("skills", []),
+                       "figure": (figure_views((q.prep or {}).get("figure")) or {}).get("given"),
+                       "rungs": help_rungs(q), "check": light_check(q)})
+        out.append(dict(paper_summary(pack, p), questions=qs, scale_max=pack.grading.max,
+                        scale=pack.grading.scale))
+    return {"format": 1, "generated_at": datetime.now(UTC).isoformat(), "pack": pack.ref,
+            "exams": [{"code": e.code, "label": e.label, "level": e.level} for e in exams], "papers": out}
+
+
+def sync_attempt(db: Session, user: m.User, body: dict[str, Any]) -> dict[str, Any]:
+    """Travail fait sans réseau : créé avec l'identifiant du téléphone (renvoi sans doublon), puis complété.
+    Les réponses sont toujours revérifiées ici ; une copie rendue sur le serveur ne change plus."""
+    try:
+        paper = visible_paper(db, user, body["paper"])
+    except ExamError:
+        return {"id": str(body["id"]), "status": "rejected"}
+    a = db.get(m.ExamAttempt, body["id"])
+    status = "updated"
+    if a is None:
+        a = m.ExamAttempt(id=body["id"], paper_id=paper.id, student_id=user.id, mode=body["mode"], answers={},
+                          deadline=body.get("deadline"), note="offline")
+        db.add(a)
+        status = "created"
+    elif a.student_id != user.id or a.paper_id != paper.id:
+        return {"id": str(body["id"]), "status": "rejected"}
+    qs = {str(q.id): q for q in questions_of(db, paper)}
+    answers = dict(a.answers or {})
+    for qid, w in (body.get("answers") or {}).items():
+        q = qs.get(qid)
+        if q is None:
+            continue
+        entry = dict(answers.get(qid) or {})
+        if a.submitted_at is None and w.get("answer") is not None:
+            c = check(q, str(w["answer"])[:4000])
+            entry.update(answer=str(w["answer"])[:4000], result=c.result, feedback=c.feedback)
+        entry["help"] = max(int(entry.get("help", 0)), int(w.get("help") or 0))
+        if w.get("self_points") is not None and q.answer_kind == "open":
+            entry["self_points"] = max(0.0, min(float(w["self_points"]), q.points or 0.0))
+        answers[qid] = entry
+    a.answers = answers
+    if body.get("submitted_at") and a.submitted_at is None:
+        at = body["submitted_at"] if body["submitted_at"].tzinfo else body["submitted_at"].replace(tzinfo=UTC)
+        a.submitted_at = min(at, datetime.now(UTC))
+    if a.submitted_at is not None:
+        a.score = score(a, list(qs.values()))
+    db.flush()
+    return {"id": str(a.id), "status": status, "score": a.score,
+            "results": {k: {"result": v.get("result"), "feedback": v.get("feedback")} for k, v in answers.items()}}
+
+
+# --------------------------------------------------------------------------- résultats pour l'enseignant
+def class_results(db: Session, course: m.Course) -> dict[str, Any]:
+    """Examens blancs rendus par les élèves de la classe : notes, et questions les moins réussies par sujet."""
+    group = db.get(m.Group, course.group_id) if course.group_id else None
+    inst = db.get(m.Institution, course.institution_id)
+    country = db.get(m.Country, inst.country) if inst else None
+    pack = pack_of((country.pack_code if country and country.pack_code else GENERIC).lower())
+    exams = [e for e in pack.exams.exams if group is not None and e.level == group.level]
+    if not exams:
+        return {"exams": [], "students": [], "papers": []}
+    members = list(db.execute(select(m.User.id, m.User.display_name).join(
+        m.GroupMember, m.GroupMember.user_id == m.User.id).where(m.GroupMember.group_id == group.id)
+        .order_by(m.User.display_name)))
+    ids = [u for u, _ in members]
+    rows = list(db.execute(select(m.ExamAttempt, m.ExamPaper).join(m.ExamPaper).where(
+        m.ExamAttempt.student_id.in_(ids), m.ExamAttempt.mode == "mock", m.ExamAttempt.submitted_at.is_not(None),
+        m.ExamPaper.subject == course.discipline).order_by(m.ExamAttempt.submitted_at.desc()))) if ids else []
+    by_student: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    papers: dict[uuid.UUID, tuple[m.ExamPaper, list[m.ExamAttempt]]] = {}
+    for a, p in rows:
+        by_student.setdefault(a.student_id, []).append(
+            {"paper": p.title, "score": a.score, "points": p.points, "on_scale": on_scale(pack, p, a.score),
+             "at": a.submitted_at.isoformat()})
+        papers.setdefault(p.id, (p, []))[1].append(a)
+    out_papers = []
+    for p, attempts in papers.values():
+        latest: dict[uuid.UUID, m.ExamAttempt] = {}
+        for a in attempts:  # dernier examen blanc de chaque élève sur ce sujet
+            latest.setdefault(a.student_id, a)
+        stats = []
+        for q in questions_of(db, p):
+            rates = []
+            for a in latest.values():
+                e = (a.answers or {}).get(str(q.id)) or {}
+                if q.answer_kind != "open":
+                    rates.append(1.0 if e.get("result") == "correct" else 0.0)
+                elif e.get("self_points") is not None and q.points:
+                    rates.append(float(e["self_points"]) / q.points)
+            if rates:
+                stats.append({"number": q.number, "statement": q.statement, "skills": (q.prep or {}).get("skills", []),
+                              "success": round(sum(rates) / len(rates), 2), "n": len(rates)})
+        scores = [a.score or 0.0 for a in latest.values()]
+        out_papers.append({"id": str(p.id), "title": p.title, "students": len(latest), "points": p.points,
+                           "average": round(sum(scores) / len(scores), 1) if scores else None,
+                           "average_on_scale": on_scale(pack, p, sum(scores) / len(scores)) if scores else None,
+                           "weakest": sorted(stats, key=lambda x: x["success"])[:3]})
+    return {"exams": [{"code": e.code, "label": e.label} for e in exams], "scale_max": pack.grading.max,
+            "students": [{"id": str(u), "name": n, "mocks": by_student.get(u, [])} for u, n in members],
+            "papers": out_papers}

@@ -4,6 +4,7 @@ import { Card, DiagPill, ErrorBox, Loading, MasteryPill, Pill, SessionPicker, Ta
 import { api, type Dashboard as D, type MasteryState } from "../lib/api";
 import { ACTION, MASTERY, MASTERY_ORDER, RECO_STATUS } from "../lib/labels";
 import { t } from "../i18n";
+import ExamResults from "../components/ExamResults";
 
 export default function Dashboard() {
   const { courseCode = "" } = useParams();
@@ -175,6 +176,7 @@ export default function Dashboard() {
           <p className="mt-3 text-xs text-slate-400">{t("dash.tutorScope")}</p>
         </Card>
       </div>
+      <ExamResults courseCode={courseCode} studentLink={studentLink} />
     </div>
   );
 }

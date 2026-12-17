@@ -42,9 +42,25 @@ démonstration s'il n'en a pas, crée la classe 3e B et l'élève `noah`, import
 **fictifs** rédigés par NEORYS (`data/exams/fr/`). Le sujet A est publié ; le sujet B attend la relecture.
 Leur accompagnement est rejoué depuis `data/llm_recordings/` (aucun appel réseau).
 
-## Reste à faire (seconde partie)
+## Seconde partie
 
-- Sujets et corrigés dans le téléchargement hors connexion (bundle S5) et dans les paquets de contenu.
-- Figures des sujets (JSXGraph) et pages du PDF affichées à côté des questions.
-- Tableau de bord enseignant : résultats des examens blancs de ses classes.
+- **Hors connexion** : « Garder sur ce téléphone » (page des annales) télécharge les sujets publiés du niveau
+  (`GET /api/exams/offline`). Sans réseau, l'élève s'entraîne ou passe un examen blanc sur le téléphone. Une
+  réponse numérique est vérifiée tout de suite par empreinte salée (même principe que le moteur léger S5) ; une
+  expression ou une rédaction est vérifiée au retour du réseau. Le travail garde l'identifiant créé sur le
+  téléphone : `POST /api/exams/offline/sync` le crée puis le complète, sans doublon, et revérifie chaque
+  réponse. La note affichée hors connexion est provisoire. Le corrigé est dans le téléchargement (il doit
+  s'afficher sans réseau) : l'examen blanc hors connexion repose donc sur la confiance, comme un sujet papier.
+- **Figures** : le Responsable peut joindre à une question une figure (même format que la fenêtre « Figure »,
+  objets donnés ; une construction de référence s'affiche pas à pas dans le corrigé). Elle est vérifiée avant
+  enregistrement et s'affiche avec l'énoncé de l'exercice, en ligne comme hors connexion. Le sujet original (PDF)
+  s'ouvre depuis la bibliothèque.
+- **Tableau de bord du prof** : carte « Examens blancs » aux niveaux d'examen
+  (`GET /api/exams/classes/{cours}/results`) : dernière note de chaque élève, moyenne par sujet ramenée au barème
+  du pays, et les trois questions les moins réussies, avec leurs compétences, à reprendre en classe.
+
+## Reste à faire
+
+- Figures proposées par l'IA à la préparation (aujourd'hui saisies par le Responsable).
 - Packs pays d'autres pays (BEM et Bac en Algérie…), quand un premier client les demande.
+- Sujets dans les paquets de contenu du serveur d'établissement (S7).

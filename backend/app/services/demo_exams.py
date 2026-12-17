@@ -20,6 +20,15 @@ from app.services import exams as xs
 from app.tenancy.permissions import grant_default
 
 GROUP, STUDENT = "G-3B", "U-S-3B"
+TRIANGLE = {
+    "board": {"bbox": [-1.5, 7.5, 9.5, -1.5], "grid": False, "axis": False},
+    "given": [{"id": "A", "kind": "point", "at": [0, 0]}, {"id": "B", "kind": "point", "at": [0, 6]},
+              {"id": "C", "kind": "point", "at": [8, 0]}, {"id": "M", "kind": "point", "at": [2, 4.5]},
+              {"id": "N", "kind": "point", "at": [0, 4.5]},
+              {"id": "t", "kind": "polygon", "through": ["A", "B", "C"]},
+              {"id": "mn", "kind": "segment", "through": ["M", "N"]}],
+    "tools": [],
+}
 PAPERS = [("brevet-maths-entrainement-a.md", 2026, "Sujet d'entraînement A", True),
           ("brevet-maths-entrainement-b.md", 2026, "Sujet d'entraînement B", False)]
 
@@ -66,6 +75,9 @@ def add(db: Session) -> list[str]:
                 continue
             raise
         xs.prepare(db, paper, svc, _embedder())
+        for q in xs.questions_of(db, paper):  # figure de l'exercice 2, ajoutée à la relecture
+            if q.number.startswith("2.") and publish:
+                q.prep = dict(q.prep, figure=TRIANGLE)
         if publish:
             for q in xs.questions_of(db, paper):
                 xs.validate_question(q, manager)

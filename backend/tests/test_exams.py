@@ -165,3 +165,63 @@ def test_legal_profile_can_forbid_a_remote_llm():
     with pytest.raises(xs.ExamError):
         xs.check_ai_allowed(pack, Remote())
     xs.check_ai_allowed(pack, Local())
+
+
+def test_offline_bundle_checks_numbers_by_hash_and_sync_is_idempotent(client):
+    import uuid
+
+    from app.domain_engines.algebra_linear.engine import light_hash
+
+    noah = login(client, "noah")
+    b = client.get("/api/exams/offline", headers=noah).json()
+    paper = next(p for p in b["papers"] if "A)" in p["title"])
+    by = {q["number"]: q for q in paper["questions"]}
+    chk = by["2.1"]["check"]
+    assert chk["hash"] == light_hash(chk["salt"], "eq:10/1") and "10" not in chk["hash"]
+    assert by["1.2"]["check"] is None  # expression : vérifiée au retour du réseau
+    assert by["2.1"]["figure"]["given"] and by["2.1"]["figure"]["steps"] == []  # figure du sujet
+    att = {"id": str(uuid.uuid4()), "paper": paper["id"], "mode": "mock", "submitted_at": "2026-12-17T10:00:00Z",
+           "answers": {by["1.2"]["id"]: {"answer": "2x^2 + x - 3"}, by["2.1"]["id"]: {"answer": "14", "help": 0},
+                       by["2.3"]["id"]: {"answer": "réciproque de Thalès", "self_points": 8}}}
+    r = client.post("/api/exams/offline/sync", json={"attempts": [att]}, headers=noah).json()["attempts"][0]
+    assert r["status"] == "created" and r["score"] == 7 + 8  # 1.2 juste (revérifiée), 2.1 fausse, 2.3 auto-évaluée
+    assert r["results"][by["2.1"]["id"]]["result"] == "incorrect"
+    again = client.post("/api/exams/offline/sync", json={"attempts": [att]}, headers=noah).json()["attempts"][0]
+    assert again["status"] == "updated" and again["score"] == 15  # renvoi : pas de doublon
+    lea = login(client, "lea")
+    assert client.post("/api/exams/offline/sync", json={"attempts": [att]},
+                       headers=lea).json()["attempts"][0]["status"] == "rejected"  # 6e : pas d'annales
+
+
+def test_teacher_sees_mock_exam_results_of_the_class(client, seeded_db):
+    from sqlalchemy import select
+
+    from app import models as m
+    from app.db import session_factory
+
+    t = login(client, "martin")
+    with session_factory(seeded_db)() as db:  # cours de 3e de martin (classe d'Inès)
+        code = db.scalar(select(m.Course.code).join(m.Group, m.Group.id == m.Course.group_id)
+                         .where(m.Group.level == "3e", m.Course.discipline == "mathematiques"))
+    ines = login(client, "ines")
+    paper = client.get("/api/exams/library", headers=ines).json()["papers"][0]
+    a = client.post(f"/api/exams/library/{paper['id']}/attempts", json={"mode": "mock"}, headers=ines).json()
+    q11 = next(q for q in a["questions"] if q["number"] == "1.1")
+    client.post(f"/api/exams/attempts/{a['attempt']['id']}/questions/{q11['id']}/answer", json={"answer": "8/10"},
+                headers=ines)
+    client.post(f"/api/exams/attempts/{a['attempt']['id']}/submit", headers=ines)
+    r = client.get(f"/api/exams/classes/{code}/results", headers=t).json()
+    assert r["exams"][0]["code"] == "brevet"
+    row = next(s for s in r["students"] if s["name"].startswith("Inès"))
+    assert row["mocks"] and row["mocks"][0]["score"] == 0
+    weakest = r["papers"][0]["weakest"]
+    assert weakest and weakest[0]["success"] == 0.0
+    assert client.get(f"/api/exams/classes/{code}/results", headers=login(client, "durand")).status_code == 403
+
+
+def test_responsable_adds_a_checked_figure():
+    from app.services.demo_exams import TRIANGLE
+
+    assert xs.check_figure(TRIANGLE) is TRIANGLE
+    with pytest.raises(xs.ExamError):
+        xs.check_figure({"given": [{"id": "s", "kind": "segment", "through": ["X", "Y"]}]})

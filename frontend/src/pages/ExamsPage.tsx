@@ -2,8 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill } from "../components/ui";
-import { t } from "../i18n";
-import { api } from "../lib/api";
+import { LazyFigureReplay } from "../figures/lazy";
+import type { FigureReplayData } from "../figures/types";
+import { fmtDate, t } from "../i18n";
+import { api, isOffline, tokenStore } from "../lib/api";
+import {
+  downloadExamBundle, getExamBundle, getLocalAttempt, localAnswer, localHelp, localScore, localSelf, localSubmit,
+  startLocal, useExamOffline, type ExamBundle, type LocalAttempt, type OfflineExamPaper, type Rung,
+} from "../offline/exams";
+import { useOfflineStatus } from "../offline/sync";
 
 /** « Préparer le Brevet / le Bac » (lot S10) : annales du pays, communes à tous les élèves du niveau d'examen.
  * Entraînement guidé (méthode, indices, corrigé, erreurs fréquentes) ou examen blanc chronométré. */
@@ -26,42 +33,94 @@ type PaperSummary = {
 };
 type Library = { exams: { code: string; label: string; level: string; subjects: { code: string; label: string }[] }[]; papers: PaperSummary[] };
 
-type Work = { answer?: string; result?: "correct" | "incorrect" | "unreadable" | "open"; feedback?: string | null; help?: number; self_points?: number };
+type Work = { answer?: string; result?: "correct" | "incorrect" | "unreadable" | "open" | "deferred"; feedback?: string | null; help?: number; self_points?: number };
 type Question = {
   id: string; number: string; exercise: string | null; statement: string; points: number | null;
   answer_kind: "value" | "expression" | "open"; skills: string[]; help_total: number; work: Work;
-  correction?: { expected: string | null; solution: string[]; criteria: string[]; tips: string[]; method: string };
+  figure?: FigureReplayData | null;
+  correction?: { expected: string | null; solution: string[]; criteria: string[]; tips: string[]; method: string; figure?: FigureReplayData | null };
 };
 type AttemptOut = {
-  attempt: AttemptSummary & { score_on_scale: number | null; scale_max: number | null };
+  attempt: AttemptSummary & { score_on_scale: number | null; scale_max: number | null; pending?: number; offline?: boolean };
   paper: PaperSummary; questions: Question[];
 };
-type Rung = { kind: "method" | "hint" | "solution"; text?: string; steps?: string[]; expected?: string | null; tips?: string[]; criteria?: string[] };
+type AnswerOut = { saved: boolean; result?: string; feedback?: string | null };
+/** Ce que fait une question : sur le serveur, ou sur le téléphone hors connexion. */
+type Ops = {
+  answer: (q: Question, text: string) => Promise<AnswerOut>;
+  help: (q: Question) => Promise<HelpOut>;
+  self: (q: Question, points: number) => Promise<void>;
+};
 type Similar = { paper_title: string; number: string; statement: string; method: string };
 type HelpOut = { level: number; total: number; rung: Rung; done: boolean; similar?: Similar[] };
 
+
 export function ExamsPage() {
   const nav = useNavigate();
-  const q = useQuery({ queryKey: ["exams", "library"], queryFn: () => api<Library>("/api/exams/library") });
+  const q = useQuery({ queryKey: ["exams", "library"], queryFn: () => api<Library>("/api/exams/library"), retry: false });
+  const off = useExamOffline();
   const [subject, setSubject] = useState("");
   const start = useMutation({
     mutationFn: ({ paper, mode }: { paper: string; mode: "practice" | "mock" }) =>
       api<AttemptOut>(`/api/exams/library/${paper}/attempts`, { method: "POST", body: JSON.stringify({ mode }) }),
     onSuccess: (a) => nav(`/moi/examens/travail/${a.attempt.id}`),
   });
-  if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
-  const lib = q.data!;
+  const startOffline = useMutation({
+    mutationFn: ({ paper, mode }: { paper: OfflineExamPaper; mode: "practice" | "mock" }) => startLocal(paper, mode),
+    onSuccess: (a) => nav(`/moi/examens/local/${a.id}`),
+  });
+  const download = useMutation({ mutationFn: downloadExamBundle });
+  const net = useOfflineStatus();
+  // Sans réseau, la bibliothèque peut venir du cache des pages lues : on travaille alors sur les annales gardées.
+  const offline = !net.online || (!!q.error && isOffline(q.error));
+  if (q.isLoading && navigator.onLine) return <Loading />;
+  if (q.error && !offline) return <ErrorBox error={q.error} />;
+  if (offline && !off.bundle) return <Card><p className="text-sm text-slate-600">{t("exams.offline.none")}</p></Card>;
+  const lib: Library = offline
+    ? { exams: off.bundle!.exams.map((e) => ({ ...e, subjects: [] })), papers: off.bundle!.papers.map((p) => ({ ...p, last: null })) }
+    : q.data!;
   const title = examNavLabel(lib.exams) ?? t("exams.title");
-  const subjects = lib.exams.flatMap((e) => e.subjects).filter((s, i, all) => all.findIndex((x) => x.code === s.code) === i)
-    .filter((s) => lib.papers.some((p) => p.subject === s.code));
+  const subjects = lib.papers.map((p) => ({ code: p.subject, label: p.subject_label })).filter((s, i, all) => all.findIndex((x) => x.code === s.code) === i);
   const papers = lib.papers.filter((p) => !subject || p.subject === subject);
+  const waiting = off.attempts.filter((a) => a.dirty).length;
+  const go = (p: PaperSummary, mode: "practice" | "mock") => {
+    const local = off.bundle?.papers.find((x) => x.id === p.id);
+    if (offline && local) startOffline.mutate({ paper: local, mode });
+    else start.mutate({ paper: p.id, mode });
+  };
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
         <p className="text-sm text-slate-500">{t("exams.intro")}</p>
       </div>
+      <div className={`flex flex-wrap items-center gap-3 rounded-lg px-4 py-2 text-sm ${offline ? "bg-amber-100 text-amber-900" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200"}`}>
+        <span className="min-w-0 flex-1">
+          {offline ? t("exams.offline.mode")
+            : off.bundle ? t("exams.offline.saved", { date: fmtDate(off.bundle.generated_at), count: off.bundle.papers.length })
+            : t("exams.offline.hint")}
+          {waiting > 0 && ` ${t("exams.offline.waiting", { count: waiting })}`}
+        </span>
+        {!offline && (
+          <button type="button" disabled={download.isPending} onClick={() => download.mutate()}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm hover:bg-slate-50 disabled:opacity-50">
+            {download.isPending ? t("common.loading") : off.bundle ? t("exams.offline.update") : t("exams.offline.download")}
+          </button>
+        )}
+      </div>
+      {download.error && <ErrorBox error={download.error} />}
+      {off.attempts.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-sm">
+          {off.attempts.slice(0, 4).map((a) => {
+            const p = off.bundle?.papers.find((x) => x.id === a.paper);
+            return p && (
+              <Link key={a.id} to={`/moi/examens/local/${a.id}`} className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200">
+                {a.mode === "mock" ? t("exams.lastMock") : t("exams.lastPractice")} · {p.title.split(" — ").pop()}{a.dirty ? " ⏳" : ""}
+              </Link>
+            );
+          })}
+        </div>
+      )}
       {subjects.length > 1 && (
         <div className="flex flex-wrap gap-2 text-sm">
           {[{ code: "", label: t("exams.allSubjects") }, ...subjects].map((s) => (
@@ -72,7 +131,7 @@ export function ExamsPage() {
           ))}
         </div>
       )}
-      {start.error && <ErrorBox error={start.error} />}
+      {(start.error || startOffline.error) && <ErrorBox error={start.error ?? startOffline.error} />}
       {papers.length === 0 ? (
         <Card><p className="text-sm text-slate-500">{t("exams.empty")}</p></Card>
       ) : (
@@ -94,16 +153,17 @@ export function ExamsPage() {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={start.isPending}
+                  <button type="button" disabled={start.isPending || startOffline.isPending}
                     className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                    onClick={() => start.mutate({ paper: p.id, mode: "practice" })}>
+                    onClick={() => go(p, "practice")}>
                     {t("exams.practice")}
                   </button>
-                  <button type="button" disabled={start.isPending}
+                  <button type="button" disabled={start.isPending || startOffline.isPending}
                     className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                    onClick={() => start.mutate({ paper: p.id, mode: "mock" })}>
+                    onClick={() => go(p, "mock")}>
                     {t("exams.mock", { min: p.duration_min })}
                   </button>
+                  {!offline && <PaperFileButton id={p.id} />}
                 </div>
               </div>
             </Card>
@@ -111,6 +171,39 @@ export function ExamsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Le sujet original (PDF), avec ses figures et sa mise en page, dans un nouvel onglet. */
+function PaperFileButton({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const open = async () => {
+    setBusy(true);
+    setErr(null);
+    const w = window.open("", "_blank");
+    try {
+      const token = tokenStore.get();
+      const r = await fetch(`/api/exams/papers/${id}/file`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!r.ok) throw new Error(String(r.status));
+      const url = URL.createObjectURL(await r.blob());
+      if (w) w.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      w?.close();
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => void open()}
+        className="rounded-md px-3 py-1.5 text-sm text-brand-700 hover:bg-brand-50 disabled:opacity-50">
+        {t("exams.original")}
+      </button>
+      {!!err && <span className="text-xs text-red-700">{t("exams.originalError")}</span>}
+    </>
   );
 }
 
@@ -135,22 +228,86 @@ export function ExamAttemptPage() {
   const qc = useQueryClient();
   const key = ["exams", "attempt", attemptId];
   const q = useQuery({ queryKey: key, queryFn: () => api<AttemptOut>(`/api/exams/attempts/${attemptId}`) });
-  const submit = useMutation({
-    mutationFn: () => api<AttemptOut>(`/api/exams/attempts/${attemptId}/submit`, { method: "POST" }),
-    onSuccess: (d) => {
-      qc.setQueryData(key, d);
-      qc.invalidateQueries({ queryKey: ["exams", "library"] });
-      window.scrollTo({ top: 0 });
+  const base = `/api/exams/attempts/${attemptId}/questions`;
+  const ops: Ops = {
+    answer: (qn, text) => api<AnswerOut>(`${base}/${qn.id}/answer`, { method: "POST", body: JSON.stringify({ answer: text }) }),
+    help: (qn) => api<HelpOut>(`${base}/${qn.id}/help`, { method: "POST" }),
+    self: async (qn, points) => {
+      qc.setQueryData(key, await api<AttemptOut>(`${base}/${qn.id}/self`, { method: "POST", body: JSON.stringify({ points }) }));
     },
-  });
-  const left = useCountdown(q.data && q.data.attempt.mode === "mock" && !q.data.attempt.submitted ? q.data.attempt.deadline : null);
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => {
-    if (left === 0 && !submit.isPending && !submit.isSuccess) submit.mutate();
-  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const submit = async () => {
+    qc.setQueryData(key, await api<AttemptOut>(`/api/exams/attempts/${attemptId}/submit`, { method: "POST" }));
+    qc.invalidateQueries({ queryKey: ["exams", "library"] });
+  };
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
-  const d = q.data!;
+  return <AttemptView d={q.data!} ops={ops} submit={submit} />;
+}
+
+/** Travail fait sur le téléphone, sans réseau : même écran, vérifié par le serveur au retour du réseau. */
+export function LocalAttemptPage() {
+  const { localId } = useParams();
+  const [state, setState] = useState<{ a: LocalAttempt; p: OfflineExamPaper } | null | undefined>(undefined);
+  const reload = async () => {
+    const [a, b] = await Promise.all([getLocalAttempt(localId!), getExamBundle()]);
+    const p = b?.papers.find((x) => x.id === a?.paper);
+    setState(a && p ? { a, p } : null);
+  };
+  useEffect(() => {
+    void reload();
+    window.addEventListener("neorys:offline", reload);
+    return () => window.removeEventListener("neorys:offline", reload);
+  }, [localId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (state === undefined) return <Loading />;
+  if (state === null) return <Card><p className="text-sm text-slate-600">{t("exams.offline.lost")}</p></Card>;
+  const { a, p } = state;
+  const find = (qn: Question) => p.questions.find((x) => x.id === qn.id)!;
+  const current = async () => (await getLocalAttempt(a.id)) ?? a;
+  const ops: Ops = {
+    answer: async (qn, text) => localAnswer(await current(), find(qn), text),
+    help: async (qn) => localHelp(await current(), find(qn)),
+    self: async (qn, points) => void (await localSelf(await current(), find(qn), points)),
+  };
+  return <AttemptView d={localView(a, p)} ops={ops} submit={async () => void (await localSubmit(await current()))} />;
+}
+
+function localView(a: LocalAttempt, p: OfflineExamPaper): AttemptOut {
+  const sc = localScore(a, p);
+  const submitted = !!a.submitted_at;
+  const onScale = (v: number) => (p.scale_max && p.points ? Math.round((v / p.points) * p.scale_max * 10) / 10 : null);
+  const score = submitted ? (a.dirty || a.synced_score == null ? sc.score : a.synced_score) : null;
+  return {
+    attempt: {
+      id: a.id, mode: a.mode, submitted, score, deadline: a.deadline, offline: true, pending: a.dirty ? sc.pending : 0,
+      score_on_scale: score === null ? null : onScale(score), scale_max: p.scale_max,
+    },
+    paper: { ...p, last: null },
+    questions: p.questions.map((q) => {
+      const w = a.answers[q.id] ?? {};
+      const work = a.mode === "mock" && !submitted ? { answer: w.answer } : w;
+      const reveal = submitted || (a.mode === "practice" && (w.help ?? 0) >= q.rungs.length);
+      const sol = q.rungs.find((r) => r.kind === "solution");
+      const method = q.rungs.find((r) => r.kind === "method");
+      return {
+        id: q.id, number: q.number, exercise: q.exercise, statement: q.statement, points: q.points, answer_kind: q.answer_kind,
+        skills: q.skills, help_total: q.rungs.length, work, figure: q.figure,
+        correction: reveal && sol ? {
+          expected: sol.expected ?? null, solution: sol.steps ?? [], criteria: sol.criteria ?? [], tips: sol.tips ?? [],
+          method: method?.text ?? "", figure: sol.figure ?? null,
+        } : undefined,
+      };
+    }),
+  };
+}
+
+function AttemptView({ d, ops, submit }: { d: AttemptOut; ops: Ops; submit: () => Promise<void> }) {
+  const sub = useMutation({ mutationFn: submit, onSuccess: () => window.scrollTo({ top: 0 }) });
+  const left = useCountdown(d.attempt.mode === "mock" && !d.attempt.submitted ? d.attempt.deadline : null);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (left === 0 && !sub.isPending && !sub.isSuccess) sub.mutate();
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   const mock = d.attempt.mode === "mock";
   const running = mock && !d.attempt.submitted;
   return (
@@ -160,6 +317,7 @@ export function ExamAttemptPage() {
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold text-slate-900">{d.paper.title}</h1>
           <p className="text-sm text-slate-500">{mock ? t("exams.mockIntro", { min: d.paper.duration_min }) : t("exams.practiceIntro")}</p>
+          {d.attempt.offline && <p className="mt-1 text-xs text-amber-800">{t("exams.offline.attempt")}</p>}
         </div>
         {running && left !== null && (
           <div className={`rounded-lg px-4 py-2 text-center font-mono text-lg font-semibold ${left < 300 ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-800"}`}
@@ -177,17 +335,35 @@ export function ExamAttemptPage() {
                 <span className="ms-2 text-slate-500">({t("exams.onScale", { note: d.attempt.score_on_scale, max: d.attempt.scale_max })})</span>
               )}
             </p>
+            {!!d.attempt.pending && <p className="text-sm text-amber-800">{t("exams.offline.pendingScore", { count: d.attempt.pending })}</p>}
             <p className="text-sm text-slate-600">{t("exams.selfIntro")}</p>
           </div>
         </Card>
       )}
-      <QuestionList d={d} attemptId={attemptId!} />
+      <div className="space-y-4">
+        {d.questions.map((qn, i) => {
+          const prev = d.questions[i - 1];
+          const newExercise = qn.exercise !== prev?.exercise;
+          const fig = newExercise ? d.questions.slice(i).find((x) => x.exercise === qn.exercise && x.figure)?.figure : null;
+          return (
+            <Fragment key={qn.id}>
+              {newExercise && (qn.exercise || fig) && (
+                <div className="space-y-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-slate-200">
+                  {qn.exercise && <p className="whitespace-pre-line">{qn.exercise}</p>}
+                  {fig && <div className="max-w-md"><LazyFigureReplay data={fig} /></div>}
+                </div>
+              )}
+              <QuestionCard q={qn} d={d} ops={ops} />
+            </Fragment>
+          );
+        })}
+      </div>
       {running && (
         <div className="sticky bottom-3 flex justify-end">
           {confirm ? (
             <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 shadow">
               <span className="text-sm text-slate-700">{t("exams.confirmSubmit")}</span>
-              <button type="button" className="rounded-md bg-brand-600 px-3 py-1.5 text-sm text-white" onClick={() => submit.mutate()}>{t("exams.submit")}</button>
+              <button type="button" className="rounded-md bg-brand-600 px-3 py-1.5 text-sm text-white" onClick={() => sub.mutate()}>{t("exams.submit")}</button>
               <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
             </div>
           ) : (
@@ -197,62 +373,35 @@ export function ExamAttemptPage() {
           )}
         </div>
       )}
-      {submit.error && <ErrorBox error={submit.error} />}
+      {sub.error && <ErrorBox error={sub.error} />}
     </div>
   );
 }
 
-function QuestionList({ d, attemptId }: { d: AttemptOut; attemptId: string }) {
-  return (
-    <div className="space-y-4">
-      {d.questions.map((qn, i) => {
-        const prev = d.questions[i - 1];
-        const showExercise = qn.exercise && qn.exercise !== prev?.exercise;
-        return (
-          <Fragment key={qn.id}>
-            {showExercise && (
-              <div className="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-slate-200">{qn.exercise}</div>
-            )}
-            <QuestionCard q={qn} d={d} attemptId={attemptId} />
-          </Fragment>
-        );
-      })}
-    </div>
-  );
-}
-
-function QuestionCard({ q, d, attemptId }: { q: Question; d: AttemptOut; attemptId: string }) {
-  const qc = useQueryClient();
-  const base = `/api/exams/attempts/${attemptId}/questions/${q.id}`;
+function QuestionCard({ q, d, ops }: { q: Question; d: AttemptOut; ops: Ops }) {
   const mock = d.attempt.mode === "mock";
   const done = d.attempt.submitted;
   const [text, setText] = useState(q.work.answer ?? "");
-  const [result, setResult] = useState<{ result?: string; feedback?: string | null; saved?: boolean } | null>(
-    !mock && q.work.result ? { result: q.work.result, feedback: q.work.feedback } : null);
+  const [result, setResult] = useState<AnswerOut | null>(!mock && q.work.result ? { saved: true, result: q.work.result, feedback: q.work.feedback } : null);
   const [rungs, setRungs] = useState<HelpOut[]>([]);
   const [similar, setSimilar] = useState<Similar[]>([]);
   const [selfPts, setSelfPts] = useState(String(q.work.self_points ?? ""));
-  const answer = useMutation({
-    mutationFn: () => api<{ saved: boolean; result?: string; feedback?: string | null }>(`${base}/answer`, { method: "POST", body: JSON.stringify({ answer: text }) }),
-    onSuccess: setResult,
-  });
+  const answer = useMutation({ mutationFn: () => ops.answer(q, text), onSuccess: setResult });
   const help = useMutation({
-    mutationFn: () => api<HelpOut>(`${base}/help`, { method: "POST" }),
+    mutationFn: () => ops.help(q),
     onSuccess: (h) => {
       setRungs((r) => (r.some((x) => x.level === h.level) ? r : [...r, h]));
       if (h.similar?.length) setSimilar(h.similar);
     },
   });
-  const self = useMutation({
-    mutationFn: () => api<AttemptOut>(`${base}/self`, { method: "POST", body: JSON.stringify({ points: Number(selfPts.replace(",", ".")) || 0 }) }),
-    onSuccess: (data) => qc.setQueryData(["exams", "attempt", attemptId], data),
-  });
+  const self = useMutation({ mutationFn: () => ops.self(q, Number(selfPts.replace(",", ".")) || 0) });
   const helpUsed = Math.max(q.work.help ?? 0, rungs.at(-1)?.level ?? 0);
   const finished = helpUsed >= q.help_total;
   const resultCls = result?.result === "correct" ? "bg-emerald-50 text-emerald-800" : result?.result === "incorrect" ? "bg-red-50 text-red-800" : "bg-slate-50 text-slate-700";
-  const Input = q.answer_kind === "open" ? "textarea" : "input";
   const correction = done ? q.correction : undefined;
-  const auto = done && q.answer_kind !== "open" ? q.work.result === "correct" : null;
+  const auto = done && q.answer_kind !== "open" && q.work.result !== "deferred" ? q.work.result === "correct" : null;
+  const inputCls = "min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm";
+  const label = t("exams.answerFor", { number: q.number });
   return (
     <Card>
       <div className="space-y-3">
@@ -263,10 +412,9 @@ function QuestionCard({ q, d, attemptId }: { q: Question; d: AttemptOut; attempt
         </div>
         {!done ? (
           <div className="flex flex-wrap items-start gap-2">
-            <Input value={text} onChange={(e: { target: { value: string } }) => setText(e.target.value)}
-              rows={q.answer_kind === "open" ? 4 : undefined}
-              placeholder={q.answer_kind === "open" ? t("exams.placeholderOpen") : t("exams.placeholderValue")}
-              className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" aria-label={t("exams.answerFor", { number: q.number })} />
+            {q.answer_kind === "open"
+              ? <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={t("exams.placeholderOpen")} className={inputCls} aria-label={label} />
+              : <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("exams.placeholderValue")} className={inputCls} aria-label={label} />}
             <button type="button" disabled={!text.trim() || answer.isPending}
               className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
               onClick={() => answer.mutate()}>
@@ -280,8 +428,8 @@ function QuestionCard({ q, d, attemptId }: { q: Question; d: AttemptOut; attempt
         {answer.error && <ErrorBox error={answer.error} />}
         {result && !done && (
           <p className={`rounded-md px-3 py-2 text-sm ${resultCls}`}>
-            {result.saved && mock ? t("exams.saved") : t(`exams.result.${result.result ?? "open"}`)}
-            {result.feedback && <span className="mt-1 block">{result.feedback}</span>}
+            {mock ? t("exams.saved") : t(`exams.result.${result.result ?? "open"}`)}
+            {result.feedback && !mock && <span className="mt-1 block">{result.feedback}</span>}
           </p>
         )}
         {!mock && (
@@ -308,9 +456,11 @@ function QuestionCard({ q, d, attemptId }: { q: Question; d: AttemptOut; attempt
         {correction && (
           <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/50 p-3 text-sm">
             {auto !== null && <p className={auto ? "font-medium text-emerald-800" : "font-medium text-red-700"}>{auto ? t("exams.result.correct") : t("exams.result.incorrect")}</p>}
+            {q.work.result === "deferred" && <p className="text-amber-800">{t("exams.result.deferred")}</p>}
             {q.work.feedback && !auto && <p className="text-red-800">{q.work.feedback}</p>}
             <p className="font-medium text-slate-800">{t("exams.correction")}</p>
             <ol className="list-decimal space-y-0.5 ps-5 text-slate-800">{correction.solution.map((s, i) => <li key={i}>{s}</li>)}</ol>
+            {correction.figure && <div className="max-w-md"><LazyFigureReplay data={correction.figure} /></div>}
             {correction.criteria.length > 0 && (
               <div><p className="font-medium text-slate-800">{t("exams.criteria")}</p>
                 <ul className="list-disc ps-5 text-slate-700">{correction.criteria.map((s, i) => <li key={i}>{s}</li>)}</ul></div>
@@ -338,6 +488,7 @@ function RungView({ h }: { h: HelpOut }) {
       <div className="space-y-1 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
         <p className="font-medium">{t("exams.correction")}</p>
         <ol className="list-decimal space-y-0.5 ps-5">{(r.steps ?? []).map((s, i) => <li key={i}>{s}</li>)}</ol>
+        {r.figure && <div className="max-w-md"><LazyFigureReplay data={r.figure} /></div>}
         {r.tips && r.tips.length > 0 && <p>💡 {r.tips.join(" ")}</p>}
       </div>
     );
@@ -349,9 +500,12 @@ function RungView({ h }: { h: HelpOut }) {
   );
 }
 
-/** Pour le menu : examens de l'élève (vide hors niveau d'examen). */
+/** Pour le menu : examens de l'élève (vide hors niveau d'examen). Hors connexion : ceux des annales gardées. */
 export function useMyExams(enabled: boolean) {
-  const q = useQuery({ queryKey: myExamsKey, queryFn: () => api<MyExams>("/api/exams/me"), enabled, staleTime: 5 * 60_000 });
-  return useMemo(() => q.data?.exams ?? [], [q.data]);
+  const q = useQuery({ queryKey: myExamsKey, queryFn: () => api<MyExams>("/api/exams/me"), enabled, staleTime: 5 * 60_000, retry: false });
+  const [local, setLocal] = useState<ExamBundle["exams"]>([]);
+  useEffect(() => {
+    if (enabled && q.isError) void getExamBundle().then((b) => setLocal(b?.exams ?? []));
+  }, [enabled, q.isError]);
+  return useMemo(() => q.data?.exams ?? local, [q.data, local]);
 }
-

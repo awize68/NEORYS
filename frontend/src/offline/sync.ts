@@ -100,7 +100,9 @@ export function flush(): Promise<SyncResult | null> {
 /** Envoi automatique : au retour du réseau, au démarrage, et toutes les minutes tant que la file n'est pas vide. */
 export function startAutoSync(): () => void {
   const tryFlush = () => {
-    if (navigator.onLine) void flush().catch(() => undefined);
+    if (!navigator.onLine) return;
+    void flush().catch(() => undefined);
+    void import("./exams").then((m) => m.flushExams()).catch(() => undefined); // annales (S10)
   };
   window.addEventListener("online", tryFlush);
   const timer = setInterval(tryFlush, 60000);

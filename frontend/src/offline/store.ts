@@ -55,5 +55,6 @@ export const userKey = (uid: string, ...parts: string[]) => ["u", uid, ...parts]
  * réponses pas encore envoyées. */
 export async function clearUserData(uid: string, withQueue: boolean): Promise<void> {
   const keys = await idb.keys(userKey(uid, ""));
-  await Promise.all(keys.filter((k) => withQueue || !k.startsWith(userKey(uid, "queue", ""))).map((k) => idb.del(k)));
+  const kept = [userKey(uid, "queue", ""), userKey(uid, "exam-attempt", "")]; // travaux pas encore envoyés
+  await Promise.all(keys.filter((k) => withQueue || !kept.some((p) => k.startsWith(p))).map((k) => idb.del(k)));
 }

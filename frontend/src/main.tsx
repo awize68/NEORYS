@@ -19,7 +19,7 @@ import EntCallback from "./pages/EntCallback";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import OfflinePage from "./pages/OfflinePage";
-import { ExamAttemptPage, ExamsPage } from "./pages/ExamsPage";
+import { ExamAttemptPage, ExamsPage, LocalAttemptPage } from "./pages/ExamsPage";
 import { ExamPaperAdmin, ExamsAdmin } from "./pages/ExamsAdmin";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
@@ -72,6 +72,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/moi/hors-connexion" element={<OfflinePage />} />
               <Route path="/moi/examens" element={<ExamsPage />} />
               <Route path="/moi/examens/travail/:attemptId" element={<ExamAttemptPage />} />
+              <Route path="/moi/examens/local/:localId" element={<LocalAttemptPage />} />
               <Route path="/annales" element={<ExamsAdmin />} />
               <Route path="/annales/:paperId" element={<ExamPaperAdmin />} />
               <Route path="/moi/dossiers/:courseCode" element={<StudentFolder />} />

@@ -257,12 +257,15 @@ export function FigureReplay({ data }: { data: FigureReplayData }) {
   const id = "rep" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const [n, setN] = useState(1);
   const total = data.steps.length;
+  // Même figure redonnée par un nouvel objet (page recalculée) : on garde le plateau, sans le recréer.
+  const sig = JSON.stringify(data);
   useEffect(() => {
-    const board = initBoard(id, data.board);
-    for (const g of data.given) draw(board, g, GIVEN);
-    data.steps.slice(0, n).forEach((s, i) => draw(board, s.object, i === n - 1 ? LAST : STEP));
+    const d = JSON.parse(sig) as FigureReplayData;
+    const board = initBoard(id, d.board);
+    for (const g of d.given) draw(board, g, GIVEN);
+    d.steps.slice(0, n).forEach((s, i) => draw(board, s.object, i === n - 1 ? LAST : STEP));
     return () => JXG.JSXGraph.freeBoard(board);
-  }, [id, data, n]);
+  }, [id, sig, n]);
   return (
     <div className="space-y-2">
       <div id={id} dir="ltr" className="aspect-[12/10] w-full rounded-md border border-slate-200 bg-white" />
@@ -271,11 +274,11 @@ export function FigureReplay({ data }: { data: FigureReplayData }) {
           <li key={i} className={i === n - 1 ? "font-medium text-amber-800" : "text-slate-600"}>{i + 1}. {s.say}</li>
         ))}
       </ol>
-      <div className="flex flex-wrap gap-2">
+      {total > 0 && <div className="flex flex-wrap gap-2">
         <button type="button" disabled={n <= 1} onClick={() => setN(n - 1)} className="rounded-md border border-slate-300 px-3 py-1 text-xs disabled:opacity-40">{t("fig.prevStep")}</button>
         <button type="button" disabled={n >= total} onClick={() => setN(n + 1)} className="rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white disabled:opacity-40">{t("fig.nextStep")}</button>
         <span className="self-center text-xs text-slate-500">{t("fig.stepOf", { n, total })}</span>
-      </div>
+      </div>}
     </div>
   );
 }

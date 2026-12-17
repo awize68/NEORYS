@@ -202,4 +202,5 @@ CATALOG: dict[str, tuple[str, ...]] = {
     'exams.mockHelp': ("Pas d'aide pendant l'examen blanc : rends ta copie pour voir le corrigé.", 'No help during the mock exam: hand in to see the solutions.', 'لا مساعدة أثناء الامتحان التجريبي: سلّم ورقتك لرؤية الحل.'),
     'exams.notSubmitted': ("Rends d'abord ta copie, puis note-toi avec le barème.", 'Hand in first, then mark yourself with the scheme.', 'سلّم ورقتك أولًا ثم قيّم نفسك حسب سلم التنقيط.'),
     'exams.autoChecked': ('Cette question est corrigée automatiquement.', 'This question is marked automatically.', 'هذا السؤال يُصحَّح تلقائيًا.'),
+    'exams.figure': ('Figure illisible : vérifiez les objets et leurs coordonnées.', 'Unreadable figure: check the objects and their coordinates.', 'شكل غير مقروء: تحقق من العناصر وإحداثياتها.'),
 }
