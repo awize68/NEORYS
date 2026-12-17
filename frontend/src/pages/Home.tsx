@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MyGradesCard } from "./Grades";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading } from "../components/ui";
@@ -392,6 +393,7 @@ export function StudentHome() {
           <Link to="/essai" className="mt-3 inline-block rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">{t("student.go")}</Link>
         </div>
       )}
+      <MyGradesCard />
       {subjects.length === 0 && <p className="text-sm text-slate-500">{t("student.noClass")}</p>}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {subjects.map((s) => (

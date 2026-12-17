@@ -36,7 +36,7 @@ type Rephrased = { text: string; ai: boolean; reason?: string; validated?: boole
 
 /** « M'exercer » côté élève : SymPy vérifie chaque ligne dès qu'elle est écrite ; en cas d'erreur, ou sur
  * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution. */
-export default function Exercise() {
+export default function Exercise({ start }: { start?: string } = {}) {
   const qc = useQueryClient();
   const acts = useQuery({
     queryKey: ["sandbox-activities"],
@@ -75,7 +75,7 @@ export default function Exercise() {
   // On ouvre directement l'exercice conseillé : l'élève n'a rien à choisir pour commencer.
   useEffect(() => {
     if (code || !acts.data || next.isLoading) return;
-    const reco = next.data?.activity;
+    const reco = start ?? next.data?.activity;
     setCode(reco && acts.data.some((a) => a.code === reco) ? reco : (acts.data[0]?.code ?? ""));
   }, [code, acts.data, next.isLoading, next.data]);
 

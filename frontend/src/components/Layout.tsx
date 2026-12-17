@@ -72,6 +72,7 @@ export default function Layout() {
     if (user.role === "admin") {
       tools.push({ to: "/etablissement", label: t("nav.mySchool") });
       tools.push({ to: "/annales", label: t("nav.examPapers") });  // le Responsable gère les annales
+      tools.push({ to: "/moodle", label: t("nav.moodle") });  // et le branchement de Moodle
       tools.push({ to: "/admin", label: t("nav.admin") });
     }
   }

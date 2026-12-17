@@ -105,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-exam-llm", help="vérifie que le fournisseur d'IA des annales répond (un petit appel)")
     sub.add_parser("demo-annales", help="ajoute la démo « Préparer le Brevet / le Bac » (3e B, élève noah), sans rien "
                                         "effacer")
+    dm = sub.add_parser("demo-moodle", help="installe le Moodle simulé (bouton « Mon tuteur », notes, messages)")
+    dm.add_argument("--tool-url", default="http://localhost:5173", help="adresse de NEORYS vue par le navigateur")
+    sub.add_parser("moodle-sync", help="lit les notes de toutes les plateformes Moodle (à lancer par cron)")
     sd = sub.add_parser("seed-demo")
     sd.add_argument("--if-empty", action="store_true")
     ev = sub.add_parser("eval-extraction")
@@ -346,6 +349,30 @@ def main(argv: list[str] | None = None) -> int:
             except LookupError as exc:
                 print(exc)
                 return 1
+        elif args.cmd == "demo-moodle":
+            from app.services import demo_moodle
+
+            try:
+                print("\n".join(demo_moodle.setup(db, args.tool_url)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "moodle-sync":
+            from sqlalchemy import select
+
+            from app import models as m
+            from app.services import moodle
+
+            for p in db.scalars(select(m.LtiPlatform).where(m.LtiPlatform.active.is_(True))):
+                try:
+                    r = moodle.sync(db, p)
+                    db.commit()
+                    print(f"{p.name} : {r['grades']} notes, {r['new']} nouvelles, {r['messages']} messages"
+                          + (f", erreurs : {'; '.join(r['errors'])}" if r["errors"] else ""))
+                except moodle.MoodleError as exc:
+                    db.rollback()
+                    print(f"{p.name} : {exc}")
         elif args.cmd == "demo-geometry":
             from app.services import demo_geometry
 

@@ -22,6 +22,7 @@ from app.models.learning import (
     Validation,
     XapiStatement,
 )
+from app.models.lti import GradeItem, GradeRecord, LtiPlatform
 from app.models.organization import (
     Country,
     Course,

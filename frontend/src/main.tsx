@@ -16,6 +16,9 @@ import Dashboard from "./pages/Dashboard";
 import Exercise from "./pages/Exercise";
 import RephrasingsPage from "./pages/Rephrasings";
 import EntCallback from "./pages/EntCallback";
+import { GradePlanPage } from "./pages/Grades";
+import MoodleAdmin from "./pages/MoodleAdmin";
+import MoodleLaunch from "./pages/MoodleLaunch";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import OfflinePage from "./pages/OfflinePage";
@@ -63,6 +66,7 @@ createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route path="/connexion" element={<Login />} />
             <Route path="/connexion/ent" element={<EntCallback />} />
+            <Route path="/connexion/moodle" element={<MoodleLaunch />} />
             <Route element={<Protected />}>
               <Route path="/" element={<Home />} />
               <Route path="/cours/:courseCode" element={<Dashboard />} />
@@ -70,10 +74,12 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/moi" element={<StudentHome />} />
               <Route path="/moi/parcours" element={<MyProgress />} />
               <Route path="/moi/hors-connexion" element={<OfflinePage />} />
+              <Route path="/moi/notes/:recordId" element={<GradePlanPage />} />
               <Route path="/moi/examens" element={<ExamsPage />} />
               <Route path="/moi/examens/travail/:attemptId" element={<ExamAttemptPage />} />
               <Route path="/moi/examens/local/:localId" element={<LocalAttemptPage />} />
               <Route path="/annales" element={<ExamsAdmin />} />
+              <Route path="/moodle" element={<MoodleAdmin />} />
               <Route path="/annales/:paperId" element={<ExamPaperAdmin />} />
               <Route path="/moi/dossiers/:courseCode" element={<StudentFolder />} />
               <Route path="/moi/cours/:courseCode/chapitres/:packCode" element={<StudentChapter />} />
