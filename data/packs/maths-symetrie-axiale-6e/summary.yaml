@@ -1,0 +1,40 @@
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+essentials:
+  - id: ESG1
+    label: Symétrie axiale
+    competencies: [CG1, CG2]
+    source_ref: course.md#1-le-symetrique-dun-point
+    steps:
+      - "A' est le symétrique de A par rapport à (d) : A' est sur la perpendiculaire à (d) passant par A, de l'autre côté, à la même distance de (d)."
+      - "Le symétrique d'un segment est un segment de même longueur."
+  - id: ESG2
+    label: Médiatrice
+    competencies: [CG3]
+    source_ref: course.md#4-la-mediatrice-dun-segment
+    steps:
+      - "La médiatrice de [AB] est perpendiculaire à [AB] et passe par son milieu."
+      - "Tout point de la médiatrice est à égale distance de A et de B."
+
+methods:
+  - id: MTG1
+    label: Construire le symétrique d'un point
+    competencies: [CG1]
+    summary: "Équerre, puis compas."
+    steps:
+      - "Tracer la perpendiculaire à (d) passant par A (équerre). Elle coupe (d) en H."
+      - "Pointe du compas en H, ouverture HA : reporter de l'autre côté de (d)."
+      - "Nommer A' le point obtenu."
+    tips:
+      - text: "Avec un axe penché, tourne ta feuille pour que l'axe soit vertical avant de construire."
+        misconceptions: [MG1]
+  - id: MTG2
+    label: Construire la médiatrice au compas
+    competencies: [CG3]
+    summary: "Deux arcs de même rayon."
+    steps:
+      - "Ouvrir le compas d'une longueur plus grande que la moitié de AB."
+      - "Tracer un arc centré en A, puis un arc de même rayon centré en B : ils se coupent en deux points."
+      - "La droite qui passe par ces deux points est la médiatrice."

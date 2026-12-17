@@ -1,0 +1,10 @@
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+prerequisites:
+  - id: PG1
+    label: Tracer une perpendiculaire avec l'équerre
+    description: "Tracer la perpendiculaire à une droite passant par un point donné."
+    indicators:
+      - "L'angle formé est droit."

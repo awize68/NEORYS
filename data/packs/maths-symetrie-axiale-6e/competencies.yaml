@@ -1,0 +1,33 @@
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+competencies:
+  - id: CG1
+    label: Construire le symétrique d'un point par rapport à une droite
+    student_label: "Je sais construire le symétrique d'un point par rapport à une droite."
+    description: "Construire A' sur la perpendiculaire à l'axe passant par A, à la même distance de l'axe."
+    observable_criteria:
+      - "A' est sur la perpendiculaire à l'axe passant par A."
+      - "A et A' sont à la même distance de l'axe, de part et d'autre."
+    concepts: [G01, G02]
+    prerequisites: [PG1]
+    requires: []
+  - id: CG2
+    label: Construire le symétrique d'un segment
+    student_label: "Je sais construire le symétrique d'un segment."
+    description: "Construire les symétriques des extrémités puis tracer le segment."
+    observable_criteria:
+      - "Les extrémités sont les symétriques des extrémités du segment de départ."
+    concepts: [G01]
+    prerequisites: []
+    requires: [CG1]
+  - id: CG3
+    label: Construire la médiatrice d'un segment
+    student_label: "Je sais construire la médiatrice d'un segment au compas."
+    description: "Construire la médiatrice avec deux arcs de même rayon centrés aux extrémités."
+    observable_criteria:
+      - "La droite tracée est perpendiculaire au segment et passe par son milieu."
+    concepts: [G03, G02]
+    prerequisites: []
+    requires: []

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card, ErrorBox, Loading, Pill, Tag } from "../components/ui";
 import { api } from "../lib/api";
+import { t } from "../i18n";
 
 const PACK = "maths-equations-inequations-1";
 
@@ -21,9 +22,9 @@ interface Item {
 }
 
 const STATUS: Record<Item["status"], { label: string; cls: string }> = {
-  proposed: { label: "À valider", cls: "bg-amber-50 text-amber-800 ring-amber-200" },
-  validated: { label: "Validée", cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
-  rejected: { label: "Rejetée", cls: "bg-slate-100 text-slate-600 ring-slate-200" },
+  proposed: { get label() { return t("rq.title"); }, cls: "bg-amber-50 text-amber-800 ring-amber-200" },
+  validated: { get label() { return t("reph.validated"); }, cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
+  rejected: { get label() { return t("reph.rejected"); }, cls: "bg-slate-100 text-slate-600 ring-slate-200" },
 };
 
 /** Reformulations d'indices préparées la nuit par le modèle local, appuyées sur le cours : l'enseignant valide,
@@ -50,19 +51,19 @@ export default function RephrasingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Reformulations des indices</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t("reph.title")}</h1>
         <p className="text-sm text-slate-500">
-          Le modèle local prépare, la nuit, une autre façon de dire chaque indice, en s'appuyant sur le cours. Quand un élève clique « Je ne comprends pas », il reçoit la reformulation que vous avez validée, sans attendre le modèle. Une proposition qui ajoute un nombre ou cite un passage inconnu est écartée automatiquement.
+          {t("reph.intro")}
         </p>
       </div>
       <div className="flex gap-2 text-sm">
         {(["proposed", "validated", "rejected", ""] as const).map((s) => (
           <button key={s || "all"} type="button" onClick={() => setFilter(s)} className={`rounded-md px-3 py-1 ${filter === s ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`}>
-            {s ? `${STATUS[s].label} (${counts[s] ?? 0})` : "Toutes"}
+            {s ? `${STATUS[s].label} (${counts[s] ?? 0})` : t("reph.all")}
           </button>
         ))}
       </div>
-      {items.length === 0 && <p className="text-sm text-slate-500">{filter === "proposed" ? "Rien à valider pour le moment : les nouvelles propositions arrivent après la préparation de nuit." : "Rien ici pour le moment."}</p>}
+      {items.length === 0 && <p className="text-sm text-slate-500">{filter === "proposed" ? t("reph.emptyProposed") : t("reph.empty")}</p>}
       <div className="space-y-4">
         {items.map((it) => (
           <Row key={it.id} it={it} busy={decide.isPending && decide.variables?.id === it.id} onDecide={(decision, text) => decide.mutate({ id: it.id, decision, text })} />
@@ -80,21 +81,21 @@ function Row({ it, busy, onDecide }: { it: Item; busy: boolean; onDecide: (d: "v
       title={`${it.target ?? it.ladder} · ${it.field_label}`}
       actions={
         <span className="flex items-center gap-2">
-          {!it.current && <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">texte du pack modifié depuis</Pill>}
+          {!it.current && <Pill cls="bg-rose-50 text-rose-700 ring-rose-200">{t("reph.stale")}</Pill>}
           <Pill cls={STATUS[it.status].cls}>{STATUS[it.status].label}</Pill>
         </span>
       }
     >
       <div className="grid gap-4 text-sm md:grid-cols-2">
         <div>
-          <p className="text-xs font-medium text-slate-500">Indice du pack</p>
+          <p className="text-xs font-medium text-slate-500">{t("reph.packHint")}</p>
           <p className="mt-1 whitespace-pre-line text-slate-700">{it.source_text}</p>
           {it.sources.length > 0 && (
             <details className="mt-2 text-xs text-slate-500">
-              <summary className="cursor-pointer">Passages du cours fournis au modèle</summary>
+              <summary className="cursor-pointer">{t("reph.passages")}</summary>
               {it.sources.map((s) => (
                 <p key={s.id} className="mt-1">
-                  <span className={s.cited ? "font-medium text-slate-700" : ""}>[{s.id}] § {s.title}{s.cited ? " (utilisé)" : ""}</span> : {s.text}
+                  <span className={s.cited ? "font-medium text-slate-700" : ""}>[{s.id}] § {s.title}{s.cited ? ` ${t("reph.used")}` : ""}</span> : {s.text}
                 </p>
               ))}
             </details>
@@ -102,17 +103,17 @@ function Row({ it, busy, onDecide }: { it: Item; busy: boolean; onDecide: (d: "v
         </div>
         <div>
           <p className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Tag kind="ai" /> Proposition {it.model ? `(${it.model})` : ""}
+            <Tag kind="ai" /> {t("reph.proposal")} {it.model ? `(${it.model})` : ""}
           </p>
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={4} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1" />
-          {it.guard && <p className="text-xs text-rose-700">Écartée automatiquement : {it.guard}.</p>}
+          {it.guard && <p className="text-xs text-rose-700">{t("reph.guard", { g: it.guard })}</p>}
           <div className="mt-2 flex gap-2">
             <button type="button" disabled={busy} onClick={() => (edited ? onDecide("modify", draft) : onDecide("validate"))} className="rounded-md bg-brand-600 px-3 py-1 text-white hover:bg-brand-700 disabled:opacity-50">
-              {edited ? "Corriger et valider" : "Valider"}
+              {edited ? t("reph.fixValidate") : t("ana.validate")}
             </button>
             {it.status !== "rejected" && (
               <button type="button" disabled={busy} onClick={() => onDecide("reject")} className="rounded-md px-3 py-1 text-slate-600 hover:bg-slate-100 disabled:opacity-50">
-                Rejeter
+                {t("ana.reject")}
               </button>
             )}
           </div>

@@ -26,6 +26,9 @@ class Settings(BaseSettings):
                                       populate_by_name=True)
 
     database_url: str = "postgresql+psycopg://neorys:neorys@localhost:5432/neorys"
+    """Compte APPLICATIF. En production : un compte dédié (ex. neorys_app) pour que la RLS s'applique."""
+    migration_database_url: str | None = None
+    """Compte PROPRIÉTAIRE des tables, pour les migrations et `ensure-app-role` ; vide : `database_url`."""
     data_dir: Path = _default_data_dir()
     default_pack: str = "maths-equations-inequations-1"
 
@@ -40,6 +43,10 @@ class Settings(BaseSettings):
     """`offline` (ou `replay`) : réponses enregistrées, aucun appel réseau (plan B de la démo) ;
     `ollama` : modèle local (Qwen) ; `openai_compat` : toute API compatible OpenAI ;
     `anthropic` : API Claude (clé dans ANTHROPIC_API_KEY, jamais dans le dépôt)."""
+    exam_llm_provider: str = Field("", validation_alias=_env("exam_llm_provider"))
+    """Fournisseur qui prépare les corrigés des annales (S10) : en général un LLM distant (`anthropic`,
+    `openai_compat`) ; vide : le même que `llm_provider`. Le profil légal du pays peut l'interdire."""
+    exam_llm_model: str = Field("", validation_alias=_env("exam_llm_model"))
     llm_timeout_seconds: float = Field(1800.0, validation_alias=_env("llm_timeout_seconds"))
     """Délai maximal d'UN appel au modèle. Sur CPU, un petit Qwen met une à plusieurs minutes par appel."""
     ollama_base_url: str = Field("http://localhost:11434", validation_alias=_env("ollama_base_url", "ollama_url"))
@@ -75,6 +82,8 @@ class Settings(BaseSettings):
     `single` ou `focused` pour forcer."""
     extraction_window_chars: int = 8000
     """Taille d'un morceau (caractères). 8 000 caractères ≈ 2 500 jetons : tient avec la réponse dans num_ctx 8192."""
+    anthropic_api_key: str = Field("", validation_alias=_env("anthropic_api_key"), repr=False)
+    """Clé de l'API Claude (backend/.env, jamais dans le dépôt)."""
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: str = "high"
     llm_recordings_dir_override: Path | None = None

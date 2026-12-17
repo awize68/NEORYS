@@ -34,7 +34,7 @@ class LearningEvent(Base, Timestamped):
     """11. Trace d'apprentissage, IMMUABLE : on n'efface jamais une trace, on en ajoute."""
 
     __tablename__ = "learning_event"
-    __table_args__ = (enum_check("input_mode", ("steps", "final", "form")),)
+    __table_args__ = (enum_check("input_mode", ("steps", "final", "form", "figure")),)
     id: Mapped[uuid.UUID] = uuid_pk()
     code: Mapped[str | None] = mapped_column(String(64), unique=True)
     student_id: Mapped[uuid.UUID] = fk("app_user.id")
@@ -53,6 +53,8 @@ class LearningEvent(Base, Timestamped):
     context_answer: Mapped[int | None] = mapped_column(Integer)
     boolean_answer: Mapped[bool | None] = mapped_column(Boolean)
     form_answer: Mapped[dict[str, Any] | None]
+    figure_answer: Mapped[dict[str, Any] | None]
+    """Figure construite par l'élève (fenêtre « Figure »), app/figures."""
     client_meta: Mapped[dict[str, Any] | None]
 
 
@@ -394,3 +396,29 @@ class CapsuleResult(Base, Timestamped):
     help_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     next_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+ADVICE_STATUSES = ("open", "accepted", "postponed", "dismissed")
+
+
+class TeacherAdvice(Base, Timestamped):
+    """Conseil à l'enseignant (document de référence v1.3, 9.6) : une difficulté partagée par une part importante de
+    la classe (erreur type) ou un exercice que presque tous ratent. Détecté par règles ; l'enseignant décide."""
+
+    __tablename__ = "teacher_advice"
+    __table_args__ = (enum_check("status", ADVICE_STATUSES),
+                      enum_check("kind", ("misconception", "activity")))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    course_id: Mapped[uuid.UUID] = fk("course.id")
+    kind: Mapped[str] = mapped_column(String(16))
+    target_code: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    share_at_open: Mapped[float] = mapped_column(Float)
+    students_at_open: Mapped[list[str]] = mapped_column(JSONB)
+    aid: Mapped[str | None] = mapped_column(String(32))
+    """Aide choisie par l'enseignant (reexpliquer, exemple, activite, groupes, remediation, verifier)."""
+    note: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL", index=False)
+    share_at_decision: Mapped[float | None] = mapped_column(Float)
+    postponed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

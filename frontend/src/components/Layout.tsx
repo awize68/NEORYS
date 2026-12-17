@@ -5,8 +5,10 @@ import { api } from "../lib/api";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useAuth } from "../lib/auth";
 import { reviewQueueKey, type ReviewQueue } from "../pages/ReviewQueue";
-
-const ROLE_LABEL = { admin: "Administration", teacher: "Enseignant", student: "Élève" } as const;
+import { t } from "../i18n";
+import LanguageSelect from "./LanguageSelect";
+import { startAutoSync, useOfflineStatus } from "../offline/sync";
+import { examNavLabel, useMyExams } from "../pages/ExamsPage";
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   `inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 ${isActive ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`;
@@ -19,8 +21,8 @@ function ToolsMenu({ links }: { links: { to: string; label: string }[] }) {
   const active = links.some((l) => pathname === l.to);
   return (
     <details ref={ref} className="relative">
-      <summary className={`${linkCls({ isActive: active })} cursor-pointer list-none`}>Outils ▾</summary>
-      <div className="absolute left-0 z-20 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+      <summary className={`${linkCls({ isActive: active })} cursor-pointer list-none`}>{t("nav.tools")} ▾</summary>
+      <div className="absolute start-0 z-20 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
         {links.map((l) => (
           <NavLink key={l.to} to={l.to} end className={({ isActive }) => `block px-3 py-1.5 ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-slate-50"}`}>
             {l.label}
@@ -35,57 +37,77 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const course = user?.courses[0]?.code;
+  const course = pathname.match(/^\/(?:cours|mes-classes)\/([^/]+)/)?.[1] ?? user?.courses[0]?.code;
   const isTeacher = !!user && user.role !== "student";
   const queue = useQuery({
     queryKey: reviewQueueKey(course),
     queryFn: () => api<ReviewQueue>(`/api/courses/${course}/review-queue`),
     enabled: isTeacher && !!course,
   });
+  const offline = useOfflineStatus();
+  const isStudent = user?.role === "student";
+  useEffect(() => (isStudent ? startAutoSync() : undefined), [isStudent]);
+  const myExams = useMyExams(isStudent);
   if (!user) return null;
   const links: { to: string; label: string; badge?: number }[] = [];
   const tools: { to: string; label: string }[] = [];
   if (user.role === "student") {
-    links.push({ to: "/moi", label: "Mon parcours" });
-    links.push({ to: "/essai", label: "M'exercer" });
+    links.push({ to: "/moi", label: t("nav.myClass") });
+    links.push({ to: "/moi/parcours", label: t("nav.myProgress") });
+    const examLabel = examNavLabel(myExams);  // seulement aux niveaux d'examen (3e, 1re, Tle…)
+    if (examLabel) links.push({ to: "/moi/examens", label: examLabel });
+    links.push({ to: "/essai", label: t("nav.practice") });
+    links.push({ to: "/moi/hors-connexion", label: t("nav.offline"), badge: offline.pending });
   } else {
     // Trois entrées pour le quotidien : suivre la classe, préparer un chapitre, valider ce que l'IA propose.
+    links.push({ to: "/mes-classes", label: t("nav.myClasses") });
     if (course) {
-      links.push({ to: `/cours/${course}`, label: "Ma classe" });
-      links.push({ to: `/cours/${course}/ressources`, label: "Préparer un chapitre" });
-      links.push({ to: `/cours/${course}/a-valider`, label: "À valider", badge: queue.data?.counts.total ?? 0 });
+      links.push({ to: `/cours/${course}`, label: t("nav.followClass") });
+      links.push({ to: `/cours/${course}/ressources`, label: t("nav.prepareChapter") });
+      links.push({ to: `/cours/${course}/a-valider`, label: t("nav.toValidate"), badge: queue.data?.counts.total ?? 0 });
     }
-    tools.push({ to: "/referentiel", label: "Référentiel" });
-    tools.push({ to: "/referentiel/reformulations", label: "Reformulations des indices" });
-    tools.push({ to: "/essai", label: "Analyser une réponse" });
-    if (user.role === "admin") tools.push({ to: "/admin", label: "Administration" });
+    tools.push({ to: "/referentiel", label: t("nav.referential") });
+    tools.push({ to: "/referentiel/reformulations", label: t("nav.rephrasings") });
+    tools.push({ to: "/essai", label: t("nav.analyse") });
+    if (user.role === "admin") {
+      tools.push({ to: "/etablissement", label: t("nav.mySchool") });
+      tools.push({ to: "/annales", label: t("nav.examPapers") });  // le Responsable gère les annales
+      tools.push({ to: "/moodle", label: t("nav.moodle") });  // et le branchement de Moodle
+      tools.push({ to: "/admin", label: t("nav.admin") });
+    }
   }
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold tracking-tight text-brand-900">NEORYS</span>
-            <span className="hidden text-xs text-slate-400 2xl:inline">Intelligence Beyond Learning</span>
+            {user.institution ? (
+              <span className="hidden max-w-56 truncate text-sm text-slate-500 md:inline" title={user.institution}>{user.institution}</span>
+            ) : (
+              <span className="hidden text-xs text-slate-400 2xl:inline">{t("app.tagline")}</span>
+            )}
           </div>
-          <nav className="flex items-center gap-1 text-sm">
+          <nav className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto text-sm">
             {links.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
-                end={l.to !== "/moi"}
-                title={l.badge ? `${l.badge} proposition${l.badge > 1 ? "s" : ""} de l'IA à valider` : undefined}
+                end
+                title={l.badge ? (isStudent ? t("offline.bannerPending", { count: l.badge }) : t("nav.toValidateTitle", { count: l.badge })) : undefined}
                 className={linkCls}
               >
                 {l.label}
                 {!!l.badge && <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold leading-5 text-white">{l.badge}</span>}
               </NavLink>
             ))}
-            {tools.length > 0 && <ToolsMenu links={tools} />}
           </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm">
+          {/* Hors de la barre défilante : son défilement horizontal coupait la liste déroulante. */}
+          {tools.length > 0 && <div className="text-sm"><ToolsMenu links={tools} /></div>}
+          <div className="ms-auto flex items-center gap-3 text-sm">
+            <LanguageSelect />
             <span className="whitespace-nowrap text-slate-600">
-              {user.display_name} <span className="text-slate-400">· {ROLE_LABEL[user.role]}</span>
+              {user.display_name} <span className="text-slate-400">· {t(`role.${user.role}`)}</span>
             </span>
             <button
               type="button"
@@ -94,10 +116,15 @@ export default function Layout() {
                 if (!logout()) nav("/connexion");
               }}
             >
-              Se déconnecter
+              {t("nav.logout")}
             </button>
           </div>
         </div>
+        {isStudent && !offline.online && (
+          <NavLink to="/moi/hors-connexion" className="block bg-amber-100 px-6 py-1.5 text-center text-sm text-amber-900">
+            {t("offline.banner", { count: offline.pending })}
+          </NavLink>
+        )}
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6">
         <ErrorBoundary resetKey={pathname}>

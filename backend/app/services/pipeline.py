@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.core.timeline import StudentTimeline, TraceInput
 from app.domain_engines import Response
+from app.i18n.detect import chapter_language
+from app.i18n.messages import ui_language
 from app.packs.loader import pack_from_db
 from app.packs.schema import Pack
 
@@ -36,7 +38,8 @@ def event_to_trace(ev: m.LearningEvent, act_code: str, session_code: str, via: s
     if ev.number_line_bound is not None:
         nl = {"bound": ev.number_line_bound, "closed": ev.number_line_closed, "side": ev.number_line_side}
     resp = Response(steps=list(ev.steps or []), final_answer=ev.final_answer, number_line=nl,
-                    context_answer=ev.context_answer, boolean=ev.boolean_answer, fields=ev.form_answer)
+                    context_answer=ev.context_answer, boolean=ev.boolean_answer, fields=ev.form_answer,
+                    figure=ev.figure_answer)
     attempt = (ev.client_meta or {}).get("attempt_id")
     level, count = (hints or {}).get((str(attempt), ev.activity_id), (0, 0)) if attempt else (0, 0)
     return TraceInput(id=str(ev.id), session=session_code, activity=act_code, response=resp,
@@ -65,6 +68,17 @@ def _clear_derived(db: Session, student_id: uuid.UUID, course_id: uuid.UUID) -> 
 
 
 def recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, pack: Pack | None = None) -> \
+        StudentTimeline:
+    """Les textes enregistrés (justifications du tuteur, explications de maîtrise) sont écrits dans la langue du
+    chapitre (celle du cours de l'enseignant), quelle que soit la personne dont l'action a déclenché le recalcul."""
+    if pack is None:
+        course_pack = db.scalar(select(m.CoursePack).where(m.CoursePack.course_id == course_id))
+        pack = pack_from_db(db, db.get(m.ChapterPack, course_pack.pack_id).code)
+    with ui_language(chapter_language(pack)):
+        return _recompute_student(db, student_id, course_id, pack)
+
+
+def _recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, pack: Pack | None = None) -> \
         StudentTimeline:
     course_pack = db.scalar(select(m.CoursePack).where(m.CoursePack.course_id == course_id))
     pack_row = db.get(m.ChapterPack, course_pack.pack_id)
@@ -109,7 +123,7 @@ def recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID, 
                 line_results=a.line_results or None,
                 details={"line_solutions": a.line_solutions, "expected_solution": a.expected_solution,
                          "student_solution": a.student_solution, "message": a.message,
-                         "unreadable_line": a.unreadable_line})
+                         "unreadable_line": a.unreadable_line, "figure": a.figure})
             db.add(ana)
             db.flush()
             for e in p.evidence:

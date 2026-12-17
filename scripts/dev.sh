@@ -14,7 +14,8 @@ if ! pg_isready -q -h localhost 2>/dev/null; then
 fi
 
 cd "$ROOT/backend"
-.venv/bin/alembic upgrade head
+.venv/bin/alembic upgrade head   # compte propriétaire (NEORYS_MIGRATION_DATABASE_URL), sinon NEORYS_DATABASE_URL
+.venv/bin/python -m app.cli ensure-app-role   # compte applicatif dédié (RLS) ; sans effet s'il n'y en a pas
 .venv/bin/python -m app.cli seed-demo --if-empty
 .venv/bin/python -m app.cli xapi-backfill --quiet   # traces xAPI des traces enregistrées avant leur mise en place
 
@@ -24,7 +25,7 @@ trap cleanup EXIT INT TERM
 
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload &
 pids+=($!)
-(cd "$ROOT/frontend" && NEORYS_API_URL=http://localhost:8000 npm run dev -- --host 0.0.0.0) &
+(cd "$ROOT/frontend" && npm install --no-audit --no-fund --silent && NEORYS_API_URL=http://localhost:8000 npm run dev -- --host 0.0.0.0) &
 pids+=($!)
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"

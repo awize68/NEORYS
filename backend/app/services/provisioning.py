@@ -20,6 +20,9 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.config import Settings, get_settings
+from app.services import plans
+from app.tenancy import refs
+from app.tenancy.permissions import grant_default
 
 NO_PASSWORD = "!ent"
 """Valeur de `password_hash` d'un compte ENT : verify_password la refuse toujours."""
@@ -115,7 +118,8 @@ def provision(db: Session, claims: dict[str, Any], s: Settings | None = None) ->
     """Retrouve ou crée le compte, puis aligne ses classes (et ses cours, pour un enseignant) sur l'ENT."""
     s = s or get_settings()
     p = profile_from_claims(claims, s)
-    inst = db.scalar(select(m.Institution).where(m.Institution.uai == p.uai))
+    inst_id = refs.find(db, refs.UAI, "institution", p.uai)
+    inst = db.get(m.Institution, inst_id) if inst_id else None
     if inst is None:
         raise ProvisioningError(f"Cet établissement (UAI {p.uai}) n'est pas encore inscrit à NEORYS.")
     link = db.scalar(select(m.ExternalIdentity).where(m.ExternalIdentity.provider == s.oidc_provider_name,
@@ -131,6 +135,7 @@ def provision(db: Session, claims: dict[str, Any], s: Settings | None = None) ->
                       username=f"ent-{digest}", password_hash=NO_PASSWORD)
         db.add(user)
         db.flush()
+        grant_default(db, user)
         link = m.ExternalIdentity(provider=s.oidc_provider_name, subject=p.subject, user_id=user.id)
         db.add(link)
         db.add(m.AuditLog(actor="system:ent", action="user.provision", object_type="app_user", object_id=user.id,
@@ -150,17 +155,22 @@ def provision(db: Session, claims: dict[str, Any], s: Settings | None = None) ->
 def _sync_groups(db: Session, inst: m.Institution, user: m.User, p: EntProfile) -> list[m.Group]:
     groups = []
     for code, label in p.classes:
-        g = db.scalar(select(m.Group).where(m.Group.institution_id == inst.id, m.Group.ent_code == code))
+        gid = refs.find(db, refs.ENT_CLASS, "group", code, scope_id=inst.id)
+        g = db.get(m.Group, gid) if gid else None
         if g is None:
-            g = m.Group(code=f"{inst.code}-{code}"[:64], institution_id=inst.id, label=label, ent_code=code)
+            year = db.scalar(select(m.SchoolYear).where(m.SchoolYear.institution_id == inst.id,
+                                                        m.SchoolYear.status == "active")
+                             .order_by(m.SchoolYear.starts_on.desc().nulls_last()).limit(1))
+            g = m.Group(code=f"{inst.code}-{code}"[:64], institution_id=inst.id, label=label,
+                        school_year_id=year.id if year else None)
             db.add(g)
             db.flush()
+            refs.set_ref(db, refs.ENT_CLASS, "group", g.id, code, scope_id=inst.id)
         groups.append(g)
     if user.role != "student":
         return groups
     wanted = {g.id for g in groups}
-    managed = set(db.scalars(select(m.Group.id).where(m.Group.institution_id == inst.id,
-                                                      m.Group.ent_code.is_not(None))))
+    managed = refs.objects_with(db, refs.ENT_CLASS, "group", scope_id=inst.id)
     current = set(db.scalars(select(m.GroupMember.group_id).where(m.GroupMember.user_id == user.id)))
     for gid in wanted - current:
         db.add(m.GroupMember(group_id=gid, user_id=user.id))
@@ -191,7 +201,10 @@ def _sync_courses(db: Session, inst: m.Institution, teacher: m.User, groups: lis
                            teacher_id=teacher.id)
             db.add(crs)
             db.flush()
-            db.add(m.CoursePack(course_id=crs.id, pack_id=pack.id, pack_version=pack.version))
+            db.add(m.CourseTeacher(course_id=crs.id, user_id=teacher.id, role="main"))
+            db.add(m.CoursePack(course_id=crs.id, pack_id=pack.id, pack_version=pack.version, status="published"))
             db.add(m.LearningSession(course_id=crs.id, code="S1", label="Séance 1", date=date.today()))
+            db.flush()
+            plans.ensure_plan(db, crs)
             db.add(m.AuditLog(actor="system:ent", action="course.provision", object_type="course",
                               object_id=crs.id, details={"group": g.code, "discipline": disc, "pack": pack.code}))

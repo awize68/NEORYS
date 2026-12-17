@@ -22,7 +22,8 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.ai.embeddings import get_embedder
 from app.ai.retrieval import Retriever, sources_for
-from app.api.common import course_pack_row, load_pack_cached, pick_session, sessions_of
+from app.api.common import course_pack_row, pick_session, sessions_of
+from app.api.common import load_pack_cached as _load_pack
 from app.api.students import _resolve
 from app.auth.deps import current_user, require_roles
 from app.config import get_settings
@@ -38,7 +39,9 @@ from app.core.hints import (
     twin_activity,
 )
 from app.db import get_db
-from app.domain_engines import Response, get_engine
+from app.domain_engines import Response, engine_for
+from app.i18n.detect import chapter_language
+from app.i18n.messages import set_ui_locale, tr
 from app.llm.provider import LlmService, get_provider
 from app.packs.schema import Activity, Pack
 from app.services import xapi
@@ -55,6 +58,7 @@ class WorkIn(BaseModel):
     final_answer: str | None = None
     number_line: dict[str, Any] | None = None
     context_answer: int | None = None
+    figure: dict[str, Any] | None = Field(None, description="Figure de l'élève (fenêtre « Figure »)")
     pack: str | None = Field(None, description="Pack (enseignant ; l'élève utilise celui de son cours)")
     course: str | None = None
     attempt_id: uuid.UUID | None = None
@@ -64,7 +68,7 @@ class WorkIn(BaseModel):
     def response(self) -> Response:
         nl = self.number_line if self.number_line and str(self.number_line.get("bound", "")).strip() else None
         return Response(steps=[s for s in (self.steps or []) if s.strip()], final_answer=self.final_answer,
-                        number_line=nl, context_answer=self.context_answer)
+                        number_line=nl, context_answer=self.context_answer, figure=self.figure)
 
 
 class HintIn(WorkIn):
@@ -74,6 +78,14 @@ class HintIn(WorkIn):
 
 class PreviewHintIn(WorkIn):
     previous: dict[str, int] = Field(default_factory=dict, description="Niveau déjà atteint par échelle")
+
+
+def load_pack_cached(db: Session, pack_row: m.ChapterPack) -> Pack:
+    """Chapitre de l'exercice ; le tuteur parle la langue du chapitre (celle du cours de l'enseignant), quelle
+    que soit la langue de l'interface : indices, vérification et messages restent cohérents avec l'énoncé."""
+    pack = _load_pack(db, pack_row)
+    set_ui_locale(chapter_language(pack))
+    return pack
 
 
 def _pack_for(db: Session, user: m.User, body: WorkIn) -> tuple[Pack, m.ChapterPack, m.Course | None]:
@@ -100,7 +112,7 @@ def check(body: WorkIn, db: Session = Depends(get_db), user: m.User = Depends(cu
     """Chaque ligne garde-t-elle les solutions ? (sans la solution attendue ni le nom de l'erreur)"""
     pack, _, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    out = line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack)
+    out = line_check(engine_for(pack), act, body.response(), pack)
     if user.role == "student" and body.attempt_id:
         out["solution"] = _solution_state(pack, act, _attempt_hints(db, user.id, body.attempt_id), body)
     return out
@@ -124,7 +136,7 @@ def preview_hint(body: PreviewHintIn, db: Session = Depends(get_db),
     """L'enseignant parcourt l'échelle d'indices d'une réponse, sans rien enregistrer."""
     pack, pack_row, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    hint = next_hint(pack, get_engine(pack.manifest.domain_engine.id), act, body.response(), body.previous)
+    hint = next_hint(pack, engine_for(pack), act, body.response(), body.previous)
     _attach_sources(db, pack, pack_row, None, act, hint)
     return hint.as_dict()
 
@@ -166,10 +178,10 @@ def give_hint(db: Session, user: m.User, body: HintIn, agent: dict | None = None
     pack_row = course_pack_row(db, crs)
     pack = load_pack_cached(db, pack_row)
     act = _activity(pack, body.activity)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     previous_rows = _attempt_hints(db, student.id, body.attempt_id)
     if any(h.course_id != crs.id for h in previous_rows):
-        raise HTTPException(409, "Cet essai appartient à un autre cours")
+        raise HTTPException(409, tr("tutorApi.otherCourse"))
     previous: dict[str, int] = {}
     for h in previous_rows:
         previous[h.focus] = max(previous.get(h.focus, 0), h.level)
@@ -219,15 +231,14 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
     pack_row = course_pack_row(db, crs)
     pack = load_pack_cached(db, pack_row)
     act = _activity(pack, body.activity)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     rows = _attempt_hints(db, student.id, body.attempt_id)
     state = _solution_state(pack, act, rows, body)
     sol = solution_out(engine, act)
     if sol is None:
-        raise HTTPException(409, "Cet exercice n'a pas de solution rédigée : demande de l'aide à ton professeur.")
+        raise HTTPException(409, tr("tutorApi.noSolution"))
     if not state["available"]:
-        raise HTTPException(403, "Essaie encore avec les indices : la solution s'affiche quand tu as vu tous les "
-                                 "indices, ou si tu restes bloqué un moment.")
+        raise HTTPException(403, tr("tutorApi.notYet"))
     resp = body.response()
     res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
@@ -245,7 +256,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
             student_id=student.id, course_id=crs.id, session_id=sess.id if sess else None, activity_id=act_row.id,
             attempt_id=body.attempt_id, occurred_at=datetime.now(UTC), steps=resp.steps or None,
             situation=sit.kind if sit.kind in ("error", "stuck", "number_line", "context") else "stuck",
-            level=SOLUTION_LEVEL, focus="solution", text="Solution affichée", line=res.rupture_line,
+            level=SOLUTION_LEVEL, focus="solution", text=tr("hint.level.5"), line=res.rupture_line,
             details={"reason": state["reason"], "twin": twin.id if twin else None})
         db.add(row)
         db.flush()
@@ -257,8 +268,7 @@ def show_solution(body: HintIn, db: Session = Depends(get_db), user: m.User = De
     return {"solution": sol,
             "twin": None if twin is None else {"code": twin.id, "title": twin.title, "statement": twin.statement},
             "attempt": attempt_summary(pack, rows),
-            "message": ("Lis la solution ligne par ligne, en te demandant à chaque fois quelle opération a été faite. "
-                        "Ensuite, refais seul l'exercice semblable : c'est lui qui montrera que tu as compris.")}
+            "message": tr("tutorApi.readSolution")}
 
 
 @router.post("/hints/{hint_id}/rephrase")
@@ -272,7 +282,7 @@ def rephrase_hint(hint_id: uuid.UUID, course: str | None = Query(None), db: Sess
     if row is None or row.student_id != student.id:
         raise HTTPException(404, "Indice inconnu")
     if row.level not in REPHRASABLE_LEVELS:
-        raise HTTPException(409, "Cet indice ne se reformule pas (exemple résolu)")
+        raise HTTPException(409, tr("tutorApi.noRephrase"))
     act = db.get(m.Activity, row.activity_id)
     pack = load_pack_cached(db, db.get(m.ChapterPack, act.pack_id))
     out = rephrase_hint_request(db, row, pack, act.code,
@@ -301,7 +311,7 @@ def ask(body: AskIn, db: Session = Depends(get_db), user: m.User = Depends(requi
     embedder = get_embedder()
     tools = Tools(
         hint=lambda trace: give_hint(db, user, body, agent=trace),
-        check=lambda: line_check(get_engine(pack.manifest.domain_engine.id), act, body.response(), pack),
+        check=lambda: line_check(engine_for(pack), act, body.response(), pack),
         next=lambda: next_activity("me", crs.code, db, user),
         retriever=Retriever(db, pack, pack_row, crs, embedder))
     reply = TutorAgent(pack, act, embedder, tools).handle(body.message)
@@ -326,7 +336,7 @@ def ask_preview(body: AskPreviewIn, db: Session = Depends(get_db),
 
     pack, pack_row, _ = _pack_for(db, user, body)
     act = _activity(pack, body.activity)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     embedder = get_embedder()
 
     def hint(trace):

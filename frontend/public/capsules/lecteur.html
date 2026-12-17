@@ -47,19 +47,19 @@ nav.steps li{flex:none}
 nav.steps a{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;font-weight:700;color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:8px}
 nav.steps .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;font:700 12px var(--mono)}
 nav.steps li.done a{color:var(--good)}nav.steps li.done .n{background:var(--good);border-color:var(--good);color:var(--surface)}
-.stars{margin-left:auto;flex:none;font:700 14px var(--mono);color:var(--acc);align-self:center;padding-left:8px}
+.stars{margin-inline-start:auto;flex:none;font:700 14px var(--mono);color:var(--acc);align-self:center;padding-inline-start:8px}
 section.stage{display:grid;gap:16px;padding:30px 0;border-bottom:1px solid var(--line);scroll-margin-top:64px}
 .head{display:grid;gap:4px}.kicker{font-size:14px;font-weight:700;color:var(--acc)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
 /* situation */
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
-.choice{text-align:left;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.choice{text-align:start;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
 .choice b{font-family:var(--title);font-size:17px}
 .choice q{font-size:17px;quotes:none}
 .right{border-color:var(--good)!important;background:var(--goodbg)!important}
 .wrong{border-color:var(--bad)!important;background:var(--badbg)!important}
 .fb{border-radius:10px;padding:12px 14px;font-size:16px;display:grid;gap:6px}
-.fb.ok{background:var(--goodbg);border-left:4px solid var(--good)}.fb.ko{background:var(--badbg);border-left:4px solid var(--bad)}.fb.info{background:var(--accbg);border-left:4px solid var(--acc)}
+.fb.ok{background:var(--goodbg);border-inline-start:4px solid var(--good)}.fb.ko{background:var(--badbg);border-inline-start:4px solid var(--bad)}.fb.info{background:var(--accbg);border-inline-start:4px solid var(--acc)}
 /* méthode */
 .rules{display:grid;gap:8px}
 .rule{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -79,18 +79,18 @@ mark.hl{background:rgba(255,255,255,.08);color:var(--mark);box-shadow:inset 0 -3
 .slate .btn{background:var(--chalk);color:var(--slate)}.slate .btn.ghost{background:transparent;color:var(--chalk);border-color:var(--edge)}
 .predict{display:grid;gap:8px;border:1.5px dashed var(--mark);border-radius:12px;padding:12px}
 .predict p{font-weight:700;color:var(--mark)}
-.predict button{background:rgba(255,255,255,.08);border:1.5px solid var(--edge);color:var(--chalk);border-radius:10px;padding:9px 12px;text-align:left;min-height:44px}
+.predict button{background:rgba(255,255,255,.08);border:1.5px solid var(--edge);color:var(--chalk);border-radius:10px;padding:9px 12px;text-align:start;min-height:44px}
 /* activités */
 .act{display:grid;gap:12px}
 .act .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .tag{font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;background:var(--accbg);color:var(--acc)}
 .count{font:700 13px var(--mono);color:var(--muted)}
 .pool{display:flex;flex-wrap:wrap;gap:8px;min-height:48px;padding:10px;border:1.5px dashed var(--line);border-radius:12px}
-.it{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700;text-align:left;min-height:44px}
+.it{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700;text-align:start;min-height:44px}
 .it[aria-pressed=true]{border-color:var(--acc);background:var(--accbg);box-shadow:0 0 0 2px var(--acc)}
 .it.placed{cursor:default;background:var(--goodbg);border-color:var(--good);font-weight:400;min-height:0;padding:5px 10px}
 .bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
-.bin{border:1.5px solid var(--acc);border-radius:12px;background:var(--surface);padding:10px;display:grid;gap:8px;align-content:start;text-align:left;min-height:76px}
+.bin{border:1.5px solid var(--acc);border-radius:12px;background:var(--surface);padding:10px;display:grid;gap:8px;align-content:start;text-align:start;min-height:76px}
 .bin>b{font-family:var(--title);font-weight:500;color:var(--acc)}
 .bin .in{display:flex;flex-wrap:wrap;gap:6px}
 .seq{display:grid;gap:6px;counter-reset:s;min-height:48px;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface)}
@@ -105,7 +105,7 @@ mark.hl{background:rgba(255,255,255,.08);color:var(--mark);box-shadow:inset 0 -3
 .sentence.mono{font-family:var(--mono)}
 .blank{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
-.opt{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;text-align:left;min-height:44px}
+.opt{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;text-align:start;min-height:44px}
 .opt[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .opt:disabled{cursor:default;opacity:1}
 .pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px}
@@ -117,7 +117,7 @@ mark.hl{background:rgba(255,255,255,.08);color:var(--mark);box-shadow:inset 0 -3
 .conf p{font-size:15px;font-weight:700}
 .score{font:700 16px var(--mono)}
 /* bilan */
-.recap{display:grid;gap:6px;padding-left:1.2em;margin:0}
+.recap{display:grid;gap:6px;padding-inline-start:1.2em;margin:0}
 .verdict{border-radius:14px;padding:18px;display:grid;gap:10px;border:2px solid var(--line);background:var(--surface)}
 .verdict .big{font:700 28px var(--title)}
 .verdict.valide{border-color:var(--good)}.verdict.valide .big{color:var(--good)}
@@ -132,9 +132,9 @@ pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:10p
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="wrap">
-  <nav class="picker" id="picker" aria-label="Choisir une capsule" hidden></nav>
-  <p class="demo-note" id="demoNote" hidden>Démonstration : cinq capsules d'exemple générées à partir de la même mécanique. Dans l'application, l'élève reçoit une seule capsule, choisie par le moteur de recommandation.</p>
-  <main id="app"><p class="muted" style="padding:40px 0">Chargement de la capsule…</p></main>
+  <nav class="picker" id="picker" aria-label="" hidden></nav>
+  <p class="demo-note" id="demoNote" hidden></p>
+  <main id="app"><p class="muted" style="padding:40px 0">…</p></main>
 </div>
 <script type="application/json" id="briques">__BRIQUES__</script>
 <script>
@@ -152,7 +152,22 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const hl = s => esc(s).replace(/\[\[(.+?)\]\]/g, '<mark class="hl">$1</mark>');
 const shuffle = (a, keep) => { let r; let n = 0; do { r = a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]); n++; } while (keep && a.length > 1 && n < 20 && r.every((x, i) => x === a[i])); return r; };
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
-const STAGES = ['Situation', 'Méthode', 'Démonstration', 'À toi', 'Quiz', 'Bilan'];
+const STAGES = () => [1, 2, 3, 4, 5, 6].map(i => T('st' + i));
+/* Langue de l'interface (lot S3) : reçue de l'application avec la brique ({locale}), sinon ?lang=, sinon le navigateur.
+   Les textes de la brique elle-même (consignes, questions) sont dans la langue du chapitre. */
+const DICT = {"fr": {"pick": "Choisir une capsule", "demo": "Démonstration : cinq capsules d'exemple générées à partir de la même mécanique. Dans l'application, l'élève reçoit une seule capsule, choisie par le moteur de recommandation.", "loading": "Chargement de la capsule…", "st1": "Situation", "st2": "Méthode", "st3": "Démonstration", "st4": "À toi", "st5": "Quiz", "st6": "Bilan", "stars": "{n} / 6 étapes", "capsule": "Capsule · {b}", "min": "{n} min", "challenge": "<b>Ton défi pour cette capsule</b> : combien de bonnes réponses vises-tu au quiz final ?", "outOf": "{v} sur {n}", "stepsNav": "Étapes de la capsule", "tech": "Pour l'équipe technique : brique d'entrée et retour au moteur", "techP": "La capsule est entièrement générée à partir de la brique. À la fin du quiz, le résultat part vers la page parente par <code>postMessage</code> (type <code>capsule:resultat</code>) et reste lisible dans <code>window.capsuleResultat</code>.", "techIn": "Brique fournie par le moteur", "techOut": "Retour vers le moteur (en direct)", "k1": "Situation · 1 min", "whoRight": "Qui a raison ?", "wellSeen": "Bien vu !", "trap": "C'est le piège dans lequel beaucoup tombent.", "seeWhy": "Tu vas voir pourquoi dans un instant.", "k2": "Méthode · 2 min", "habits": "Mes réflexes", "mOk": "C'est noté, je passe à la démonstration", "k3": "Démonstration · 2 min", "board": "Regarde la méthode au tableau", "stepByStep": "Avance étape par étape. Parfois, c'est toi qui prévois la suite.", "start": "Commencer", "restart": "Recommencer", "done": "Terminé", "nextStep": "Étape suivante", "predict": "À toi de prévoir : {q}", "goodPredict": "Bien prévu !", "notQuite": "Pas tout à fait.", "tagTrier": "Trier", "tagOrdonner": "Remettre dans l'ordre", "tagReperer": "Repérer", "tagCompleter": "Compléter", "tagAssocier": "Associer", "k4": "À toi · {d}", "nActs": "{n} activités", "yourTurn": "À toi de jouer", "mistakes": "Tu peux te tromper : chaque erreur t'explique quelque chose.", "err_one": "{n} erreur", "err_other": "{n} erreurs", "touchBox": "Touche maintenant la bonne case.", "pickLabel": "Choisis d'abord une étiquette.", "yes": "Oui.", "notThisBox": "Pas cette case.", "allInOrder": "Tout est dans l'ordre.", "yesNext": "Oui, ensuite ?", "notYet": "Pas encore celle-là.", "next": "Suivant", "found": "Trouvé.", "notWord": "Pas ce mot-là.", "tryAgain": "Essaie encore.", "goodPair": "Bonne paire.", "badPair": "Ces deux-là ne vont pas ensemble.", "k5": "Quiz · 2 min", "check": "Vérifie que tu as compris", "quizIntro": "Choisis ta réponse, puis dis si tu le sais ou si tu hésites. Score :", "question": "Question {n}", "andYou": "Et toi ?", "iKnow": "Je le sais", "unsure": "J'hésite", "rightSure": "Juste, et tu le savais.", "rightUnsure": "Juste ! Tu peux te faire confiance.", "wrongSure": "Faux, alors que tu pensais le savoir : c'est le plus important à retenir.", "wrongUnsure": "Faux, mais tu avais senti le doute.", "k6": "Bilan", "remember": "À retenir", "waiting": "En attente du quiz", "answerQuiz": "Réponds aux questions du quiz pour voir ton bilan.", "feel": "Comment te sens-tu maintenant ?", "fPret": "Ça va, j'ai compris", "fFlou": "C'est encore un peu flou", "fPerdu": "Je n'y arrive pas", "ownWords": "Dis-le avec tes mots (facultatif)", "ownWordsQ": "Explique la règle en une phrase, comme à un camarade.", "endPreview": "Fin de l'aperçu", "finished": "J'ai terminé", "quizFirst": "Réponds d'abord au quiz.", "previewDone": "Aperçu terminé : rien n'est enregistré.", "sending": "Envoi de ton bilan…", "rPret": "Super. Ta prochaine révision est déjà programmée.", "rFlou": "C'est normal. On te reproposera vite un petit entraînement.", "rPerdu": "Merci de le dire. Le tuteur te proposera une solution pas à pas et un exercice jumeau.", "vValide": "Acquis", "vValideT": "Tu maîtrises. Une courte révision est prévue dans une semaine pour que ça reste.", "vConso": "Presque acquis", "vConsoT": "Tu connais la règle, mais elle n'est pas encore automatique. Un entraînement court te sera proposé dans deux jours.", "vRemed": "À reprendre", "vRemedT": "Pas d'inquiétude : reprends la démonstration étape par étape. La capsule te sera proposée à nouveau demain.", "defiOk": "<b>Défi relevé</b> : tu visais {d} sur {q}, tu as {ok}.", "defiKo": "Tu visais {d} sur {q}, tu as {ok}. Le défi reste ouvert pour la prochaine fois.", "watch": "À surveiller : {e}.", "willSend": "Ton bilan sera envoyé à ton parcours.", "fail": "Cette capsule n'a pas pu s'afficher : {m}", "saved": "Bilan enregistré."}, "en": {"pick": "Choose a capsule", "demo": "Demo: five sample capsules generated from the same mechanics. In the app, the student receives a single capsule, chosen by the recommendation engine.", "loading": "Loading the capsule…", "st1": "Situation", "st2": "Method", "st3": "Demonstration", "st4": "Your turn", "st5": "Quiz", "st6": "Summary", "stars": "{n} / 6 steps", "capsule": "Capsule · {b}", "min": "{n} min", "challenge": "<b>Your challenge for this capsule</b>: how many correct answers are you aiming for in the final quiz?", "outOf": "{v} out of {n}", "stepsNav": "Capsule steps", "tech": "For the technical team: input brick and return to the engine", "techP": "The capsule is generated entirely from the brick. At the end of the quiz, the result is sent to the parent page with <code>postMessage</code> (type <code>capsule:resultat</code>) and stays readable in <code>window.capsuleResultat</code>.", "techIn": "Brick provided by the engine", "techOut": "Return to the engine (live)", "k1": "Situation · 1 min", "whoRight": "Who is right?", "wellSeen": "Well spotted!", "trap": "That's the trap many people fall into.", "seeWhy": "You'll see why in a moment.", "k2": "Method · 2 min", "habits": "My reflexes", "mOk": "Got it, on to the demonstration", "k3": "Demonstration · 2 min", "board": "Watch the method on the board", "stepByStep": "Go step by step. Sometimes, you predict what comes next.", "start": "Start", "restart": "Start again", "done": "Done", "nextStep": "Next step", "predict": "Your prediction: {q}", "goodPredict": "Good prediction!", "notQuite": "Not quite.", "tagTrier": "Sort", "tagOrdonner": "Put in order", "tagReperer": "Spot", "tagCompleter": "Complete", "tagAssocier": "Match", "k4": "Your turn · {d}", "nActs": "{n} activities", "yourTurn": "Your turn", "mistakes": "You can make mistakes: each one teaches you something.", "err_one": "{n} mistake", "err_other": "{n} mistakes", "touchBox": "Now tap the right box.", "pickLabel": "Pick a label first.", "yes": "Yes.", "notThisBox": "Not this box.", "allInOrder": "Everything is in order.", "yesNext": "Yes, what next?", "notYet": "Not that one yet.", "next": "Next", "found": "Found.", "notWord": "Not that word.", "tryAgain": "Try again.", "goodPair": "Good pair.", "badPair": "Those two don't go together.", "k5": "Quiz · 2 min", "check": "Check that you understood", "quizIntro": "Pick your answer, then say whether you know or you're unsure. Score:", "question": "Question {n}", "andYou": "And you?", "iKnow": "I know it", "unsure": "I'm not sure", "rightSure": "Right, and you knew it.", "rightUnsure": "Right! You can trust yourself.", "wrongSure": "Wrong, although you thought you knew: that's the most important thing to remember.", "wrongUnsure": "Wrong, but you had sensed the doubt.", "k6": "Summary", "remember": "Key points", "waiting": "Waiting for the quiz", "answerQuiz": "Answer the quiz questions to see your summary.", "feel": "How do you feel now?", "fPret": "Fine, I understood", "fFlou": "It's still a bit unclear", "fPerdu": "I can't do it", "ownWords": "Say it in your own words (optional)", "ownWordsQ": "Explain the rule in one sentence, as you would to a classmate.", "endPreview": "End of preview", "finished": "I'm done", "quizFirst": "Answer the quiz first.", "previewDone": "Preview finished: nothing is saved.", "sending": "Sending your summary…", "rPret": "Great. Your next review is already scheduled.", "rFlou": "That's normal. You'll soon get a short practice again.", "rPerdu": "Thanks for saying so. The tutor will offer a step-by-step solution and a twin exercise.", "vValide": "Mastered", "vValideT": "You've got it. A short review is planned in a week so it sticks.", "vConso": "Almost mastered", "vConsoT": "You know the rule, but it isn't automatic yet. A short practice will be offered in two days.", "vRemed": "To work on again", "vRemedT": "Don't worry: go through the demonstration again step by step. The capsule will be offered again tomorrow.", "defiOk": "<b>Challenge met</b>: you aimed for {d} out of {q}, you got {ok}.", "defiKo": "You aimed for {d} out of {q}, you got {ok}. The challenge stays open for next time.", "watch": "To watch: {e}.", "willSend": "Your summary will be sent to your progress.", "fail": "This capsule could not be displayed: {m}", "saved": "Summary saved."}, "ar": {"pick": "اختر كبسولة", "demo": "عرض توضيحي: خمس كبسولات نموذجية مولدة بالآلية نفسها. في التطبيق، يتلقى التلميذ كبسولة واحدة يختارها محرك التوصيات.", "loading": "جارٍ تحميل الكبسولة…", "st1": "وضعية", "st2": "الطريقة", "st3": "العرض", "st4": "دورك", "st5": "اختبار", "st6": "الحصيلة", "stars": "{n} / 6 مراحل", "capsule": "كبسولة · {b}", "min": "{n} د", "challenge": "<b>تحديك في هذه الكبسولة</b>: كم إجابة صحيحة تستهدف في الاختبار النهائي؟", "outOf": "{v} من {n}", "stepsNav": "مراحل الكبسولة", "tech": "للفريق التقني: لبنة الإدخال والعودة إلى المحرك", "techP": "تُولد الكبسولة كليا من اللبنة. في نهاية الاختبار تُرسل النتيجة إلى الصفحة الأم عبر <code>postMessage</code> (النوع <code>capsule:resultat</code>) وتبقى مقروءة في <code>window.capsuleResultat</code>.", "techIn": "اللبنة المقدمة من المحرك", "techOut": "العودة إلى المحرك (مباشر)", "k1": "وضعية · 1 د", "whoRight": "من على حق؟", "wellSeen": "أحسنت الملاحظة!", "trap": "هذا هو الفخ الذي يقع فيه كثيرون.", "seeWhy": "سترى السبب بعد لحظة.", "k2": "الطريقة · 2 د", "habits": "ردود أفعالي", "mOk": "فهمت، أنتقل إلى العرض", "k3": "العرض · 2 د", "board": "شاهد الطريقة على السبورة", "stepByStep": "تقدم خطوة بخطوة. أحيانا أنت من يتوقع ما يلي.", "start": "ابدأ", "restart": "أعد", "done": "انتهى", "nextStep": "الخطوة التالية", "predict": "توقّع: {q}", "goodPredict": "توقع جيد!", "notQuite": "ليس تماما.", "tagTrier": "صنّف", "tagOrdonner": "رتّب", "tagReperer": "حدّد", "tagCompleter": "أكمل", "tagAssocier": "اربط", "k4": "دورك · {d}", "nActs": "{n} أنشطة", "yourTurn": "حان دورك", "mistakes": "يمكنك أن تخطئ: كل خطأ يعلمك شيئا.", "err_one": "خطأ واحد", "err_other": "{n} أخطاء", "touchBox": "انقر الآن على الخانة الصحيحة.", "pickLabel": "اختر بطاقة أولا.", "yes": "نعم.", "notThisBox": "ليست هذه الخانة.", "allInOrder": "كل شيء مرتب.", "yesNext": "نعم، وبعد؟", "notYet": "ليس هذا بعد.", "next": "التالي", "found": "وجدته.", "notWord": "ليست هذه الكلمة.", "tryAgain": "حاول مجددا.", "goodPair": "زوج صحيح.", "badPair": "هذان لا يتطابقان.", "k5": "اختبار · 2 د", "check": "تحقق من فهمك", "quizIntro": "اختر إجابتك، ثم قل هل أنت متأكد أم متردد. النتيجة:", "question": "السؤال {n}", "andYou": "وأنت؟", "iKnow": "أعرف ذلك", "unsure": "أنا متردد", "rightSure": "صحيح، وكنت تعرف ذلك.", "rightUnsure": "صحيح! يمكنك الوثوق بنفسك.", "wrongSure": "خطأ رغم أنك ظننت أنك تعرف: هذا أهم ما يجب تذكره.", "wrongUnsure": "خطأ، لكنك شعرت بالشك.", "k6": "الحصيلة", "remember": "للتذكر", "waiting": "في انتظار الاختبار", "answerQuiz": "أجب عن أسئلة الاختبار لترى حصيلتك.", "feel": "كيف تشعر الآن؟", "fPret": "بخير، فهمت", "fFlou": "ما زال الأمر غامضا قليلا", "fPerdu": "لا أستطيع", "ownWords": "قلها بكلماتك (اختياري)", "ownWordsQ": "اشرح القاعدة في جملة واحدة كما لو كنت تشرحها لزميل.", "endPreview": "نهاية المعاينة", "finished": "انتهيت", "quizFirst": "أجب عن الاختبار أولا.", "previewDone": "انتهت المعاينة: لم يُحفظ شيء.", "sending": "جارٍ إرسال حصيلتك…", "rPret": "رائع. مراجعتك القادمة مبرمجة بالفعل.", "rFlou": "هذا طبيعي. سنقترح عليك قريبا تمرينا قصيرا.", "rPerdu": "شكرا على قولك ذلك. سيقترح عليك المرشد حلا خطوة بخطوة وتمرينا مشابها.", "vValide": "مكتسب", "vValideT": "أنت متمكن. مراجعة قصيرة مبرمجة بعد أسبوع لترسيخ ذلك.", "vConso": "شبه مكتسب", "vConsoT": "تعرف القاعدة لكنها ليست تلقائية بعد. سيُقترح عليك تمرين قصير بعد يومين.", "vRemed": "يحتاج إعادة", "vRemedT": "لا تقلق: أعد العرض خطوة بخطوة. ستُقترح عليك الكبسولة مجددا غدا.", "defiOk": "<b>رُفع التحدي</b>: استهدفت {d} من {q}، وحصلت على {ok}.", "defiKo": "استهدفت {d} من {q}، وحصلت على {ok}. يبقى التحدي مفتوحا للمرة القادمة.", "watch": "للمتابعة: {e}.", "willSend": "ستُرسل حصيلتك إلى مسارك.", "fail": "تعذر عرض هذه الكبسولة: {m}", "saved": "حُفظت الحصيلة."}};
+let LANG = (new URLSearchParams(location.search).get('lang') || navigator.language || 'fr').slice(0, 2);
+const T = (k, v) => { let s = (DICT[LANG] || {})[k] ?? DICT.en[k] ?? DICT.fr[k] ?? k; if (v) s = s.replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); return s; };
+const Tn = (k, n, v) => T(k + (new Intl.PluralRules(LANG).select(n) === 'one' ? '_one' : '_other'), { n, ...v });
+function setLang(l){
+  if (l) LANG = String(l).slice(0, 2);
+  if (!DICT[LANG]) LANG = 'fr';
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = ['ar', 'he', 'fa', 'ur'].includes(LANG) ? 'rtl' : 'ltr';
+  $('picker').setAttribute('aria-label', T('pick'));
+  $('demoNote').textContent = T('demo');
+}
+
 let B, S;
 
 /* ---------- état remonté au moteur ---------- */
@@ -171,34 +186,34 @@ function fresh(){
   };
 }
 const label = e => (B.erreurs && B.erreurs[e]) || e;
-function star(n){ S.etoiles.add(n); $('n' + n).classList.add('done'); $('stars').textContent = `${S.etoiles.size} / 6 étapes`; update(); }
+function star(n){ S.etoiles.add(n); $('n' + n).classList.add('done'); $('stars').textContent = T('stars', { n: S.etoiles.size }); update(); }
 function err(ai, tag){ if (!tag) return; const e = S.activites[ai].erreurs; e[tag] = (e[tag] || 0) + 1; update(); }
 
 /* ---------- squelette commun ---------- */
 function render(){
   document.documentElement.style.setProperty('--acc', B.couleur || '#0B7F6B');
-  document.title = `Capsule · ${B.besoin}`;
+  document.title = T('capsule', { b: B.besoin });
   const qn = (B.quiz || []).length;
   app.innerHTML = `
   <header class="top">
-    <div class="chips"><span class="chip subj">${esc(B.matiere)}</span><span class="chip">${esc(B.niveau)}</span><span class="chip">${esc(B.chapitre)}</span><span class="chip">${esc(B.duree_min)} min</span></div>
+    <div class="chips"><span class="chip subj">${esc(B.matiere)}</span><span class="chip">${esc(B.niveau)}</span><span class="chip">${esc(B.chapitre)}</span><span class="chip">${esc(T('min', { n: B.duree_min }))}</span></div>
     <h1>${esc(B.titre)}</h1>
     <p class="muted">${B.eleve && B.eleve.prenom ? esc(B.eleve.prenom) + ', ' : ''}${esc(B.objectif)}</p>
-    <div class="defi"><p><b>Ton défi pour cette capsule</b> : combien de bonnes réponses vises-tu au quiz final ?</p>
-      <div class="row" id="defi">${[Math.ceil(qn * .6), qn - 1, qn].filter((v, i, a) => v > 0 && a.indexOf(v) === i).map(v => `<button aria-pressed="false" data-v="${v}">${v} sur ${qn}</button>`).join('')}</div></div>
+    <div class="defi"><p>${T('challenge')}</p>
+      <div class="row" id="defi">${[Math.ceil(qn * .6), qn - 1, qn].filter((v, i, a) => v > 0 && a.indexOf(v) === i).map(v => `<button aria-pressed="false" data-v="${v}">${T('outOf', { v, n: qn })}</button>`).join('')}</div></div>
   </header>
-  <nav class="steps" aria-label="Étapes de la capsule"><ol>${STAGES.map((s, i) => `<li id="n${i + 1}"><a href="#s${i + 1}"><span class="n">${i + 1}</span>${s}</a></li>`).join('')}<li class="stars" id="stars">0 / 6 étapes</li></ol></nav>
+  <nav class="steps" aria-label="${T('stepsNav')}"><ol>${STAGES().map((s, i) => `<li id="n${i + 1}"><a href="#s${i + 1}"><span class="n">${i + 1}</span>${s}</a></li>`).join('')}<li class="stars" id="stars">${T('stars', { n: 0 })}</li></ol></nav>
   <section class="stage" id="s1"></section>
   <section class="stage" id="s2"></section>
   <section class="stage" id="s3"></section>
   <section class="stage" id="s4"></section>
   <section class="stage" id="s5"></section>
   <section class="stage" id="s6"></section>
-  ${EMBED ? '' : `<details class="tech"><summary>Pour l'équipe technique : brique d'entrée et retour au moteur</summary>
+  ${EMBED ? '' : `<details class="tech"><summary>${T('tech')}</summary>
     <div style="display:grid;gap:14px;margin-top:12px">
-      <p class="muted">La capsule est entièrement générée à partir de la brique. À la fin du quiz, le résultat part vers la page parente par <code>postMessage</code> (type <code>capsule:resultat</code>) et reste lisible dans <code>window.capsuleResultat</code>.</p>
-      <div><p><b>Brique fournie par le moteur</b></p><pre id="jsonIn"></pre></div>
-      <div><p><b>Retour vers le moteur (en direct)</b></p><pre id="jsonOut"></pre></div>
+      <p class="muted">${T('techP')}</p>
+      <div><p><b>${T('techIn')}</b></p><pre id="jsonIn"></pre></div>
+      <div><p><b>${T('techOut')}</b></p><pre id="jsonOut"></pre></div>
     </div></details>`}`;
   if ($('jsonIn')) $('jsonIn').textContent = JSON.stringify(B, null, 2);
   $('defi').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.defi = +b.dataset.v; $('defi').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); update(); };
@@ -208,7 +223,7 @@ function render(){
 /* 1. Situation : l'élève s'engage avant de savoir */
 function situation(){
   const s = B.situation, el = $('s1');
-  el.innerHTML = `<div class="head"><span class="kicker">Situation · 1 min</span><h2>${esc(s.titre || 'Qui a raison ?')}</h2></div>
+  el.innerHTML = `<div class="head"><span class="kicker">${T('k1')}</span><h2>${esc(s.titre || T('whoRight'))}</h2></div>
   <div class="card"><p>${esc(s.texte)}</p>${s.question ? `<p><b>${esc(s.question)}</b></p>` : ''}
     <div class="choices">${s.choix.map((c, i) => `<button class="choice" data-i="${i}"><b>${esc(c.nom)}</b><q>${esc(c.dit)}</q></button>`).join('')}</div>
     <div id="sitFb"></div></div>`;
@@ -218,7 +233,7 @@ function situation(){
     S.situation = { choix: c.nom, correct: !!c.correct, erreur: c.correct ? null : (c.err || null) };
     el.querySelectorAll('.choice').forEach((x, i) => { x.disabled = true; if (s.choix[i].correct) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
     $('sitFb').className = 'fb ' + (c.correct ? 'ok' : 'info');
-    $('sitFb').innerHTML = `<p><b>${c.correct ? 'Bien vu !' : 'C\'est le piège dans lequel beaucoup tombent.'}</b> ${c.correct ? '' : 'Tu vas voir pourquoi dans un instant.'}</p>` + s.choix.map(x => `<p>${esc(x.nom)} : ${esc(x.explication)}</p>`).join('');
+    $('sitFb').innerHTML = `<p><b>${c.correct ? T('wellSeen') : T('trap')}</b> ${c.correct ? '' : T('seeWhy')}</p>` + s.choix.map(x => `<p>${esc(x.nom)} : ${esc(x.explication)}</p>`).join('');
     star(1);
   };
 }
@@ -226,10 +241,10 @@ function situation(){
 /* 2. Méthode */
 function methode(){
   const m = B.methode, el = $('s2');
-  el.innerHTML = `<div class="head"><span class="kicker">Méthode · 2 min</span><h2>${esc(m.titre)}</h2></div>
+  el.innerHTML = `<div class="head"><span class="kicker">${T('k2')}</span><h2>${esc(m.titre)}</h2></div>
   <div class="rules">${m.regles.map((r, i) => `<div class="rule"><span class="k">${i + 1}</span><div><h3>${esc(r.titre)}</h3><p class="muted">${esc(r.texte)}</p>${r.exemple ? `<span class="sym">${esc(r.exemple)}</span>` : ''}</div></div>`).join('')}</div>
-  ${m.habitudes ? `<h3>Mes réflexes</h3><div class="habits">${m.habitudes.map(h => `<div class="habit"><h3>${esc(h.titre)}</h3><p>${esc(h.texte)}</p></div>`).join('')}</div>` : ''}
-  <div class="row"><button class="btn" id="mOk">C'est noté, je passe à la démonstration</button></div>`;
+  ${m.habitudes ? `<h3>${T('habits')}</h3><div class="habits">${m.habitudes.map(h => `<div class="habit"><h3>${esc(h.titre)}</h3><p>${esc(h.texte)}</p></div>`).join('')}</div>` : ''}
+  <div class="row"><button class="btn" id="mOk">${T('mOk')}</button></div>`;
   $('mOk').onclick = () => { S.methode_lue = true; star(2); $('mOk').disabled = true; $('s3').scrollIntoView({ behavior: 'smooth' }); };
 }
 
@@ -237,9 +252,9 @@ function methode(){
 function demonstration(){
   const d = B.demonstration, el = $('s3');
   let k = 0, asking = false;
-  el.innerHTML = `<div class="head"><span class="kicker">Démonstration · 2 min</span><h2>${esc(d.titre || 'Regarde la méthode au tableau')}</h2><p class="muted">Avance étape par étape. Parfois, c'est toi qui prévois la suite.</p></div>
+  el.innerHTML = `<div class="head"><span class="kicker">${T('k3')}</span><h2>${esc(d.titre || T('board'))}</h2><p class="muted">${T('stepByStep')}</p></div>
   <div class="slate"><p class="subject">${hl(d.sujet)}</p><div class="lines" id="dLines" aria-live="polite"></div><div id="dAsk"></div><p class="say" id="dSay"></p>
-    <div class="row"><button class="btn" id="dNext">Commencer</button><button class="btn ghost" id="dReset">Recommencer</button></div></div>`;
+    <div class="row"><button class="btn" id="dNext">${T('start')}</button><button class="btn ghost" id="dReset">${T('restart')}</button></div></div>`;
   const show = () => {
     const st = d.etapes[k];
     $('dLines').querySelectorAll('.line').forEach(l => l.classList.add('old'));
@@ -247,7 +262,7 @@ function demonstration(){
     $('dSay').innerHTML = hl(st.dit || '');
     k++;
     const end = k >= d.etapes.length;
-    $('dNext').textContent = end ? 'Terminé' : 'Étape suivante'; $('dNext').disabled = end;
+    $('dNext').textContent = end ? T('done') : T('nextStep'); $('dNext').disabled = end;
     if (end && !S.demonstration.vue){ S.demonstration.vue = true; star(3); }
   };
   $('dNext').onclick = () => {
@@ -255,24 +270,24 @@ function demonstration(){
     const p = d.etapes[k].prevoir;
     if (!p) return show();
     asking = true; $('dNext').disabled = true;
-    $('dAsk').innerHTML = `<div class="predict"><p>À toi de prévoir : ${esc(p.q)}</p>${p.options.map((o, i) => `<button data-i="${i}">${esc(o.t)}</button>`).join('')}</div>`;
+    $('dAsk').innerHTML = `<div class="predict"><p>${esc(T('predict', { q: p.q }))}</p>${p.options.map((o, i) => `<button data-i="${i}">${esc(o.t)}</button>`).join('')}</div>`;
     $('dAsk').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const o = p.options[b.dataset.i];
       S.demonstration.predictions.total++; if (o.ok) S.demonstration.predictions.justes++;
       $('dAsk').innerHTML = ''; asking = false; show();
-      $('dSay').innerHTML = `<b>${o.ok ? 'Bien prévu !' : 'Pas tout à fait.'}</b> ` + $('dSay').innerHTML;
+      $('dSay').innerHTML = `<b>${o.ok ? T('goodPredict') : T('notQuite')}</b> ` + $('dSay').innerHTML;
     };
   };
-  $('dReset').onclick = () => { k = 0; asking = false; $('dLines').innerHTML = ''; $('dAsk').innerHTML = ''; $('dSay').textContent = ''; $('dNext').textContent = 'Commencer'; $('dNext').disabled = false; };
+  $('dReset').onclick = () => { k = 0; asking = false; $('dLines').innerHTML = ''; $('dAsk').innerHTML = ''; $('dSay').textContent = ''; $('dNext').textContent = T('start'); $('dNext').disabled = false; };
 }
 
 /* 4. Activités : catalogue de gestes réutilisables */
 const GESTES = { trier, ordonner, reperer, completer, associer };
-const TAGS = { trier: 'Trier', ordonner: 'Remettre dans l\'ordre', reperer: 'Repérer', completer: 'Compléter', associer: 'Associer' };
+const TAGS = { get trier(){ return T('tagTrier'); }, get ordonner(){ return T('tagOrdonner'); }, get reperer(){ return T('tagReperer'); }, get completer(){ return T('tagCompleter'); }, get associer(){ return T('tagAssocier'); } };
 function activites(){
   const el = $('s4'), acts = B.activites || [];
-  el.innerHTML = `<div class="head"><span class="kicker">À toi · ${acts.length > 1 ? acts.length + ' activités' : '2 min'}</span><h2>À toi de jouer</h2><p class="muted">Tu peux te tromper : chaque erreur t'explique quelque chose.</p></div>` +
+  el.innerHTML = `<div class="head"><span class="kicker">${T('k4', { d: acts.length > 1 ? T('nActs', { n: acts.length }) : T('min', { n: 2 }) })}</span><h2>${T('yourTurn')}</h2><p class="muted">${T('mistakes')}</p></div>` +
     acts.map((a, i) => `<div class="card act" id="a${i}"></div>`).join('');
   acts.forEach((a, i) => GESTES[a.type](a, $('a' + i), i));
 }
@@ -284,7 +299,7 @@ function actHead(a, box, i, total){
 function progress(i){
   const st = S.activites[i];
   const n = Object.values(st.erreurs).reduce((x, y) => x + y, 0);
-  $('c' + i).textContent = `${st.reussis} / ${st.total}` + (n ? ` · ${n} erreur${n > 1 ? 's' : ''}` : '');
+  $('c' + i).textContent = `${st.reussis} / ${st.total}` + (n ? ` · ${Tn('err', n)}` : '');
   if (st.reussis === st.total && !st.fini){ st.fini = true; actDone(); }
   update();
 }
@@ -297,16 +312,16 @@ function trier(a, box, i){
   body.innerHTML = `<div class="pool">${items.map(e => `<button class="it" data-j="${e.j}" aria-pressed="false">${esc(e.t)}</button>`).join('')}</div>
     <div class="bins">${a.categories.map(c => `<button class="bin" data-c="${esc(c.id)}"><b>${esc(c.nom)}</b><span class="in"></span></button>`).join('')}</div>`;
   let sel = null;
-  body.querySelector('.pool').onclick = e => { const b = e.target.closest('.it'); if (!b) return; sel = b; body.querySelectorAll('.pool .it').forEach(x => x.setAttribute('aria-pressed', x === b)); fb(out, 'info', '<p>Touche maintenant la bonne case.</p>'); };
+  body.querySelector('.pool').onclick = e => { const b = e.target.closest('.it'); if (!b) return; sel = b; body.querySelectorAll('.pool .it').forEach(x => x.setAttribute('aria-pressed', x === b)); fb(out, 'info', `<p>${T('touchBox')}</p>`); };
   body.querySelector('.bins').onclick = e => {
     const bin = e.target.closest('.bin'); if (!bin) return;
-    if (!sel){ fb(out, 'info', '<p>Choisis d\'abord une étiquette.</p>'); return; }
+    if (!sel){ fb(out, 'info', `<p>${T('pickLabel')}</p>`); return; }
     const el = a.elements[sel.dataset.j];
     if (el.cat === bin.dataset.c){
       sel.remove(); bin.querySelector('.in').insertAdjacentHTML('beforeend', `<span class="it placed">${esc(el.t)}</span>`);
-      fb(out, 'ok', `<p><b>Oui.</b> ${esc(el.pourquoi || '')}</p>`); sel = null; S.activites[i].reussis++;
+      fb(out, 'ok', `<p><b>${T('yes')}</b> ${esc(el.pourquoi || '')}</p>`); sel = null; S.activites[i].reussis++;
     } else {
-      shake(bin); err(i, el.err || a.err); fb(out, 'ko', `<p><b>Pas cette case.</b> ${esc(el.indice || label(el.err || a.err))}</p>`);
+      shake(bin); err(i, el.err || a.err); fb(out, 'ko', `<p><b>${T('notThisBox')}</b> ${esc(el.indice || label(el.err || a.err))}</p>`);
     }
     progress(i);
   };
@@ -323,8 +338,8 @@ function ordonner(a, box, i){
     const st = S.activites[i];
     if (+b.dataset.j === st.reussis){
       b.remove(); seq.insertAdjacentHTML('beforeend', `<div>${esc(a.elements[st.reussis])}</div>`); st.reussis++;
-      fb(out, 'ok', st.reussis === a.elements.length ? `<p><b>Tout est dans l'ordre.</b> ${esc(a.conclusion || '')}</p>` : '<p>Oui, ensuite ?</p>');
-    } else { shake(b); err(i, a.err); fb(out, 'ko', `<p><b>Pas encore celle-là.</b> ${esc(a.indice || label(a.err))}</p>`); }
+      fb(out, 'ok', st.reussis === a.elements.length ? `<p><b>${T('allInOrder')}</b> ${esc(a.conclusion || '')}</p>` : `<p>${T('yesNext')}</p>`);
+    } else { shake(b); err(i, a.err); fb(out, 'ko', `<p><b>${T('notYet')}</b> ${esc(a.indice || label(a.err))}</p>`); }
     progress(i);
   };
   progress(i);
@@ -346,13 +361,13 @@ function tokens(src, all){
 function reperer(a, box, i){
   const [body, out] = actHead(a, box, i, a.items.length);
   let k = 0, ok = false;
-  const show = () => { ok = false; const it = a.items[k]; body.innerHTML = `${it.consigne ? `<p class="muted">${esc(it.consigne)}</p>` : ''}<p class="sentence ${a.mono ? 'mono' : ''}">${tokens(it.texte, a.tout_cliquable !== false)}</p><div class="row"><button class="btn" hidden>Suivant</button></div>`;
+  const show = () => { ok = false; const it = a.items[k]; body.innerHTML = `${it.consigne ? `<p class="muted">${esc(it.consigne)}</p>` : ''}<p class="sentence ${a.mono ? 'mono' : ''}">${tokens(it.texte, a.tout_cliquable !== false)}</p><div class="row"><button class="btn" hidden>${T('next')}</button></div>`;
     body.querySelector('.btn').onclick = () => { k++; out.className = 'afb'; out.innerHTML = ''; show(); }; };
   body.onclick = e => {
     const w = e.target.closest('.w'); if (!w || ok) return;
     const it = a.items[k];
-    if (w.dataset.t){ ok = true; w.classList.add('found'); S.activites[i].reussis++; fb(out, 'ok', `<p><b>Trouvé.</b> ${esc(it.expl || '')}</p>`); if (k < a.items.length - 1) body.querySelector('.btn').hidden = false; }
-    else { w.classList.add('miss'); shake(w); const tag = w.dataset.e || a.err; err(i, tag); fb(out, 'ko', `<p><b>Pas ce mot-là.</b> ${esc((it.pieges && it.pieges[w.dataset.e]) || label(tag))}</p>`); }
+    if (w.dataset.t){ ok = true; w.classList.add('found'); S.activites[i].reussis++; fb(out, 'ok', `<p><b>${T('found')}</b> ${esc(it.expl || '')}</p>`); if (k < a.items.length - 1) body.querySelector('.btn').hidden = false; }
+    else { w.classList.add('miss'); shake(w); const tag = w.dataset.e || a.err; err(i, tag); fb(out, 'ko', `<p><b>${T('notWord')}</b> ${esc((it.pieges && it.pieges[w.dataset.e]) || label(tag))}</p>`); }
     progress(i);
   };
   show(); progress(i);
@@ -362,13 +377,13 @@ function completer(a, box, i){
   const [body, out] = actHead(a, box, i, a.items.length);
   let k = 0;
   const show = () => { const it = a.items[k];
-    body.innerHTML = `<p class="sentence">${esc(it.avant)} <span class="blank">…</span> ${esc(it.apres || '')}</p><div class="opts">${shuffle(it.options.map((o, j) => ({ ...o, j }))).map(o => `<button class="opt" data-j="${o.j}">${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="btn" hidden>Suivant</button></div>`;
+    body.innerHTML = `<p class="sentence">${esc(it.avant)} <span class="blank">…</span> ${esc(it.apres || '')}</p><div class="opts">${shuffle(it.options.map((o, j) => ({ ...o, j }))).map(o => `<button class="opt" data-j="${o.j}">${esc(o.t)}</button>`).join('')}</div><div class="row"><button class="btn" hidden>${T('next')}</button></div>`;
     body.querySelector('.btn').onclick = () => { k++; out.className = 'afb'; out.innerHTML = ''; show(); };
     body.querySelector('.opts').onclick = e => {
       const b = e.target.closest('.opt'); if (!b || b.disabled) return;
       const o = it.options[b.dataset.j];
-      if (o.ok){ b.classList.add('right'); body.querySelectorAll('.opt').forEach(x => x.disabled = true); body.querySelector('.blank').textContent = o.t; S.activites[i].reussis++; fb(out, 'ok', `<p><b>Oui.</b> ${esc(it.expl || '')}</p>`); if (k < a.items.length - 1) body.querySelector('.btn').hidden = false; }
-      else { b.classList.add('wrong'); b.disabled = true; shake(b); err(i, o.err || a.err); fb(out, 'ko', `<p><b>Essaie encore.</b> ${esc(label(o.err || a.err))}</p>`); }
+      if (o.ok){ b.classList.add('right'); body.querySelectorAll('.opt').forEach(x => x.disabled = true); body.querySelector('.blank').textContent = o.t; S.activites[i].reussis++; fb(out, 'ok', `<p><b>${T('yes')}</b> ${esc(it.expl || '')}</p>`); if (k < a.items.length - 1) body.querySelector('.btn').hidden = false; }
+      else { b.classList.add('wrong'); b.disabled = true; shake(b); err(i, o.err || a.err); fb(out, 'ko', `<p><b>${T('tryAgain')}</b> ${esc(label(o.err || a.err))}</p>`); }
       progress(i);
     };
   };
@@ -383,8 +398,8 @@ function associer(a, box, i){
   body.onclick = e => {
     const b = e.target.closest('.it'); if (!b || b.classList.contains('placed')) return;
     if (!sel || sel.dataset.s === b.dataset.s){ sel = b; body.querySelectorAll('.it').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
-    if (sel.dataset.j === b.dataset.j){ [sel, b].forEach(x => { x.classList.add('placed'); x.setAttribute('aria-pressed', 'false'); }); S.activites[i].reussis++; fb(out, 'ok', '<p><b>Bonne paire.</b></p>'); }
-    else { shake(b); err(i, a.err); fb(out, 'ko', `<p><b>Ces deux-là ne vont pas ensemble.</b> ${esc(a.indice || label(a.err))}</p>`); sel.setAttribute('aria-pressed', 'false'); }
+    if (sel.dataset.j === b.dataset.j){ [sel, b].forEach(x => { x.classList.add('placed'); x.setAttribute('aria-pressed', 'false'); }); S.activites[i].reussis++; fb(out, 'ok', `<p><b>${T('goodPair')}</b></p>`); }
+    else { shake(b); err(i, a.err); fb(out, 'ko', `<p><b>${T('badPair')}</b> ${esc(a.indice || label(a.err))}</p>`); sel.setAttribute('aria-pressed', 'false'); }
     sel = null; progress(i);
   };
   progress(i);
@@ -393,8 +408,8 @@ function associer(a, box, i){
 /* 5. Quiz avec degré de certitude */
 function quiz(){
   const el = $('s5'), Q = B.quiz;
-  el.innerHTML = `<div class="head"><span class="kicker">Quiz · 2 min</span><h2>Vérifie que tu as compris</h2><p class="muted">Choisis ta réponse, puis dis si tu le sais ou si tu hésites. Score : <span class="score" id="qScore">0 / ${Q.length}</span></p></div>` +
-    Q.map((q, i) => `<div class="card" id="q${i}"><p class="qn">Question ${i + 1}</p><h3>${esc(q.q)}</h3><div class="opts">${q.options.map((o, j) => `<button class="opt" data-j="${j}" aria-pressed="false">${esc(o.t)}</button>`).join('')}</div><div class="conf" hidden><p>Et toi ?</p><div class="row"><button class="btn" data-c="sur">Je le sais</button><button class="btn ghost" data-c="hesite">J'hésite</button></div></div><div class="qfb"></div></div>`).join('');
+  el.innerHTML = `<div class="head"><span class="kicker">${T('k5')}</span><h2>${T('check')}</h2><p class="muted">${T('quizIntro')} <span class="score" id="qScore">0 / ${Q.length}</span></p></div>` +
+    Q.map((q, i) => `<div class="card" id="q${i}"><p class="qn">${T('question', { n: i + 1 })}</p><h3>${esc(q.q)}</h3><div class="opts">${q.options.map((o, j) => `<button class="opt" data-j="${j}" aria-pressed="false">${esc(o.t)}</button>`).join('')}</div><div class="conf" hidden><p>${T('andYou')}</p><div class="row"><button class="btn" data-c="sur">${T('iKnow')}</button><button class="btn ghost" data-c="hesite">${T('unsure')}</button></div></div><div class="qfb"></div></div>`).join('');
   Q.forEach((q, i) => {
     const card = $('q' + i); let pick = null;
     card.onclick = e => {
@@ -409,7 +424,7 @@ function quiz(){
       const f = card.querySelector('.qfb');
       const sure = c.dataset.c === 'sur';
       f.className = 'qfb fb ' + (opt.ok ? 'ok' : 'ko');
-      f.innerHTML = `<p><b>${opt.ok ? (sure ? 'Juste, et tu le savais.' : 'Juste ! Tu peux te faire confiance.') : (sure ? 'Faux, alors que tu pensais le savoir : c\'est le plus important à retenir.' : 'Faux, mais tu avais senti le doute.')}</b></p><p>${esc(q.expl)}</p>`;
+      f.innerHTML = `<p><b>${opt.ok ? (sure ? T('rightSure') : T('rightUnsure')) : (sure ? T('wrongSure') : T('wrongUnsure'))}</b></p><p>${esc(q.expl)}</p>`;
       $('qScore').textContent = `${S.quiz.filter(r => r && r.correct).length} / ${Q.length}`;
       if (S.quiz.filter(Boolean).length === Q.length) star(5);
       bilanVerdict(); update();
@@ -438,21 +453,21 @@ function dominantes(){
 }
 function bilan(){
   const el = $('s6');
-  el.innerHTML = `<div class="head"><span class="kicker">Bilan</span><h2>À retenir</h2></div>
+  el.innerHTML = `<div class="head"><span class="kicker">${T('k6')}</span><h2>${T('remember')}</h2></div>
   <ul class="recap">${B.retenir.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
-  <div class="verdict" id="verdict"><span class="big">En attente du quiz</span><p class="muted">Réponds aux questions du quiz pour voir ton bilan.</p></div>
-  <div class="card"><h3>Comment te sens-tu maintenant ?</h3><div class="row" id="ress">${[['pret', 'Ça va, j\'ai compris'], ['flou', 'C\'est encore un peu flou'], ['perdu', 'Je n\'y arrive pas']].map(([k, t]) => `<button class="btn ghost" data-k="${k}" aria-pressed="false">${t}</button>`).join('')}</div><p id="ressFb" class="muted"></p></div>
-  <div class="card"><h3>Dis-le avec tes mots (facultatif)</h3><p class="muted">${esc(B.question_reformulation || 'Explique la règle en une phrase, comme à un camarade.')}</p><textarea id="refo" maxlength="400"></textarea></div>
-  ${EMBED ? `<div class="row"><button class="btn" id="finish" disabled>${MODE === 'apercu' ? 'Fin de l\'aperçu' : 'J\'ai terminé'}</button><span class="muted" id="finishNote">Réponds d'abord au quiz.</span></div>` : ''}`;
+  <div class="verdict" id="verdict"><span class="big">${T('waiting')}</span><p class="muted">${T('answerQuiz')}</p></div>
+  <div class="card"><h3>${T('feel')}</h3><div class="row" id="ress">${[['pret', T('fPret')], ['flou', T('fFlou')], ['perdu', T('fPerdu')]].map(([k, t]) => `<button class="btn ghost" data-k="${k}" aria-pressed="false">${t}</button>`).join('')}</div><p id="ressFb" class="muted"></p></div>
+  <div class="card"><h3>${T('ownWords')}</h3><p class="muted">${esc(B.question_reformulation || T('ownWordsQ'))}</p><textarea id="refo" maxlength="400"></textarea></div>
+  ${EMBED ? `<div class="row"><button class="btn" id="finish" disabled>${MODE === 'apercu' ? T('endPreview') : T('finished')}</button><span class="muted" id="finishNote">${T('quizFirst')}</span></div>` : ''}`;
   if ($('finish')) $('finish').onclick = () => {
     const p = payload(); if (p.statut !== 'terminee') return;
-    $('finish').disabled = true; $('finishNote').textContent = MODE === 'apercu' ? 'Aperçu terminé : rien n\'est enregistré.' : 'Envoi de ton bilan…';
+    $('finish').disabled = true; $('finishNote').textContent = MODE === 'apercu' ? T('previewDone') : T('sending');
     try { window.parent.postMessage({ ...p, final: true }, location.origin); } catch (e) {}
   };
   $('ress').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     S.ressenti = b.dataset.k; $('ress').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('ress').querySelectorAll('button').forEach(x => x.className = x === b ? 'btn' : 'btn ghost');
-    $('ressFb').textContent = { pret: 'Super. Ta prochaine révision est déjà programmée.', flou: 'C\'est normal. On te reproposera vite un petit entraînement.', perdu: 'Merci de le dire. Le tuteur te proposera une solution pas à pas et un exercice jumeau.' }[S.ressenti];
+    $('ressFb').textContent = { pret: T('rPret'), flou: T('rFlou'), perdu: T('rPerdu') }[S.ressenti];
     update();
   };
   $('refo').oninput = e => { S.reformulation = e.target.value; update(); };
@@ -462,13 +477,13 @@ function bilanVerdict(){
   const { d } = decision(), errs = dominantes().slice(0, 2), Q = B.quiz.length;
   const ok = S.quiz.filter(r => r.correct).length;
   const txt = {
-    valide: ['Acquis', 'Tu maîtrises. Une courte révision est prévue dans une semaine pour que ça reste.'],
-    consolidation: ['Presque acquis', 'Tu connais la règle, mais elle n\'est pas encore automatique. Un entraînement court te sera proposé dans deux jours.'],
-    remediation: ['À reprendre', 'Pas d\'inquiétude : reprends la démonstration étape par étape. La capsule te sera proposée à nouveau demain.']
+    valide: [T('vValide'), T('vValideT')],
+    consolidation: [T('vConso'), T('vConsoT')],
+    remediation: [T('vRemed'), T('vRemedT')]
   }[d];
-  const defi = S.defi ? (ok >= S.defi ? `<p><b>Défi relevé</b> : tu visais ${S.defi} sur ${Q}, tu as ${ok}.</p>` : `<p>Tu visais ${S.defi} sur ${Q}, tu as ${ok}. Le défi reste ouvert pour la prochaine fois.</p>`) : '';
+  const defi = S.defi ? `<p>${T(ok >= S.defi ? 'defiOk' : 'defiKo', { d: S.defi, q: Q, ok })}</p>` : '';
   const v = $('verdict'); v.className = 'verdict ' + d;
-  v.innerHTML = `<span class="big">${txt[0]}</span><p>${txt[1]}</p>${defi}` + (errs.length ? `<p class="muted">À surveiller : ${errs.map(e => esc(e.libelle)).join(' ; ')}.</p>` : '');
+  v.innerHTML = `<span class="big">${txt[0]}</span><p>${txt[1]}</p>${defi}` + (errs.length ? `<p class="muted">${T('watch', { e: errs.map(e => esc(e.libelle)).join(' ; ') })}</p>` : '');
   if (!S.etoiles.has(6)) star(6);
 }
 
@@ -495,7 +510,7 @@ function update(){
   const p = payload();
   window.capsuleResultat = p;
   if ($('jsonOut')) $('jsonOut').textContent = JSON.stringify(p, null, 2);
-  if (EMBED){ if ($('finish') && p.statut === 'terminee' && !$('finish').dataset.ready){ $('finish').dataset.ready = '1'; $('finish').disabled = false; $('finishNote').textContent = 'Ton bilan sera envoyé à ton parcours.'; } return; }
+  if (EMBED){ if ($('finish') && p.statut === 'terminee' && !$('finish').dataset.ready){ $('finish').dataset.ready = '1'; $('finish').disabled = false; $('finishNote').textContent = T('willSend'); } return; }
   if (p.statut === 'terminee' && window.parent !== window){ try { window.parent.postMessage(p, '*'); } catch (e) {} }
 }
 
@@ -510,13 +525,15 @@ function pick(){
   render(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => { if (!ALL.length || /^s\d$/.test(location.hash.slice(1))) return; pick(); });
-const fail = e => { app.innerHTML = `<p class="fb ko">Cette capsule n'a pas pu s'afficher : ${esc(e.message)}</p>`; };
+const fail = e => { app.innerHTML = `<p class="fb ko">${esc(T('fail', { m: e.message }))}</p>`; };
+setLang();
+$('app').firstElementChild.textContent = T('loading');
 if (EMBED){
   window.addEventListener('message', e => {
     if (e.source !== window.parent || e.origin !== location.origin) return;
     const d = e.data || {};
-    if (d.type === 'capsule:brique' && d.brique){ MODE = d.mode || 'eleve'; ALL = [d.brique]; try { pick(); } catch (x) { fail(x); } }
-    if (d.type === 'capsule:enregistre' && $('finishNote')) $('finishNote').textContent = d.message || 'Bilan enregistré.';
+    if (d.type === 'capsule:brique' && d.brique){ MODE = d.mode || 'eleve'; setLang(/[\u0600-\u06ff]/.test((d.brique.titre || '') + (d.brique.objectif || '')) ? 'ar' : d.locale); /* capsule rédigée en arabe : lecteur en arabe, de droite à gauche */ ALL = [d.brique]; try { pick(); } catch (x) { fail(x); } }
+    if (d.type === 'capsule:enregistre' && $('finishNote')) $('finishNote').textContent = d.message || T('saved');
   });
   try { window.parent.postMessage({ type: 'capsule:pret' }, location.origin); } catch (e) {}
 } else {

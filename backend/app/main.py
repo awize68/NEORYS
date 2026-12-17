@@ -5,9 +5,41 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import admin, analysis, auth, capsules, courses, referential, resources, review, students, tutor
+from app.api import (
+    admin,
+    administration,
+    analysis,
+    auth,
+    capsules,
+    country_packs,
+    courses,
+    exams,
+    home,
+    lti,
+    offline,
+    referential,
+    resources,
+    review,
+    students,
+    tutor,
+)
 from app.config import get_settings
 from app.db import get_engine
+from app.i18n.messages import parse_accept_language, ui_language
+
+
+class UiLocaleMiddleware:
+    """Langue des textes produits par le serveur : en-tête Accept-Language (posé par l'interface)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        header = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"accept-language"), None)
+        with ui_language(parse_accept_language(header)):
+            await self.app(scope, receive, send)
 
 
 def create_app() -> FastAPI:
@@ -18,8 +50,10 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=True,
                        allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(UiLocaleMiddleware)
     for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router,
-              resources.router, tutor.router, review.router, capsules.router):
+              resources.router, tutor.router, review.router, capsules.router, administration.router, home.router,
+              country_packs.router, offline.router, exams.router, lti.router, lti.grades):
         app.include_router(r)
 
     @app.get("/api/health", tags=["santé"])

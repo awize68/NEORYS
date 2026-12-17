@@ -5,6 +5,7 @@ import { Card, ErrorBox, Loading, NumberLineView, Pill, Tag } from "../component
 import { api, type HintOut, type NumberLine, type PreviewOut, type SandboxActivity } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { DETECTOR, ROLE, pretty } from "../lib/labels";
+import { t } from "../i18n";
 
 const EXAMPLES: Record<string, string[]> = {
   E01: ["3x + 5 = 20", "3x = 20 + 5", "3x = 25", "x = 25/3"],
@@ -55,7 +56,7 @@ export default function Sandbox() {
   const submit = useMutation({
     mutationFn: () => api<{ created_event: string }>("/api/students/me/attempts", { method: "POST", body: JSON.stringify(body()) }),
     onSuccess: () => {
-      setSaved("Réponse enregistrée : ton parcours a été mis à jour.");
+      setSaved(t("sb.saved"));
       void qc.invalidateQueries({ queryKey: ["student"] });
     },
   });
@@ -67,16 +68,16 @@ export default function Sandbox() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{user?.role === "student" ? "M'exercer" : "Analyser une réponse"}</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{user?.role === "student" ? t("sb.titleStudent") : t("sb.title")}</h1>
         <p className="text-sm text-slate-500">
-          Le moteur vérifie chaque ligne avec SymPy : il repère où l'équivalence se casse, puis reconnaît l'erreur type par une transformation fautive cataloguée. Aucun modèle de langage n'intervient dans la correction.
+          {t("sb.intro")}
         </p>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Réponse de l'élève">
+        <Card title={t("sb.answer")}>
           <div className="space-y-4 text-sm">
             <label className="block">
-              <span className="text-slate-600">Activité</span>
+              <span className="text-slate-600">{t("sb.activity")}</span>
               <select className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={code} onChange={(e) => setCode(e.target.value)}>
                 {acts.data!.map((a) => (
                   <option key={a.code} value={a.code}>
@@ -87,28 +88,28 @@ export default function Sandbox() {
             </label>
             {act && <p className="rounded-md bg-slate-50 p-3 text-slate-700">{act.statement}</p>}
             <label className="block">
-              <span className="text-slate-600">Étapes de calcul, une par ligne (la 1re recopie l'énoncé)</span>
+              <span className="text-slate-600">{t("sb.steps")}</span>
               <textarea rows={5} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono" value={text} onChange={(e) => setText(e.target.value)} />
-              <span className="text-xs text-slate-400">On peut écrire 3x, ⩽, ⩾, &lt;=, &gt;=, −, ×, ÷ et la virgule décimale.</span>
+              <span className="text-xs text-slate-400">{t("sb.syntax")}</span>
             </label>
             {act?.has_number_line && (
               <fieldset className="rounded-md border border-slate-200 p-3">
                 <legend className="px-1 text-slate-600">
                   <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={useNl} onChange={(e) => setUseNl(e.target.checked)} /> Représentation sur la droite graduée
+                    <input type="checkbox" checked={useNl} onChange={(e) => setUseNl(e.target.checked)} /> {t("sb.numberLine")}
                   </label>
                 </legend>
                 {useNl && (
                   <div className="flex flex-wrap items-center gap-3">
                     <label>
-                      Borne <input className="ml-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
+                      {t("sb.bound")} <input className="ms-1 w-20 rounded border border-slate-300 px-2 py-1" value={nl.bound} onChange={(e) => setNl({ ...nl, bound: e.target.value })} />
                     </label>
                     <label className="flex items-center gap-1">
-                      <input type="checkbox" checked={nl.closed} onChange={(e) => setNl({ ...nl, closed: e.target.checked })} /> borne incluse
+                      <input type="checkbox" checked={nl.closed} onChange={(e) => setNl({ ...nl, closed: e.target.checked })} /> {t("sb.closed")}
                     </label>
                     <select className="rounded border border-slate-300 px-2 py-1" value={nl.side} onChange={(e) => setNl({ ...nl, side: e.target.value as NumberLine["side"] })}>
-                      <option value="right">solutions à droite</option>
-                      <option value="left">solutions à gauche</option>
+                      <option value="right">{t("sb.right")}</option>
+                      <option value="left">{t("sb.left")}</option>
                     </select>
                     {nl.bound && <NumberLineView nl={nl} />}
                   </div>
@@ -117,17 +118,17 @@ export default function Sandbox() {
             )}
             {act?.has_context && (
               <label className="block">
-                <span className="text-slate-600">Conclusion (nombre entier)</span>
+                <span className="text-slate-600">{t("sb.conclusion")}</span>
                 <input className="mt-1 w-32 rounded-md border border-slate-300 px-3 py-2" value={context} onChange={(e) => setContext(e.target.value)} />
               </label>
             )}
             <div className="flex gap-2">
               <button type="button" onClick={() => preview.mutate()} className="rounded-md bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700">
-                Analyser
+                {t("sb.analyse")}
               </button>
               {user?.role === "student" && (
                 <button type="button" onClick={() => submit.mutate()} className="rounded-md border border-brand-600 px-4 py-2 font-medium text-brand-700 hover:bg-brand-50">
-                  Enregistrer ma réponse
+                  {t("sb.saveAnswer")}
                 </button>
               )}
             </div>
@@ -136,14 +137,14 @@ export default function Sandbox() {
           </div>
         </Card>
 
-        <Card title="Analyse" actions={<Tag kind="rule" />}>
+        <Card title={t("sb.analysis")} actions={<Tag kind="rule" />}>
           {!res ? (
-            <p className="text-sm text-slate-500">Lancez l'analyse pour voir le diagnostic ligne à ligne.</p>
+            <p className="text-sm text-slate-500">{t("sb.runFirst")}</p>
           ) : (
             <div className="space-y-4 text-sm">
               <p className="text-base font-medium">
-                {res.analysis.correct ? "✓ Réponse juste" : "✗ Réponse à revoir"}
-                {res.analysis.expected_solution && <span className="ml-2 text-sm font-normal text-slate-500">solution : {res.analysis.expected_solution}</span>}
+                {res.analysis.correct ? `✓ ${t("sb.correct")}` : `✗ ${t("sb.wrong")}`}
+                {res.analysis.expected_solution && <span className="ms-2 text-sm font-normal text-slate-500">{t("sb.solution", { s: res.analysis.expected_solution })}</span>}
               </p>
               {res.analysis.message && <p className="text-amber-700">{res.analysis.message}</p>}
               <ol className="space-y-1 font-mono">
@@ -155,7 +156,7 @@ export default function Sandbox() {
                     return (
                       <li key={i} className={`flex justify-between gap-2 rounded px-2 py-0.5 ${bad ? "bg-rose-100 text-rose-800" : ""}`}>
                         <span>
-                          <span className="mr-2 text-xs text-slate-400">{i + 1}</span>
+                          <span className="me-2 text-xs text-slate-400">{i + 1}</span>
                           {pretty(line)}
                         </span>
                         <span className="text-xs text-slate-500">
@@ -167,25 +168,25 @@ export default function Sandbox() {
               </ol>
               {res.analysis.rupture_line !== null && (
                 <p className="text-slate-600">
-                  L'ensemble des solutions change à la ligne {res.analysis.rupture_line + 1} : cette ligne n'est pas équivalente à la précédente.
+                  {t("sb.rupture", { n: res.analysis.rupture_line + 1 })}
                 </p>
               )}
               {res.misconception && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-3">
                   <p className="font-medium">
-                    Erreur type {res.misconception.code} : {res.misconception.label}
+                    {t("sb.misc", { code: res.misconception.code, label: res.misconception.label })}
                   </p>
-                  <p className="text-xs text-slate-600">Détecteur : {DETECTOR[res.analysis.detector ?? ""] ?? res.analysis.detector}.</p>
-                  <p className="mt-1 text-xs text-slate-600">Cause probable : {res.misconception.likely_cause}</p>
-                  <p className="mt-1 text-xs text-slate-600">Interventions du catalogue : {res.misconception.interventions.map((i) => `${i.code} ${i.label}`).join(" ; ")}</p>
+                  <p className="text-xs text-slate-600">{t("sb.detector", { d: DETECTOR[res.analysis.detector ?? ""] ?? res.analysis.detector })}</p>
+                  <p className="mt-1 text-xs text-slate-600">{t("sb.cause", { c: res.misconception.likely_cause })}</p>
+                  <p className="mt-1 text-xs text-slate-600">{t("sb.interventions", { i: res.misconception.interventions.map((i) => `${i.code} ${i.label}`).join(" ; ") })}</p>
                 </div>
               )}
               {!res.analysis.correct && !res.misconception && !res.analysis.message && (
-                <p className="text-xs text-slate-500">Erreur non reconnue par les détecteurs : c'est le cas où l'IA pourra proposer une hypothèse (statut « proposé »).</p>
+                <p className="text-xs text-slate-500">{t("sb.unknown")}</p>
               )}
               {res.evidence.length > 0 && (
                 <div>
-                  <p className="mb-1 text-xs text-slate-500">Preuves que produirait cette réponse :</p>
+                  <p className="mb-1 text-xs text-slate-500">{t("sb.evidence")}</p>
                   <div className="flex flex-wrap gap-1">
                     {res.evidence.map((v, i) => (
                       <Pill key={i} cls={v.polarity > 0 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-rose-50 text-rose-700 ring-rose-200"}>
@@ -196,25 +197,25 @@ export default function Sandbox() {
                   </div>
                 </div>
               )}
-              <p className="text-xs text-slate-400">Moteur {res.engine}</p>
+              <p className="text-xs text-slate-400">{t("sb.engine", { e: res.engine })}</p>
             </div>
           )}
           {user?.role !== "student" && (
             <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-medium text-slate-800">Indices que verrait l'élève</p>
+                <p className="text-sm font-medium text-slate-800">{t("sb.hints")}</p>
                 <div className="flex gap-2">
                   {hints.length > 0 && (
                     <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setHints([])}>
-                      Recommencer
+                      {t("sb.restart")}
                     </button>
                   )}
                   <button type="button" onClick={() => hintPreview.mutate()} className="rounded-md border border-amber-500 px-3 py-1 text-sm text-amber-700 hover:bg-amber-50">
-                    {hints.length ? "Indice suivant" : "Premier indice"}
+                    {hints.length ? t("sb.nextHint") : t("sb.firstHint")}
                   </button>
                 </div>
               </div>
-              <p className="text-xs text-slate-500">Échelle du pack (hints.yaml) : relance, où et pourquoi (calculé par SymPy), la règle, un exemple semblable. Aperçu seulement : rien n'est enregistré.</p>
+              <p className="text-xs text-slate-500">{t("sb.ladder")}</p>
               {hintPreview.error && <ErrorBox error={hintPreview.error} />}
               {[...hints].reverse().map((h, i) => (
                 <HintCard key={hints.length - i} h={h} />

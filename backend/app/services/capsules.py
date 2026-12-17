@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -31,6 +32,8 @@ from app.ai.embeddings import Embedder
 from app.ai.retrieval import Retriever
 from app.core.capsules import summarize_result, verify
 from app.core.recommender import CapsuleOffer
+from app.i18n.detect import detect_language
+from app.i18n.messages import tr, ui_language
 from app.llm.prompts import CapsuleDraft
 from app.llm.provider import LlmOutputInvalid, LlmService, LlmUnavailable
 from app.packs.schema import Pack
@@ -117,15 +120,18 @@ def to_brique(d: CapsuleDraft, pack: Pack, kind: str, code: str) -> dict[str, An
             acts.append(base | {"items": [p.model_dump() for p in a.phrases]})
         else:
             acts.append(base | {"paires": a.paires})
+    # Titres fixes du lecteur dans la langue de la capsule (celle du cours, reprise par l'IA).
+    with ui_language(detect_language(f"{d.titre} {d.objectif} {' '.join(d.retenir)}")):
+        who_right, board = tr("capsule.whoRight"), tr("capsule.board")
     return {
         "id_besoin": f"{pack.manifest.id}:{code}", "cible": {"pack": pack.manifest.id, "type": kind, "code": code},
         "statut": "propose", "niveau": level, "matiere": subject,
         "couleur": color, "chapitre": pack.manifest.title, "besoin": label, "titre": d.titre,
         "diagnostic": d.diagnostic, "objectif": d.objectif, "duree_min": 8,
         "erreurs": {e.code: e.libelle for e in d.erreurs},
-        "situation": {"titre": "Qui a raison ?", **d.situation.model_dump()},
+        "situation": {"titre": who_right, **d.situation.model_dump()},
         "methode": {"titre": d.methode_titre, "regles": [r.model_dump() for r in d.regles]},
-        "demonstration": {"titre": "Regarde la méthode au tableau", "sujet": d.demonstration_sujet,
+        "demonstration": {"titre": board, "sujet": d.demonstration_sujet,
                           "etapes": [e.model_dump(exclude_none=True) for e in d.etapes]},
         "activites": acts, "quiz": [q.model_dump() for q in d.quiz], "retenir": d.retenir,
         "question_reformulation": d.question_reformulation, "seuils": SEUILS, "revision_jours": REVISION}
@@ -249,7 +255,7 @@ def offers(db: Session, pack_row: m.ChapterPack, student_id, course_id) -> tuple
 
 
 def record_result(db: Session, capsule: m.Capsule, student: m.User, course: m.Course,
-                  payload: dict[str, Any]) -> m.CapsuleResult:
+                  payload: dict[str, Any], row_id: uuid.UUID | None = None) -> m.CapsuleResult:
     s = summarize_result(payload)
     if s["decision"] is None or s["total"] <= 0:
         raise ValueError("Résultat incomplet : la capsule n'est pas terminée")
@@ -259,7 +265,7 @@ def record_result(db: Session, capsule: m.Capsule, student: m.User, course: m.Co
     last = db.scalar(select(m.LearningEvent.occurred_at).where(m.LearningEvent.student_id == student.id)
                      .order_by(m.LearningEvent.occurred_at.desc()).limit(1))
     now = datetime.now(UTC)
-    row = m.CapsuleResult(created_at=max(now, last + timedelta(seconds=1)) if last else now,
+    row = m.CapsuleResult(id=row_id or uuid.uuid4(), created_at=max(now, last + timedelta(seconds=1)) if last else now,
                           capsule_id=capsule.id, student_id=student.id, course_id=course.id, decision=decision,
                           score=s["score"], total=s["total"], help_requested=s["demande_aide"],
                           next_review=datetime.now(UTC) + timedelta(days=days) if days is not None else None,

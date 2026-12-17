@@ -14,26 +14,28 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.api.common import diagnostic_status_at, load_pack_cached, pick_session, sessions_of
-from app.domain_engines import get_engine
+from app.domain_engines import engine_for
+from app.i18n.messages import tr
 from app.packs import schema as s
 
 STATE_RANK = {"not_observed": 0, "fragile": 1, "in_progress": 2, "mastered": 3}
 
-STUDENT_STATE = {
-    "not_observed": {"label": "Pas encore vue",
-                     "message": "On ne l'a pas encore travaillée dans tes exercices : elle viendra bientôt."},
-    "fragile": {"label": "À consolider",
-                "message": "C'est le moment de t'entraîner : relis la méthode et ses astuces, chaque essai "
-                           "t'aide à progresser."},
-    "in_progress": {"label": "En bonne voie",
-                    "message": "Tu es en bonne voie : encore quelques réussites et ce sera acquis."},
-    "mastered": {"label": "Acquise", "message": "Bravo, tu as montré plusieurs fois que tu sais le faire."},
-}
+class _StudentState(dict):
+    """État formulé pour l'élève, traduit à la lecture : {"label", "message"}."""
 
-TREND_MESSAGE = {
-    "up": "Tu as progressé depuis la séance précédente.",
-    "down": "Un peu plus difficile cette fois-ci, c'est normal quand on apprend : on s'y remet.",
-}
+    def __getitem__(self, state: str) -> dict[str, str]:
+        return {"label": tr(f"student.state.{state}"), "message": tr(f"student.state.{state}.message")}
+
+
+STUDENT_STATE = _StudentState.fromkeys(STATE_RANK)
+
+
+class _Trend(dict):
+    def __getitem__(self, trend: str) -> str:
+        return tr(f"student.trend.{trend}")
+
+
+TREND_MESSAGE = _Trend.fromkeys(("up", "down"))
 
 # Difficultés encore actives : celles-ci font remonter les astuces correspondantes.
 ACTIVE_DIAGNOSTIC = ("open", "confirmed", "resolving", "escalated")
@@ -58,9 +60,11 @@ def student_courses(db: Session, student: m.User) -> list[m.Course]:
                            .where(m.GroupMember.user_id == student.id).order_by(m.Course.code)))
 
 
-def course_packs(db: Session, course: m.Course) -> list[m.ChapterPack]:
-    return list(db.scalars(select(m.ChapterPack).join(m.CoursePack, m.CoursePack.pack_id == m.ChapterPack.id)
-                           .where(m.CoursePack.course_id == course.id).order_by(m.ChapterPack.code)))
+def course_packs(db: Session, course: m.Course, published_only: bool = False) -> list[m.ChapterPack]:
+    """Chapitres de l'enseignement dans l'ordre de la progression ; l'élève ne voit que les chapitres publiés."""
+    from app.services.plans import ordered_chapters
+
+    return [p for cp, p, _ in ordered_chapters(db, course) if not published_only or cp.status == "published"]
 
 
 def _student_label(c: m.Competency) -> str:
@@ -130,28 +134,28 @@ def chapter_progress(db: Session, student: m.User, course: m.Course, pack_row: m
 def _headline(counts: dict[str, int], comps: list[dict]) -> str:
     total = len(comps)
     if total == 0:
-        return "Ce chapitre n'a pas encore de compétences publiées."
+        return tr("student.head.empty")
     if counts["not_observed"] == total:
-        return "Ce chapitre commence : tes premiers exercices montreront où tu en es."
+        return tr("student.head.starting")
     parts = []
     if counts["mastered"]:
-        parts.append(f"{counts['mastered']} compétence{'s' if counts['mastered'] > 1 else ''} "
-                     f"acquise{'s' if counts['mastered'] > 1 else ''} sur {total}")
+        parts.append(tr("student.head.mastered", count=counts["mastered"], total=total))
     if counts["in_progress"]:
-        parts.append(f"{counts['in_progress']} en bonne voie")
-    text = "Tu as " + " et ".join(parts) + "." if parts else "Tu as commencé ce chapitre."
+        parts.append(tr("student.head.onTrack", n=counts["in_progress"]))
+    text = tr("student.head.have", parts=tr("student.head.and").join(parts)) if parts else tr("student.head.started")
     ups = sum(1 for c in comps if c["progressed_since"])
     if ups:
-        text += f" Tu as progressé sur {ups} compétence{'s' if ups > 1 else ''} depuis le début."
+        text += tr("student.head.progressed", count=ups)
     if counts["fragile"]:
-        text += " Le résumé de cours t'aide à consolider le reste."
+        text += tr("student.head.summary")
     return text
 
 
-def student_progress(db: Session, student: m.User, courses: list[m.Course]) -> list[dict[str, Any]]:
+def student_progress(db: Session, student: m.User, courses: list[m.Course],
+                     published_only: bool = True) -> list[dict[str, Any]]:
     out = []
     for course in courses:
-        for pack_row in course_packs(db, course):
+        for pack_row in course_packs(db, course, published_only):
             out.append(chapter_progress(db, student, course, pack_row))
     return out
 
@@ -196,7 +200,7 @@ def _example_out(engine, mt: s.Method, k: int, ex: s.WorkedExample) -> dict[str,
 def chapter_summary(db: Session, student: m.User, course: m.Course, pack_row: m.ChapterPack,
                     session: str | None = None) -> dict[str, Any]:
     pack = load_pack_cached(db, pack_row)
-    engine = get_engine(pack.manifest.domain_engine.id)
+    engine = engine_for(pack)
     progress = chapter_progress(db, student, course, pack_row, session)
     state_of = {c["code"]: c["state"] for c in progress["competencies"]}
     label_of = {c["code"]: c["label"] for c in progress["competencies"]}

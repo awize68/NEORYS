@@ -25,6 +25,7 @@ from app.auth.deps import can_access_student, current_user
 from app.config import get_settings
 from app.core.hints import LEVEL_LABEL
 from app.db import get_db
+from app.i18n.messages import tr
 from app.llm.provider import LlmService, get_provider
 from app.services import xapi
 from app.services.capsules import offers as capsule_offers
@@ -76,6 +77,7 @@ def _event_out(ev: m.LearningEvent, a: m.ResponseAnalysis | None, evidence: list
         "number_line": None if ev.number_line_bound is None else {
             "bound": ev.number_line_bound, "closed": ev.number_line_closed, "side": ev.number_line_side},
         "context_answer": ev.context_answer, "boolean_answer": ev.boolean_answer, "form_answer": ev.form_answer,
+        "figure_answer": ev.figure_answer,
         "via_recommendation": str(ev.recommendation_id) if ev.recommendation_id else None,
         "analysis": None if a is None else {
             "correct": a.correct, "core_correct": a.core_correct, "with_steps": a.with_steps,
@@ -110,7 +112,7 @@ def progress(student_id: str, db: Session = Depends(get_db), user: m.User = Depe
     """« Mon parcours » : état de chaque compétence, chapitre par chapitre, formulé pour l'élève."""
     student, courses = _student_and_courses(db, user, student_id)
     return {"student": {"name": student.pseudonym or student.display_name},
-            "chapters": student_progress(db, student, courses)}
+            "chapters": student_progress(db, student, courses, published_only=user.role == "student")}
 
 
 @router.get("/{student_id}/chapters/{pack_code}/summary")
@@ -123,7 +125,7 @@ def summary(student_id: str, pack_code: str, course: str | None = Query(None),
     for crs in courses:
         if course and crs.code != course:
             continue
-        for pack_row in course_packs(db, crs):
+        for pack_row in course_packs(db, crs, published_only=user.role == "student"):
             if pack_row.code == pack_code:
                 return chapter_summary(db, student, crs, pack_row, session)
     raise HTTPException(404, "Chapitre inconnu pour cet élève")
@@ -143,7 +145,7 @@ def student_profile(student_id: str, course: str | None = Query(None), session: 
 
     history: dict[str, list[dict]] = {c: [] for c in pack.competencies}
     mastery: dict[str, dict] = {c: {"state": "not_observed", "positive_weight": 0, "evidence_count": 0,
-                                    "explanation": "Aucune preuve pour cette compétence."} for c in pack.competencies}
+                                    "explanation": tr("mastery.none")} for c in pack.competencies}
     if prof:
         for h in db.scalars(select(m.CompetencyMasteryHistory).where(m.CompetencyMasteryHistory.profile_id == prof.id)):
             c = codes["competency"][h.competency_id]
@@ -285,7 +287,7 @@ def competency_evidence(student_id: str, competency: str, course: str | None = Q
     return {
         "competency": {"code": competency, "label": pack.competencies[competency].label},
         "state": hist.state if hist else "not_observed",
-        "explanation": hist.explanation if hist else "Aucune preuve pour cette compétence.",
+        "explanation": hist.explanation if hist else tr("mastery.none"),
         "policy": {"version": pack.policy.version, "window": window, "weights": pack.policy.evidence_weights,
                    "rules": pack.policy.states},
         "evidence": [{"event": ev.code, "session": sess_code.get(ev.session_id),
@@ -350,6 +352,7 @@ class AttemptIn(BaseModel):
     context_answer: int | None = None
     boolean: bool | None = None
     fields: dict[str, str] | None = None
+    figure: dict[str, Any] | None = Field(None, description="Figure construite (exercice de construction)")
     session: str | None = Field(None, description="Séance (par défaut la dernière)")
     attempt_id: uuid.UUID | None = Field(None, description="Essai auquel se rattachent les indices demandés")
 
@@ -371,7 +374,7 @@ def submit_attempt(student_id: str, body: AttemptIn, course: str | None = Query(
     if sess is None:
         raise HTTPException(409, "Aucune séance ouverte pour ce cours")
     nl = body.number_line or {}
-    mode = "form" if body.fields else "steps" if body.steps else "final"
+    mode = "figure" if body.figure else "form" if body.fields else "steps" if body.steps else "final"
     last = db.scalar(select(m.LearningEvent.occurred_at).where(m.LearningEvent.student_id == student.id)
                      .order_by(m.LearningEvent.occurred_at.desc()).limit(1))
     now = datetime.now(UTC)
@@ -380,7 +383,7 @@ def submit_attempt(student_id: str, body: AttemptIn, course: str | None = Query(
         occurred_at=max(now, last + timedelta(minutes=1)) if last else now, input_mode=mode, steps=body.steps,
         final_answer=body.final_answer, number_line_bound=None if not nl else str(nl.get("bound")),
         number_line_closed=nl.get("closed"), number_line_side=nl.get("side"), context_answer=body.context_answer,
-        boolean_answer=body.boolean, form_answer=body.fields,
+        boolean_answer=body.boolean, form_answer=body.fields, figure_answer=body.figure,
         client_meta={"source": "api", "submitted_by": str(user.id)}
         | ({"attempt_id": str(body.attempt_id)} if body.attempt_id else {}))
     db.add(ev)

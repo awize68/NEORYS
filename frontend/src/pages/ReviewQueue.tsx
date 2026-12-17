@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Tag } from "../components/ui";
 import { api, type CapsuleSummary } from "../lib/api";
 import { EXTRACTION_KIND, EXTRACTION_KIND_ORDER, EXTRACTION_KIND_PLURAL } from "../lib/labels";
+import { t } from "../i18n";
 
 interface QueueItem {
   id: string;
@@ -73,7 +74,7 @@ export default function ReviewQueuePage() {
       }),
     onSuccess: (r) => {
       const n = r.validated.extracted_items + r.validated.rephrasings;
-      setDone(`${n} élément${n > 1 ? "s" : ""} validé${n > 1 ? "s" : ""}. Ils sont dans votre référentiel, chacun relié à son passage source.`);
+      setDone(t("rq.done", { count: n }));
       refresh();
     },
   });
@@ -101,10 +102,9 @@ export default function ReviewQueuePage() {
     <div className="space-y-6 pb-24">
       <div>
         <p className="text-sm text-slate-500">{d!.course.label}</p>
-        <h1 className="text-2xl font-semibold text-slate-900">À valider</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t("rq.title")}</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          L'IA propose, vous décidez. Ce qui cite votre document et se rattache à votre référentiel peut être validé d'un coup, après relecture : décochez ce que vous
-          ne voulez pas. Ce qui ajouterait une nouvelle notion ou compétence se revoit une par une.
+          {t("rq.intro")}
         </p>
       </div>
 
@@ -112,27 +112,27 @@ export default function ReviewQueuePage() {
       {(validate.error || reject.error) && <ErrorBox error={validate.error ?? reject.error} />}
 
       {d!.counts.total === 0 ? (
-        <Card title="Rien à valider">
+        <Card title={t("rq.nothing")}>
           <p className="text-sm text-slate-600">
-            Tout est à jour. Pour préparer un nouveau chapitre, importez votre cours dans{" "}
+            {t("rq.upToDate")}{" "}
             <Link to={`/cours/${courseCode}/ressources`} className="text-brand-700 hover:underline">
-              Préparer un chapitre
+              {t("res.title")}
             </Link>{" "}
-            : l'IA l'analyse et ses propositions arrivent ici.
+            {t("rq.upToDate2")}
           </p>
         </Card>
       ) : (
         <>
           {allIds.length > 0 && (
             <Card
-              title={`Prêt à valider (${allIds.length})`}
+              title={t("rq.ready", { n: allIds.length })}
               actions={
                 <div className="flex gap-3 text-xs">
                   <button type="button" className="text-brand-700 hover:underline" onClick={() => setUnchecked(new Set())}>
-                    Tout cocher
+                    {t("rq.checkAll")}
                   </button>
                   <button type="button" className="text-brand-700 hover:underline" onClick={() => setUnchecked(new Set(allIds))}>
-                    Tout décocher
+                    {t("rq.uncheckAll")}
                   </button>
                 </div>
               }
@@ -156,19 +156,19 @@ export default function ReviewQueuePage() {
                 })}
                 {batchReph.length > 0 && (
                   <section>
-                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Reformulations d'indices ({batchReph.length})</h3>
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("rq.rephrasings", { n: batchReph.length })}</h3>
                     <ul className="divide-y divide-slate-100">
                       {batchReph.map((r) => (
                         <li key={r.id} className="flex items-start gap-3 py-2 text-sm">
-                          <input type="checkbox" className="mt-1" checked={!unchecked.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Valider la reformulation ${r.ladder}`} />
+                          <input type="checkbox" className="mt-1" checked={!unchecked.has(r.id)} onChange={() => toggle(r.id)} aria-label={t("rq.validateReph", { l: r.ladder })} />
                           <div className="flex-1">
                             <p className="text-slate-900">{r.text}</p>
                             <p className="text-xs text-slate-500">
-                              Indice d'origine ({r.field_label}) : « {r.source_text} »
+                              {t("rq.origHint", { f: r.field_label, s: r.source_text })}
                             </p>
                           </div>
                           <button type="button" disabled={reject.isPending} onClick={() => reject.mutate(r)} className="text-xs text-slate-500 hover:text-rose-700">
-                            Rejeter
+                            {t("ana.reject")}
                           </button>
                         </li>
                       ))}
@@ -180,10 +180,9 @@ export default function ReviewQueuePage() {
           )}
 
           {d!.capsules.length > 0 && (
-            <Card title={`Capsules à relire (${d!.capsules.length})`}>
+            <Card title={t("rq.capsules", { n: d!.capsules.length })}>
               <p className="mb-2 text-xs text-slate-500">
-                Une capsule est un parcours interactif de 8 minutes sur un besoin précis. Elle n'est proposée qu'aux élèves qui en ont besoin. Parcourez-la comme un
-                élève, puis validez-la.
+                {t("rq.capsulesIntro")}
               </p>
               <ul className="divide-y divide-slate-100">
                 {d!.capsules.map((c) => (
@@ -191,13 +190,13 @@ export default function ReviewQueuePage() {
                     <div>
                       <p className="text-slate-900">{c.title}</p>
                       <p className="text-xs text-slate-500">
-                        {c.target.kind === "prerequisite" ? `Prérequis${c.target.level ? ` de ${c.target.level}` : ""}` : "Erreur type"} : {c.target.label} ·{" "}
-                        {c.activities.length} activité{c.activities.length > 1 ? "s" : ""}, {c.questions} questions ·{" "}
-                        {c.origin === "ai" ? "préparée par l'IA" : "livrée avec le chapitre"}
+                        {c.target.kind === "prerequisite" ? (c.target.level ? t("rq.prereqOf", { l: c.target.level }) : t("rq.prereq")) : t("rq.misconception")} : {c.target.label} ·{" "}
+                        {t("rq.activities", { count: c.activities.length })}, {t("rq.questions", { count: c.questions })} ·{" "}
+                        {c.origin === "ai" ? t("rq.byAi") : t("rq.shipped")}
                       </p>
                     </div>
                     <Link to={`/cours/${courseCode}/capsules/${c.id}`} className="shrink-0 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                      Relire dans le lecteur
+                      {t("rq.openReader")}
                     </Link>
                   </li>
                 ))}
@@ -206,20 +205,20 @@ export default function ReviewQueuePage() {
           )}
 
           {oneByOne.length > 0 && (
-            <Card title={`À revoir un par un (${oneByOne.length})`}>
+            <Card title={t("rq.oneByOne", { n: oneByOne.length })}>
               <ul className="divide-y divide-slate-100">
                 {oneByOne.map((x) =>
                   x.type === "extracted_item" ? (
                     <li key={x.id} className="flex items-start justify-between gap-3 py-2 text-sm">
                       <div>
                         <p className="text-slate-900">
-                          <span className="mr-2 text-xs text-slate-500">{EXTRACTION_KIND[x.kind]}</span>
+                          <span className="me-2 text-xs text-slate-500">{EXTRACTION_KIND[x.kind]}</span>
                           {x.label}
                         </p>
                         <p className="text-xs text-amber-700">{x.reason}</p>
                       </div>
                       <Link to={`/cours/${courseCode}/ressources/${x.resource.id}`} className="shrink-0 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                        Revoir dans le document
+                        {t("rq.reviewInDoc")}
                       </Link>
                     </li>
                   ) : (
@@ -229,7 +228,7 @@ export default function ReviewQueuePage() {
                         <p className="text-xs text-amber-700">{x.reason}</p>
                       </div>
                       <Link to="/referentiel/reformulations" className="shrink-0 rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                        Revoir
+                        {t("rq.review")}
                       </Link>
                     </li>
                   ),
@@ -243,14 +242,14 @@ export default function ReviewQueuePage() {
       {allIds.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3">
-            <p className="text-xs text-slate-500">Chaque élément validé est enregistré à votre nom, avec son passage source. Vous pourrez toujours le modifier.</p>
+            <p className="text-xs text-slate-500">{t("rq.footer")}</p>
             <button
               type="button"
               disabled={selected === 0 || validate.isPending}
               onClick={() => validate.mutate()}
               className="shrink-0 rounded-md bg-emerald-600 px-5 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
             >
-              {validate.isPending ? "Validation…" : selected === 1 ? "Valider l'élément coché" : `Valider les ${selected} éléments cochés`}
+              {validate.isPending ? t("rq.validating") : t("rq.validateN", { count: selected })}
             </button>
           </div>
         </div>
@@ -262,27 +261,27 @@ export default function ReviewQueuePage() {
 function ItemRow({ i, checked, onToggle, onReject, busy }: { i: QueueItem; checked: boolean; onToggle: () => void; onReject: () => void; busy: boolean }) {
   return (
     <li className="flex items-start gap-3 py-2 text-sm">
-      <input type="checkbox" className="mt-1" checked={checked} onChange={onToggle} aria-label={`Valider ${i.label}`} />
+      <input type="checkbox" className="mt-1" checked={checked} onChange={onToggle} aria-label={t("rq.validateItem", { l: i.label })} />
       <div className="min-w-0 flex-1">
         <p className="text-slate-900">
           {i.label}
-          <span className="ml-2 align-middle">
+          <span className="ms-2 align-middle">
             <Tag kind="ai" />
           </span>
         </p>
         <p className="text-xs text-slate-500">
           {i.match ? (
             <>
-              Rattaché à <span className="font-medium text-slate-700">{i.match.label}</span>
+              {t("rq.attachedTo")} <span className="font-medium text-slate-700">{i.match.label}</span>
             </>
           ) : (
-            <>Gardé avec le document « {i.resource.title} »</>
+            <>{t("rq.keptWith", { title: i.resource.title })}</>
           )}
-          {i.source.quote && <span className="text-slate-400"> · cité : « {i.source.quote} »</span>}
+          {i.source.quote && <span className="text-slate-400"> · {t("rq.quoted", { q: i.source.quote })}</span>}
         </p>
       </div>
       <button type="button" disabled={busy} onClick={onReject} className="shrink-0 text-xs text-slate-500 hover:text-rose-700">
-        Rejeter
+        {t("ana.reject")}
       </button>
     </li>
   );

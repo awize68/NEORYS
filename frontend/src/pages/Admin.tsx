@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, ErrorBox, Loading } from "../components/ui";
 import { api } from "../lib/api";
+import { fmtDate, t } from "../i18n";
 
 interface AuditRow {
   at: string;
@@ -23,20 +24,20 @@ export default function Admin() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Administration</h1>
-      <Card title="Démonstration">
+      <h1 className="text-2xl font-semibold text-slate-900">{t("adm.title")}</h1>
+      <Card title={t("adm.demo")}>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => reset.mutate()} disabled={reset.isPending} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-            Réinitialiser la base de démonstration
+            {t("adm.reset")}
           </button>
           <button type="button" onClick={() => reload.mutate()} disabled={reload.isPending} className="rounded-md border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50">
-            Recharger le pack depuis les fichiers YAML
+            {t("adm.reload")}
           </button>
         </div>
         {(reset.data || reload.data) && <p className="mt-3 text-sm text-emerald-700">{(reset.data ?? reload.data)!.summary}</p>}
         {(reset.error || reload.error) && <ErrorBox error={reset.error ?? reload.error} />}
       </Card>
-      <Card title="Journal (200 dernières entrées)">
+      <Card title={t("adm.journal")}>
         {audit.isLoading ? (
           <Loading />
         ) : (
@@ -44,9 +45,9 @@ export default function Admin() {
             <tbody>
               {audit.data?.map((r, i) => (
                 <tr key={i} className="border-t border-slate-100">
-                  <td className="py-1 pr-3 text-slate-500">{new Date(r.at).toLocaleString("fr-FR")}</td>
-                  <td className="py-1 pr-3 font-mono">{r.actor}</td>
-                  <td className="py-1 pr-3">{r.action}</td>
+                  <td className="py-1 pe-3 text-slate-500">{fmtDate(r.at, { dateStyle: "short", timeStyle: "medium" })}</td>
+                  <td className="py-1 pe-3 font-mono">{r.actor}</td>
+                  <td className="py-1 pe-3">{r.action}</td>
                   <td className="py-1 text-slate-500">{r.details ? JSON.stringify(r.details) : ""}</td>
                 </tr>
               ))}

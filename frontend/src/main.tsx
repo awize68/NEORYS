@@ -6,15 +6,24 @@ import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import "./index.css";
 import { AuthProvider, homePath, useAuth } from "./lib/auth";
+import { I18nProvider } from "./i18n";
 import Admin from "./pages/Admin";
+import SchoolAdmin from "./pages/SchoolAdmin";
+import { CourseChapters, MyClasses, StudentChapter, StudentFolder, StudentHome } from "./pages/Home";
 import { StudentCapsulePage, TeacherCapsulePage } from "./pages/CapsulePage";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
 import Exercise from "./pages/Exercise";
 import RephrasingsPage from "./pages/Rephrasings";
 import EntCallback from "./pages/EntCallback";
+import { GradePlanPage } from "./pages/Grades";
+import MoodleAdmin from "./pages/MoodleAdmin";
+import MoodleLaunch from "./pages/MoodleLaunch";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
+import OfflinePage from "./pages/OfflinePage";
+import { ExamAttemptPage, ExamsPage, LocalAttemptPage } from "./pages/ExamsPage";
+import { ExamPaperAdmin, ExamsAdmin } from "./pages/ExamsAdmin";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
 import ResourcesPage from "./pages/Resources";
@@ -42,19 +51,40 @@ function Home() {
   return user ? <Navigate to={homePath(user)} replace /> : <Navigate to="/connexion" replace />;
 }
 
+// Application installable (lot S5) : le service worker garde l'application elle-même pour l'ouvrir sans réseau.
+// Il n'est accepté par le navigateur qu'en HTTPS ou sur localhost (voir docs/18-hors-connexion.md).
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => undefined));
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <I18nProvider>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/connexion" element={<Login />} />
             <Route path="/connexion/ent" element={<EntCallback />} />
+            <Route path="/connexion/moodle" element={<MoodleLaunch />} />
             <Route element={<Protected />}>
               <Route path="/" element={<Home />} />
               <Route path="/cours/:courseCode" element={<Dashboard />} />
               <Route path="/cours/:courseCode/eleves/:studentId" element={<StudentPage />} />
-              <Route path="/moi" element={<MyProgress />} />
+              <Route path="/moi" element={<StudentHome />} />
+              <Route path="/moi/parcours" element={<MyProgress />} />
+              <Route path="/moi/hors-connexion" element={<OfflinePage />} />
+              <Route path="/moi/notes/:recordId" element={<GradePlanPage />} />
+              <Route path="/moi/examens" element={<ExamsPage />} />
+              <Route path="/moi/examens/travail/:attemptId" element={<ExamAttemptPage />} />
+              <Route path="/moi/examens/local/:localId" element={<LocalAttemptPage />} />
+              <Route path="/annales" element={<ExamsAdmin />} />
+              <Route path="/moodle" element={<MoodleAdmin />} />
+              <Route path="/annales/:paperId" element={<ExamPaperAdmin />} />
+              <Route path="/moi/dossiers/:courseCode" element={<StudentFolder />} />
+              <Route path="/moi/cours/:courseCode/chapitres/:packCode" element={<StudentChapter />} />
+              <Route path="/mes-classes" element={<MyClasses />} />
+              <Route path="/mes-classes/:courseCode" element={<CourseChapters />} />
               <Route path="/moi/exercices" element={<StudentPage self />} />
               <Route path="/moi/chapitres/:packCode" element={<ChapterSummaryPage />} />
               <Route path="/moi/capsules/:capsuleId" element={<StudentCapsulePage />} />
@@ -66,11 +96,13 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/referentiel/reformulations" element={<RephrasingsPage />} />
               <Route path="/essai" element={<Practice />} />
               <Route path="/admin" element={<Admin />} />
+              <Route path="/etablissement" element={<SchoolAdmin />} />
             </Route>
             <Route path="*" element={<Home />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -1,0 +1,50 @@
+# Examens nationaux et sources officielles de leurs sujets (lot S10, docs/20-annales.md).
+# Aucune source commerciale (sites d'annales, éditeurs) : seulement les sujets publiés par le ministère.
+# `reuse: to_confirm` : la licence de réutilisation est vérifiée sujet par sujet avant toute publication.
+exams:
+  - code: brevet
+    label: Diplôme national du brevet
+    level: 3e
+    subjects:
+      - {subject: mathematiques, duration_min: 120, points: 100}
+      - {subject: francais, duration_min: 180, points: 100}
+      - {subject: histoire-geographie, duration_min: 120, points: 50}
+      - {subject: physique-chimie, duration_min: 60, points: 50}
+      - {subject: svt, duration_min: 60, points: 50}
+      - {subject: technologie, duration_min: 60, points: 50}
+  - code: bac
+    label: Baccalauréat général
+    level: Tle
+    subjects:
+      - {subject: mathematiques, duration_min: 240, points: 20}
+      - {subject: physique-chimie, duration_min: 210, points: 20}
+      - {subject: svt, duration_min: 210, points: 20}
+  - code: bac-anticipe
+    label: Épreuves anticipées du baccalauréat
+    level: 1re
+    subjects:
+      - {subject: francais, duration_min: 240, points: 20}
+      - {subject: mathematiques, duration_min: 120, points: 20}
+sources:
+  - code: eduscol-dnb
+    label: Sujets des annales du DNB
+    publisher: Ministère de l'Éducation nationale (Éduscol)
+    url: https://eduscol.education.gouv.fr/5202/preparer-le-diplome-national-du-brevet-dnb-avec-les-sujets-des-annales
+    domains: [eduscol.education.gouv.fr, education.gouv.fr]
+    exams: [brevet]
+    licence: Conditions de réutilisation à vérifier sur le site du ministère
+    reuse: to_confirm
+  - code: education-gouv-bac
+    label: Sujets des examens (Brevet, Bac, CAP)
+    publisher: Ministère de l'Éducation nationale
+    url: https://www.education.gouv.fr/brevet-bac-et-cap-les-sujets-des-examens-2026-504911
+    domains: [education.gouv.fr, eduscol.education.gouv.fr]
+    exams: [brevet, bac, bac-anticipe]
+    licence: Conditions de réutilisation à vérifier sur le site du ministère
+    reuse: to_confirm
+  - code: neorys
+    label: Sujets d'entraînement rédigés par NEORYS
+    publisher: NEORYS
+    exams: [brevet, bac, bac-anticipe]
+    licence: Contenu propre à NEORYS
+    reuse: allowed

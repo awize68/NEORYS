@@ -1,0 +1,19 @@
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+misconceptions:
+  - id: MG1
+    label: Axe oblique traité comme un axe horizontal ou vertical
+    description: "Avec un axe oblique, l'élève reporte le point horizontalement ou verticalement, comme dans un miroir droit."
+    competencies: [CG1]
+    detectors: [{ type: figure }]
+    likely_cause: "Image mentale du miroir vertical ; la perpendiculaire à l'axe n'est pas tracée."
+    interventions: [IG1]
+  - id: MG2
+    label: Distance à l'axe non conservée
+    description: "Le point construit est bien sur la perpendiculaire à l'axe, mais pas à la même distance de l'axe que le point de départ."
+    competencies: [CG1]
+    detectors: [{ type: figure }]
+    likely_cause: "Report de longueur fait à l'œil, ou compas centré ailleurs que sur l'axe."
+    interventions: [IG2]

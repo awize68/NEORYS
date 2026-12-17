@@ -94,7 +94,20 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("path", nargs="?")
     lp = sub.add_parser("load-pack")
     lp.add_argument("path", nargs="?")
+    vc = sub.add_parser("validate-country-pack", help="valide un pack pays (code ou dossier ; défaut : tous)")
+    vc.add_argument("target", nargs="?")
+    sc = sub.add_parser("set-country-pack", help="choisit le pack pays d'un pays (sans code : pack générique)")
+    sc.add_argument("country")
+    sc.add_argument("code", nargs="?")
     sub.add_parser("reset-demo")
+    sub.add_parser("demo-advice", help="prépare la démo des conseils à l'enseignant (pastille 💡)")
+    sub.add_parser("demo-geometry", help="ajoute la démo de la fenêtre Figure (6e A, élève lea), sans rien effacer")
+    sub.add_parser("check-exam-llm", help="vérifie que le fournisseur d'IA des annales répond (un petit appel)")
+    sub.add_parser("demo-annales", help="ajoute la démo « Préparer le Brevet / le Bac » (3e B, élève noah), sans rien "
+                                        "effacer")
+    dm = sub.add_parser("demo-moodle", help="installe le Moodle simulé (bouton « Mon tuteur », notes, messages)")
+    dm.add_argument("--tool-url", default="http://localhost:5173", help="adresse de NEORYS vue par le navigateur")
+    sub.add_parser("moodle-sync", help="lit les notes de toutes les plateformes Moodle (à lancer par cron)")
     sd = sub.add_parser("seed-demo")
     sd.add_argument("--if-empty", action="store_true")
     ev = sub.add_parser("eval-extraction")
@@ -126,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
     er.add_argument("--embed", default=None, help="ollama ou lexical (défaut : EMBED_PROVIDER)")
     er.add_argument("--k", type=int, default=3)
     er.add_argument("--pack", default=None)
+    sub.add_parser("ensure-app-role", help="crée ou met à jour le compte de base applicatif (RLS)")
+    sub.add_parser("check-rls", help="indique si la RLS s'applique au compte applicatif")
     sub.add_parser("ent-demo-links")
     xb = sub.add_parser("xapi-backfill")
     xb.add_argument("--quiet", action="store_true")
@@ -143,6 +158,32 @@ def main(argv: list[str] | None = None) -> int:
     get_settings.cache_clear()
     s = get_settings()
 
+    if args.cmd in ("ensure-app-role", "check-rls"):
+        from app.tenancy.dbrole import ensure_app_role, role_status
+
+        cfg = get_settings()
+        if args.cmd == "ensure-app-role":
+            print(ensure_app_role(cfg.migration_database_url or cfg.database_url, cfg.database_url))
+            return 0
+        st = role_status(cfg.database_url)
+        print(f"Compte {st.user} : superutilisateur={st.superuser}, contourne la RLS={st.bypass_rls}, "
+              f"propriétaire des tables={st.owns_tables} -> RLS {'ACTIVE' if st.rls_active else 'INACTIVE'}")
+        return 0 if st.rls_active else 1
+    if args.cmd == "validate-country-pack":
+        from app.country_packs.loader import available
+        from app.country_packs.service import validate
+
+        ok = True
+        for target in [args.target] if args.target else available():
+            pack, problems = validate(target)
+            if pack is not None:
+                print(f"Pack pays {pack.ref} ({pack.manifest.name}) : validation OK ({len(pack.structure.levels)} "
+                      f"niveaux, {len(pack.subjects.catalog)} matières, "
+                      f"{len(pack.curriculum.expectations)} attendus du programme).")
+            else:
+                ok = False
+                print(f"Pack pays {target} : invalide\n" + "\n".join(f"- {p}" for p in problems))
+        return 0 if ok else 1
     if args.cmd == "validate-pack":
         from app.packs.yaml_source import PackInvalid, read_pack_dir, validate_pack
 
@@ -293,6 +334,73 @@ def main(argv: list[str] | None = None) -> int:
                 print(exc)
                 return 1
             print("\n".join(lines))
+        elif args.cmd == "check-exam-llm":
+            from app.services import exams as xs
+
+            ok, msg = xs.check_llm()
+            print(msg)
+            return 0 if ok else 1
+        elif args.cmd == "demo-annales":
+            from app.services import demo_exams
+
+            try:
+                print("\n".join(demo_exams.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "demo-moodle":
+            from app.services import demo_moodle
+
+            try:
+                print("\n".join(demo_moodle.setup(db, args.tool_url)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "moodle-sync":
+            from sqlalchemy import select
+
+            from app import models as m
+            from app.services import moodle
+
+            for p in db.scalars(select(m.LtiPlatform).where(m.LtiPlatform.active.is_(True))):
+                try:
+                    r = moodle.sync(db, p)
+                    db.commit()
+                    print(f"{p.name} : {r['grades']} notes, {r['new']} nouvelles, {r['messages']} messages"
+                          + (f", erreurs : {'; '.join(r['errors'])}" if r["errors"] else ""))
+                except moodle.MoodleError as exc:
+                    db.rollback()
+                    print(f"{p.name} : {exc}")
+        elif args.cmd == "demo-geometry":
+            from app.services import demo_geometry
+
+            try:
+                print("\n".join(demo_geometry.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "demo-advice":
+            from app.services import teacher_advice
+
+            try:
+                print("\n".join(teacher_advice.demo(db)))
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "set-country-pack":
+            from app.country_packs.loader import CountryPackError
+            from app.country_packs.service import assign
+
+            try:
+                row = assign(db, args.country, args.code)
+            except CountryPackError as exc:
+                print(exc)
+                return 1
+            db.commit()
+            print(f"Pays {row.code} : pack {row.pack_code + '@' + row.pack_version if row.pack_code else 'générique'}.")
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 

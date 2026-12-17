@@ -21,7 +21,7 @@ import hashlib
 import json
 import time
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
@@ -30,6 +30,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app.i18n.detect import detect_language
 from app.llm.prompts import PROMPTS, Prompt
 
 T = TypeVar("T", bound=BaseModel)
@@ -82,6 +83,35 @@ class LlmOutputRejected(LlmUnavailable):
 
 
 # --------------------------------------------------------------------------- enregistrements
+CONTENT_VARIABLES = ("chunks", "passages", "hint", "reference_explanation", "statement", "target_label",
+                     "target_description", "title")
+"""Variables qui portent le texte du cours : leur langue est celle dans laquelle l'IA doit répondre."""
+LANGUAGE_DIRECTIVE = {
+    "en": "Le cours est rédigé en anglais : rédige TOUS les textes de ta réponse en anglais (libellés, contenus, "
+          "explications, questions, options) ; recopie les citations exactement, sans les traduire.",
+    "ar": "Le cours est rédigé en arabe : rédige TOUS les textes de ta réponse en arabe standard moderne, simple "
+          "et adapté aux élèves (libellés, contenus, explications, questions, options) ; garde les expressions "
+          "mathématiques telles quelles (x, =, chiffres) ; recopie les citations exactement, sans les traduire.",
+}
+
+
+def content_language(variables: dict[str, Any]) -> str:
+    """Langue du cours fourni au prompt (`_lang` imposé par l'appelant, sinon détectée sur le texte)."""
+    if variables.get("_lang"):
+        return str(variables["_lang"])[:2]
+    text = " ".join(str(variables[k]) for k in CONTENT_VARIABLES if isinstance(variables.get(k), str))
+    return detect_language(text)
+
+
+def in_content_language(prompt: Prompt, variables: dict[str, Any]) -> Prompt:
+    """Les consignes sont écrites en français (langue source) ; si le cours est dans une autre langue, l'IA est
+    tenue d'y répondre. Rien ne change pour un cours en français (mêmes empreintes de cache)."""
+    directive = LANGUAGE_DIRECTIVE.get(content_language(variables))
+    if directive is None:
+        return prompt
+    return replace(prompt, system=f"{prompt.system or ''}\n{directive}".strip())
+
+
 def replay_key(prompt: Prompt, variables: dict[str, Any]) -> str | None:
     """Clé d'enregistrement : `_replay_key` fourni par l'appelant (ex. l'empreinte du document)."""
     key = variables.get("_replay_key")
@@ -173,7 +203,7 @@ class LlmService:
 
     def run(self, prompt_id: str, variables: dict[str, Any]) -> tuple[BaseModel, m.LlmCall | None]:
         """Exécute un prompt. Toute réponse est journalisée ; seule une réponse conforme est renvoyée."""
-        prompt = PROMPTS[prompt_id]
+        prompt = in_content_language(PROMPTS[prompt_id], variables)
         schema = prompt.output_model.model_json_schema()
         payload = json.dumps({"prompt": prompt.id, "v": prompt.version, "vars": variables}, sort_keys=True, default=str)
         input_hash = hashlib.sha256(payload.encode()).hexdigest()

@@ -1,0 +1,16 @@
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+concepts:
+  - id: G01
+    label: Symétrique d'un point
+    definition: "A' est le symétrique de A par rapport à (d) si (d) est la médiatrice de [AA']."
+    source_ref: course.md#1-le-symetrique-dun-point
+  - id: G02
+    label: Perpendiculaire
+    definition: "Deux droites perpendiculaires se coupent en formant un angle droit."
+  - id: G03
+    label: Médiatrice
+    definition: "Droite perpendiculaire à un segment qui passe par son milieu."
+    source_ref: course.md#4-la-mediatrice-dun-segment

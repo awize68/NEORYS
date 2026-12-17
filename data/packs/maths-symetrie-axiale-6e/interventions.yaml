@@ -1,0 +1,29 @@
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+interventions:
+  - id: IG1
+    label: Le pliage
+    kind: visual_representation
+    targets: [MG1]
+    priority: 1
+    duration_min: 8
+    explanation: |
+      Plie la feuille le long de l'axe : le point et son symétrique se superposent. Le pli est perpendiculaire au
+      segment qui les joint. Avec un axe penché, le symétrique n'est donc ni à la même hauteur, ni sur la même verticale.
+    activities: [F01]
+    verification: [F05]
+    success_rule: all_correct_with_steps
+  - id: IG2
+    label: Le compas qui reporte
+    kind: guided_exercise
+    targets: [MG2]
+    priority: 1
+    duration_min: 6
+    explanation: |
+      Pique le compas sur le point H où la perpendiculaire coupe l'axe, ouvre-le jusqu'au point de départ, puis
+      reporte cette longueur de l'autre côté : les deux distances à l'axe sont alors égales.
+    activities: [F01]
+    verification: [F03]
+    success_rule: all_correct_with_steps

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Card, ErrorBox, Loading, Pill, ValidationPill } from "../components/ui";
 import { api, type Referential, type ReferentialCompetency } from "../lib/api";
 import { DETECTOR, ROLE } from "../lib/labels";
+import { t } from "../i18n";
 
 const PACK = "maths-equations-inequations-1";
 const BOX_W = 170;
@@ -22,45 +23,45 @@ export default function ReferentialPage() {
     <div className="space-y-6">
       <div>
         <p className="text-sm text-slate-500">
-          Pack {r.pack.code} v{r.pack.version} · niveau {r.pack.level?.target} · moteur {r.pack.domain_engine}
+          {t("ref.meta", { code: r.pack.code, v: r.pack.version, level: r.pack.level?.target, engine: r.pack.domain_engine })}
         </p>
-        <h1 className="text-2xl font-semibold text-slate-900">Référentiel : {r.pack.title}</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{t("ref.title", { title: r.pack.title })}</h1>
       </div>
 
-      <Card title="Graphe des compétences" actions={<span className="text-xs text-slate-500">flèche : « est requise par » · cliquer pour ouvrir la fiche</span>}>
+      <Card title={t("ref.graph")} actions={<span className="text-xs text-slate-500">{t("ref.graphHint")}</span>}>
         <Graph r={r} selected={comp.code} onSelect={setSelected} />
       </Card>
 
       <CompetencySheet c={comp} r={r} />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title={`Erreurs types (${r.misconceptions.length})`}>
+        <Card title={t("ref.miscN", { n: r.misconceptions.length })}>
           <ul className="space-y-3 text-sm">
             {r.misconceptions.map((m) => (
               <li key={m.code}>
                 <div className="flex items-start justify-between gap-2">
                   <span>
-                    <span className="mr-1 font-mono text-xs text-slate-500">{m.code}</span>
+                    <span className="me-1 font-mono text-xs text-slate-500">{m.code}</span>
                     {m.label}
                   </span>
                   <ValidationPill status={m.validation_status} />
                 </div>
                 <p className="text-xs text-slate-500">
-                  {m.competencies.join(", ")} · détection : {m.detectors.map((d) => DETECTOR[d.type] ?? d.type).join(" ; ")} · traitée par{" "}
-                  {m.interventions.join(", ")} · discriminée par {m.discriminated_by.join(", ") || "aucune activité"}
+                  {m.competencies.join(", ")} · {t("ref.detection", { d: m.detectors.map((d) => DETECTOR[d.type] ?? d.type).join(" ; ") })} ·{" "}
+                  {t("ref.treatedBy", { i: m.interventions.join(", ") })} · {t("ref.discriminatedBy", { a: m.discriminated_by.join(", ") || t("ref.noActivity") })}
                 </p>
               </li>
             ))}
           </ul>
         </Card>
-        <Card title={`Catalogue d'interventions (${r.interventions.length})`}>
+        <Card title={t("ref.interventionsN", { n: r.interventions.length })}>
           <ul className="space-y-3 text-sm">
             {r.interventions.map((i) => (
               <li key={i.code}>
-                <span className="mr-1 font-mono text-xs text-slate-500">{i.code}</span>
+                <span className="me-1 font-mono text-xs text-slate-500">{i.code}</span>
                 <span className="font-medium">{i.label}</span>
                 <p className="text-xs text-slate-500">
-                  cible {i.targets.join(", ")} · remédiation {i.activities.join(", ") || "—"} · vérification {i.verification.join(", ")}
+                  {t("ref.intvMeta", { t: i.targets.join(", "), r: i.activities.join(", ") || "—", v: i.verification.join(", ") })}
                 </p>
               </li>
             ))}
@@ -128,7 +129,7 @@ function Graph({ r, selected, onSelect }: { r: Referential; selected: string; on
           <g key={p.code} transform={`translate(${pos[p.code].x}, ${pos[p.code].y})`}>
             <rect width={BOX_W} height={BOX_H} rx={8} fill={sel?.prerequisites.includes(p.code) ? "#f1f5f9" : "#f8fafc"} stroke="#cbd5e1" strokeDasharray="4 3" />
             <text x={10} y={20} fontSize={11} fill="#64748b" fontWeight={600}>
-              {p.code} · prérequis
+              {p.code} · {t("ref.prereq")}
             </text>
             <foreignObject x={10} y={26} width={BOX_W - 20} height={BOX_H - 30}>
               <p className="text-[11px] leading-tight text-slate-600">{p.label}</p>
@@ -145,7 +146,7 @@ function Graph({ r, selected, onSelect }: { r: Referential; selected: string; on
               </text>
               {c.coverage.discriminating === 0 && (
                 <text x={BOX_W - 10} y={20} fontSize={10} fill="#b45309" textAnchor="end">
-                  sans discrim.
+                  {t("ref.noDiscrim")}
                 </text>
               )}
               <foreignObject x={10} y={26} width={BOX_W - 20} height={BOX_H - 30}>
@@ -170,7 +171,7 @@ function CompetencySheet({ c, r }: { c: ReferentialCompetency; r: Referential })
     <Card
       title={
         <span>
-          Fiche {c.code} : {c.label}
+          {t("ref.sheet", { code: c.code, label: c.label })}
         </span>
       }
       actions={
@@ -184,55 +185,55 @@ function CompetencySheet({ c, r }: { c: ReferentialCompetency; r: Referential })
         <div className="space-y-4 text-sm">
           <p className="text-slate-600">{c.description}</p>
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Critères observables</h3>
-            <ul className="list-disc space-y-1 pl-5">
-              {c.criteria.map((t) => (
-                <li key={t}>{t}</li>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("ref.criteria")}</h3>
+            <ul className="list-disc space-y-1 ps-5">
+              {c.criteria.map((x) => (
+                <li key={x}>{x}</li>
               ))}
             </ul>
           </div>
           <p className="text-xs text-slate-500">
-            Requiert : {c.requires.join(", ") || "—"} · prérequis : {c.prerequisites.join(", ") || "—"} · notions : {c.concepts.join(", ")}
+            {t("ref.requires", { r: c.requires.join(", ") || "—", p: c.prerequisites.join(", ") || "—", c: c.concepts.join(", ") })}
           </p>
         </div>
         <div className="space-y-4 text-sm">
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Erreurs types</h3>
-            {miscs.length === 0 && <p className="text-xs text-slate-400">Aucune.</p>}
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("ref.misc")}</h3>
+            {miscs.length === 0 && <p className="text-xs text-slate-400">{t("ref.none")}</p>}
             {miscs.map((m) => (
               <p key={m.code}>
-                <span className="mr-1 font-mono text-xs text-slate-500">{m.code}</span>
+                <span className="me-1 font-mono text-xs text-slate-500">{m.code}</span>
                 {m.label}
               </p>
             ))}
           </div>
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Interventions</h3>
-            {intvs.length === 0 && <p className="text-xs text-slate-400">Aucune.</p>}
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("ref.interventions")}</h3>
+            {intvs.length === 0 && <p className="text-xs text-slate-400">{t("ref.none")}</p>}
             {intvs.map((i) => (
               <p key={i.code}>
-                <span className="mr-1 font-mono text-xs text-slate-500">{i.code}</span>
+                <span className="me-1 font-mono text-xs text-slate-500">{i.code}</span>
                 {i.label}
               </p>
             ))}
           </div>
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Évaluation</h3>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("ref.assessment")}</h3>
             {c.assessment_items.length === 0 ? (
-              <p className="text-xs text-amber-700">Non évaluée par un contrôle.</p>
+              <p className="text-xs text-amber-700">{t("ref.notAssessed")}</p>
             ) : (
               c.assessment_items.map((it) => (
                 <p key={it.code} className="text-xs">
-                  <span className="font-mono">{it.code}</span> ({it.points} pts) {it.statement}
+                  <span className="font-mono">{it.code}</span> ({t("ref.pts", { n: it.points })}) {it.statement}
                 </p>
               ))
             )}
           </div>
         </div>
         <div className="space-y-3 text-sm">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Activités ({c.coverage.activities})</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("ref.activities", { n: c.coverage.activities })}</h3>
           {c.coverage.discriminating === 0 && (
-            <p className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">Aucune activité discriminante pour cette compétence.</p>
+            <p className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">{t("ref.noDiscriminating")}</p>
           )}
           {byRole.map(({ role, list }) =>
             list.length ? (

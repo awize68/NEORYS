@@ -1,0 +1,8 @@
+# Socle commun aligné sur le RGPD, le texte le plus exigeant (document de référence v1.3, section 18).
+reference: RGPD (règlement UE 2016/679), appliqué par défaut
+parental_consent_under: 16
+retention_years: 3
+hosting: any
+foreign_ai_api: true
+authority: null
+to_confirm: true

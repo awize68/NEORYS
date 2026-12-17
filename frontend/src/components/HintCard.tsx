@@ -3,6 +3,7 @@ import type { HintOut } from "../lib/api";
 import { pretty } from "../lib/labels";
 import { Example } from "../pages/ChapterSummaryPage";
 import { Tag } from "./ui";
+import { t } from "../i18n";
 
 // Couleur de l'étiquette selon la précision de l'indice (1 relance … 4 exemple semblable).
 const LEVEL_CLS: Record<number, string> = {
@@ -27,14 +28,14 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
     <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
       <div className="mb-1 flex items-center gap-2">
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${LEVEL_CLS[h.level] ?? LEVEL_CLS[0]}`}>
-          {h.level > 0 ? `Indice ${h.level}/${h.max_level} · ${h.level_label}` : h.level_label}
+          {h.level > 0 ? t("hint.level", { level: h.level, max: h.max_level, label: h.level_label }) : h.level_label}
         </span>
-        {h.level === 2 && <span className="text-xs text-slate-400">calculé par SymPy</span>}
+        {h.level === 2 && <span className="text-xs text-slate-400">{t(h.details && "figure_step" in h.details ? "fig.computed" : "hint.sympy")}</span>}
       </div>
-      <p className="whitespace-pre-line text-slate-800">{rephrased?.ai ? rephrased.text : h.text}</p>
+      <p dir="auto" className="whitespace-pre-line text-slate-800">{rephrased?.ai ? rephrased.text : h.text}</p>
       {rephrased?.ai && (
         <p className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-          <Tag kind="ai" /> reformulé{rephrased.validated ? ", relu par ton professeur" : ""} ; l'indice d'origine : « {h.text} »
+          <Tag kind="ai" /> {t("hint.rephrased")}{rephrased.validated ? t("hint.reviewed") : ""}{t("hint.original", { text: h.text })}
         </p>
       )}
       {rephrased && !rephrased.ai && rephrased.reason && <p className="mt-1 text-xs text-slate-500">{rephrased.reason}</p>}
@@ -53,17 +54,17 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
           className="mt-2 inline-block text-xs text-brand-700 hover:underline"
           target="_blank"
         >
-          Relire la fiche méthode « {method.label} »
+          {t("hint.methodLink", { label: method.label })}
         </Link>
       )}
-      {method && !method.pack && <p className="mt-2 text-xs text-slate-500">Fiche méthode : {method.label}</p>}
+      {method && !method.pack && <p className="mt-2 text-xs text-slate-500">{t("hint.method", { label: method.label })}</p>}
       {h.details.sources && h.details.sources.length > 0 && (
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-brand-700 hover:underline">
-            Voir le cours : {h.details.sources.map((s) => `§ ${s.title}`).join(" · ")}
+            {t("hint.seeLesson", { sources: h.details.sources.map((s) => `§ ${s.title}`).join(" · ") })}
           </summary>
           {h.details.sources.map((s) => (
-            <blockquote key={`${s.resource}#${s.anchor}`} className="mt-1 border-l-2 border-slate-200 pl-2 text-slate-600">
+            <blockquote key={`${s.resource}#${s.anchor}`} className="mt-1 border-s-2 border-slate-200 ps-2 text-slate-600">
               <p className="font-medium text-slate-700">{s.title}</p>
               <p className="whitespace-pre-line">{s.text}</p>
               <p className="mt-0.5 text-[11px] text-slate-400">{s.resource_title}</p>
@@ -78,7 +79,7 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
       )}
       {onRephrase && h.id && h.level >= 1 && h.level <= 3 && !rephrased && (
         <button type="button" disabled={rephrasing} onClick={onRephrase} className="mt-2 text-xs text-brand-700 hover:underline disabled:text-slate-400">
-          {rephrasing ? "Reformulation en cours…" : "Je ne comprends pas : reformuler"}
+          {rephrasing ? t("hint.rephrasing") : t("hint.rephrase")}
         </button>
       )}
     </div>

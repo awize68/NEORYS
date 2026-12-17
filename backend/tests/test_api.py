@@ -34,7 +34,7 @@ def test_login_and_me(client):
 
 def test_demo_accounts_listed(client):
     d = client.get("/api/auth/demo-accounts").json()
-    assert {a["username"] for a in d["accounts"]} == {"admin", "martin", "ines", "tom", "sami"}
+    assert {a["username"] for a in d["accounts"]} == {"admin", "martin", "ines", "tom", "sami", "lea", "durand"}
 
 
 def test_dashboard_after_session_1(client):

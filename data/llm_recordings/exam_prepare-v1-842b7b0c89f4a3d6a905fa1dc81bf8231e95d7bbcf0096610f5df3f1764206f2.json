@@ -1,0 +1,218 @@
+{
+ "prompt_id": "exam_prepare",
+ "prompt_version": 1,
+ "provider": "neorys-demo",
+ "model": "redaction-manuelle",
+ "note": "Démo S10 : accompagnement rédigé à la main pour brevet-maths-entrainement-b.md (sujet fictif), rejoué sans réseau.",
+ "recorded_at": "2026-12-17T13:00:00Z",
+ "output": {
+  "questions": [
+   {
+    "number": "1.1",
+    "exercise": "Exercice 1 — Calculs",
+    "statement": "Calculer 2/3 + 1/4. Donner le résultat sous forme de fraction irréductible.",
+    "points": 15,
+    "answer_kind": "value",
+    "expected": "11/12",
+    "method": "Pour additionner deux fractions, on les écrit avec un même dénominateur, on additionne les numérateurs, puis on simplifie.",
+    "hints": [
+     "Un multiple commun à 3 et 4 est 12.",
+     "2/3 = 8/12 et 1/4 = 3/12."
+    ],
+    "solution": [
+     "2/3 + 1/4 = 8/12 + 3/12 = 11/12, fraction irréductible."
+    ],
+    "mistakes": [
+     {
+      "answer": "3/7",
+      "why": "Les numérateurs et les dénominateurs ont été additionnés.",
+      "feedback": "Mets d'abord les fractions au même dénominateur."
+     }
+    ],
+    "tips": [],
+    "skills": [
+     "Calculer avec des fractions"
+    ],
+    "criteria": [
+     "10 pts : dénominateur commun",
+     "5 pts : 11/12"
+    ],
+    "source_blocks": [
+     "b003"
+    ]
+   },
+   {
+    "number": "1.2",
+    "exercise": "Exercice 1 — Calculs",
+    "statement": "Développer et réduire l'expression (x + 4)(x − 2).",
+    "points": 15,
+    "answer_kind": "expression",
+    "expected": "x^2 + 2x - 8",
+    "method": "Double distributivité puis réduction.",
+    "hints": [
+     "Il y a quatre produits : x × x, x × (−2), 4 × x et 4 × (−2)."
+    ],
+    "solution": [
+     "(x + 4)(x − 2) = x² − 2x + 4x − 8 = x² + 2x − 8."
+    ],
+    "mistakes": [
+     {
+      "answer": "x^2 - 8",
+      "why": "Les produits croisés ont été oubliés.",
+      "feedback": "Ajoute −2x et +4x."
+     }
+    ],
+    "tips": [],
+    "skills": [
+     "Développer une expression"
+    ],
+    "criteria": [
+     "10 pts : quatre produits",
+     "5 pts : réduction"
+    ],
+    "source_blocks": [
+     "b003"
+    ]
+   },
+   {
+    "number": "2.1",
+    "exercise": "Exercice 2 — Géométrie\nDEF est un triangle rectangle en D tel que DE = 5 cm et DF = 12 cm.",
+    "statement": "Calculer la longueur EF.",
+    "points": 20,
+    "answer_kind": "value",
+    "expected": "13",
+    "method": "Dans un triangle rectangle, on utilise le théorème de Pythagore.",
+    "hints": [
+     "L'hypoténuse est le côté opposé à l'angle droit en D : [EF].",
+     "EF² = DE² + DF²."
+    ],
+    "solution": [
+     "Le triangle DEF est rectangle en D, donc d'après le théorème de Pythagore : EF² = DE² + DF² = 25 + 144 = 169.",
+     "EF = √169 = 13 cm."
+    ],
+    "mistakes": [
+     {
+      "answer": "17",
+      "why": "Les longueurs ont été additionnées.",
+      "feedback": "Additionne les carrés des longueurs."
+     },
+     {
+      "answer": "169",
+      "why": "La racine carrée a été oubliée.",
+      "feedback": "169 est EF² : prends la racine carrée."
+     }
+    ],
+    "tips": [],
+    "skills": [
+     "Utiliser le théorème de Pythagore"
+    ],
+    "criteria": [
+     "10 pts : théorème cité",
+     "10 pts : EF = 13 cm"
+    ],
+    "source_blocks": [
+     "b005"
+    ]
+   },
+   {
+    "number": "2.2",
+    "exercise": "Exercice 2 — Géométrie\nDEF est un triangle rectangle en D tel que DE = 5 cm et DF = 12 cm.",
+    "statement": "Le triangle DEF est-il isocèle ? Justifier.",
+    "points": 15,
+    "answer_kind": "open",
+    "expected": null,
+    "method": "Un triangle est isocèle s'il a deux côtés de même longueur : on compare les trois longueurs.",
+    "hints": [
+     "Compare DE, DF et EF."
+    ],
+    "solution": [
+     "DE = 5 cm, DF = 12 cm et EF = 13 cm : les trois longueurs sont différentes.",
+     "Le triangle DEF n'est donc pas isocèle."
+    ],
+    "mistakes": [],
+    "tips": [],
+    "skills": [
+     "Justifier une propriété"
+    ],
+    "criteria": [
+     "10 pts : comparaison des trois longueurs",
+     "5 pts : conclusion"
+    ],
+    "source_blocks": [
+     "b005"
+    ]
+   },
+   {
+    "number": "3.1",
+    "exercise": "Exercice 3 — Fonctions\nOn considère la fonction g définie par g(x) = 2x + 1.",
+    "statement": "Déterminer l'antécédent de 9 par la fonction g.",
+    "points": 15,
+    "answer_kind": "value",
+    "expected": "4",
+    "method": "Chercher un antécédent de b, c'est résoudre l'équation g(x) = b.",
+    "hints": [
+     "Résous 2x + 1 = 9."
+    ],
+    "solution": [
+     "2x + 1 = 9",
+     "2x = 8",
+     "x = 4."
+    ],
+    "mistakes": [
+     {
+      "answer": "19",
+      "why": "L'image de 9 a été calculée.",
+      "feedback": "On cherche x tel que g(x) = 9."
+     }
+    ],
+    "tips": [],
+    "skills": [
+     "Déterminer un antécédent"
+    ],
+    "criteria": [
+     "15 pts : antécédent 4 justifié"
+    ],
+    "source_blocks": [
+     "b007"
+    ]
+   },
+   {
+    "number": "3.2",
+    "exercise": "Exercice 3 — Fonctions\nOn considère la fonction g définie par g(x) = 2x + 1.",
+    "statement": "Résoudre l'équation 2x + 1 = 5x − 8.",
+    "points": 20,
+    "answer_kind": "value",
+    "expected": "3",
+    "method": "On regroupe les termes en x d'un côté et les nombres de l'autre.",
+    "hints": [
+     "Soustrais 2x aux deux membres.",
+     "Ajoute 8 aux deux membres, puis divise par 3."
+    ],
+    "solution": [
+     "2x + 1 = 5x − 8",
+     "1 = 3x − 8",
+     "9 = 3x",
+     "x = 3."
+    ],
+    "mistakes": [
+     {
+      "answer": "-3",
+      "why": "Un terme a changé de membre sans changer de signe.",
+      "feedback": "−8 devient +8 de l'autre côté."
+     }
+    ],
+    "tips": [],
+    "skills": [
+     "Résoudre une équation"
+    ],
+    "criteria": [
+     "15 pts : étapes",
+     "5 pts : solution 3"
+    ],
+    "source_blocks": [
+     "b007"
+    ]
+   }
+  ]
+ }
+}

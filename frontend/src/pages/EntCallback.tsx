@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { type Me } from "../lib/api";
 import { homePath, useAuth } from "../lib/auth";
 import { ENT_FLOW_KEY } from "./Login";
+import { getLocale, t } from "../i18n";
 
 interface ExchangeOut {
   access_token: string;
@@ -25,18 +26,18 @@ export default function EntCallback() {
     const flow = sessionStorage.getItem(ENT_FLOW_KEY);
     sessionStorage.removeItem(ENT_FLOW_KEY);
     if (q.get("error")) {
-      setError(q.get("error") === "access_denied" ? "Connexion annulée." : "L'ENT a refusé la connexion.");
+      setError(q.get("error") === "access_denied" ? t("ent.cancelled") : t("ent.refused"));
       return;
     }
     const code = q.get("code");
     const state = q.get("state");
     if (!code || !state || !flow) {
-      setError("La connexion a expiré : recommence depuis l'écran de connexion.");
+      setError(t("ent.expired"));
       return;
     }
     fetch("/api/auth/oidc/exchange", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept-Language": getLocale() },
       body: JSON.stringify({ code, state, flow }),
     })
       .then(async (r) => {
@@ -44,13 +45,13 @@ export default function EntCallback() {
         if (!r.ok) {
           // Compte refusé : la session ENT reste ouverte, on propose de la fermer (poste partagé).
           if (body.logout_url) setSsoLogout(body.logout_url);
-          throw new Error(typeof body.detail === "string" ? body.detail : "Connexion impossible");
+          throw new Error(typeof body.detail === "string" ? body.detail : t("ent.failed"));
         }
         const res = body as ExchangeOut;
         loginWithToken(res.access_token, res.user, res.logout_url || undefined);
         nav(homePath(res.user), { replace: true });
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Connexion impossible"));
+      .catch((e) => setError(e instanceof Error ? e.message : t("ent.failed")));
   }, [loginWithToken, nav]);
 
   return (
@@ -61,16 +62,16 @@ export default function EntCallback() {
             <p className="text-slate-800">{error}</p>
             {ssoLogout ? (
               <a href={ssoLogout} className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline">
-                Se déconnecter de l'ENT et revenir à l'écran de connexion
+                {t("ent.logoutBack")}
               </a>
             ) : (
               <Link to="/connexion" className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline">
-                Revenir à l'écran de connexion
+                {t("ent.back")}
               </Link>
             )}
           </>
         ) : (
-          <p className="text-slate-600">Connexion par l'ENT…</p>
+          <p className="text-slate-600">{t("ent.connecting")}</p>
         )}
       </div>
     </div>

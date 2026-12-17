@@ -1,0 +1,64 @@
+# Échelles d'indices (niveau 2 calculé par app/figures : éléments justes, prochaine étape qui manque ;
+# niveau 4 : une construction SEMBLABLE montrée pas à pas, jamais celle de l'exercice).
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+
+ladders:
+  - id: HG-MG1
+    misconception: MG1
+    nudge: "Ton axe est penché. Le point et son symétrique doivent-ils être à la même hauteur ?"
+    rule: "Le segment [AA'] est toujours perpendiculaire à l'axe, même quand l'axe est penché. Commence par tracer la perpendiculaire à (d) passant par A."
+    method: MTG1
+    example:
+      title: Un axe penché
+      type: construction
+      statement: "Symétrique de B par rapport à la droite (Δ)."
+      figure:
+        board: { bbox: [-1, 9, 11, -1], grid: true, snap: 0.5 }
+        given:
+          - { id: B, kind: point, at: [1, 4] }
+          - { id: D, kind: line, through: [[2, 0], [10, 8]], label: "(Δ)" }
+        construction:
+          - { id: p, kind: perpendicular, to: D, through: B, say: "La perpendiculaire à (Δ) passant par B." }
+          - { id: H, kind: intersection, of: [p, D], say: "Elle coupe (Δ) en H." }
+          - { id: c, kind: circle, center: H, through: B, say: "Compas en H, ouvert jusqu'à B." }
+          - { id: Bp, kind: intersection, of: [p, c], other_than: B, label: "B'", say: "B' est de l'autre côté, sur la perpendiculaire." }
+        answer: [Bp]
+  - id: HG-MG2
+    misconception: MG2
+    nudge: "Ton point est bien sur la perpendiculaire. Est-il à la même distance de l'axe que le point de départ ?"
+    rule: "A et A' sont à la même distance de l'axe. Pique le compas sur l'axe, au pied de la perpendiculaire, et reporte la longueur."
+    method: MTG1
+  - id: HG-CG1
+    competency: CG1
+    nudge: "Par où passe la droite qui relie un point à son symétrique ?"
+    nudge_error: "Vérifie ta figure : le point construit est-il sur la perpendiculaire à l'axe, à la même distance ?"
+    rule: "Le symétrique de A est sur la perpendiculaire à l'axe passant par A, de l'autre côté, à la même distance de l'axe."
+    method: MTG1
+    example:
+      title: Un exemple semblable
+      type: construction
+      statement: "Symétrique de B par rapport à la droite (Δ)."
+      figure:
+        board: { bbox: [-1, 9, 11, -1], grid: true, snap: 0.5 }
+        given:
+          - { id: B, kind: point, at: [1, 3] }
+          - { id: D, kind: line, through: [[4, 0], [4, 8]], label: "(Δ)" }
+        construction:
+          - { id: p, kind: perpendicular, to: D, through: B, say: "La perpendiculaire à (Δ) passant par B." }
+          - { id: H, kind: intersection, of: [p, D], say: "Elle coupe (Δ) en H." }
+          - { id: c, kind: circle, center: H, through: B, say: "Compas en H, ouvert jusqu'à B." }
+          - { id: Bp, kind: intersection, of: [p, c], other_than: B, label: "B'", say: "B' est de l'autre côté de (Δ)." }
+        answer: [Bp]
+  - id: HG-CG2
+    competency: CG2
+    nudge: "Quels points suffit-il de construire pour obtenir le symétrique d'un segment ?"
+    rule: "Le symétrique d'un segment est le segment qui joint les symétriques de ses extrémités."
+    method: MTG1
+  - id: HG-CG3
+    competency: CG3
+    nudge: "Où sont les points qui sont à la même distance de A et de B ?"
+    rule: "Deux cercles de même rayon centrés en A et en B se coupent en deux points de la médiatrice : la droite qui les joint est la médiatrice."
+    method: MTG2

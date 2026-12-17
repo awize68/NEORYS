@@ -1,0 +1,35 @@
+# Chapitre de démonstration de la fenêtre « Figure » (docs/19-figures.md) : constructions à la règle, à l'équerre
+# et au compas, vérifiées automatiquement. Brouillon rédigé par Claude, à faire valider par un enseignant.
+
+id: maths-symetrie-axiale-6e
+version: 0.1.0
+title: Symétrie axiale et médiatrice
+discipline: mathematiques
+level:
+  target: "6e"
+  curriculum_ref: "Programme de mathématiques du cycle 3 (6e) : symétrie axiale, médiatrice d'un segment"
+locale: fr-FR
+
+domain_engine:
+  id: geometry.construction
+  implementation: figures
+
+files:
+  course: course.md
+  concepts: concepts.yaml
+  prerequisites: prerequisites.yaml
+  competencies: competencies.yaml
+  misconceptions: misconceptions.yaml
+  interventions: interventions.yaml
+  activities: activities.yaml
+  assessments: assessments.yaml
+  mastery_policy: mastery_policy.yaml
+  summary: summary.yaml
+  hints: hints.yaml
+
+provenance:
+  type: teacher_authored
+  author: "Équipe NEORYS (à faire valider par un enseignant de mathématiques)"
+  created_at: 2026-12-17
+
+validation_status: proposed

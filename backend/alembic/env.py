@@ -1,4 +1,4 @@
-"""Environnement Alembic : l'URL vient de NEORYS_DATABASE_URL (app.config)."""
+"""Environnement Alembic : compte propriétaire NEORYS_MIGRATION_DATABASE_URL, sinon NEORYS_DATABASE_URL."""
 from __future__ import annotations
 
 from logging.config import fileConfig
@@ -17,7 +17,8 @@ target_metadata = Base.metadata
 
 
 def _url() -> str:
-    return config.attributes.get("database_url") or get_settings().database_url
+    s = get_settings()
+    return config.attributes.get("database_url") or s.migration_database_url or s.database_url
 
 
 def run_migrations_offline() -> None:

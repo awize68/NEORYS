@@ -1,4 +1,7 @@
 // Client HTTP minimal de l'API NEORYS. Le jeton est conservé dans le stockage local du navigateur.
+import { getLocale, t } from "../i18n";
+import type { FigureReplayData, PublicFigure } from "../figures/types";
+import { idb, offlineUser, userKey } from "../offline/store";
 
 const TOKEN_KEY = "neorys.token";
 const LOGOUT_KEY = "neorys.logout";
@@ -26,13 +29,35 @@ export class ApiError extends Error {
   }
 }
 
+/** Pas de réseau (ou serveur injoignable) : statut 0. Les pages déjà lues restent disponibles (voir `api`). */
+export const isOffline = (e: unknown) => e instanceof ApiError && e.status === 0;
+
+// Hors connexion (lot S5) : chaque page lue par un élève est gardée sur le téléphone ; sans réseau, on la relit.
+// Rien n'est gardé pour un enseignant ni pour les écrans de connexion.
+const NOT_KEPT = /^\/api\/(auth\/(login|oidc|demo)|offline\/)/;
+const keepKey = (uid: string, path: string) => userKey(uid, "get", path);
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  // Les textes produits par le serveur (tuteur, conseils, messages) suivent la langue choisie.
+  if (!headers.has("Accept-Language")) headers.set("Accept-Language", getLocale());
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
-  const res = await fetch(path, { ...init, headers });
+  const isGet = !init.method || init.method === "GET";
+  const uid = offlineUser.get();
+  const kept = isGet && !!uid && !NOT_KEPT.test(path);
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers });
+  } catch {
+    if (kept) {
+      const copy = await idb.get<T>(keepKey(uid!, path));
+      if (copy !== undefined) return copy;
+    }
+    throw new ApiError(0, t(isGet ? "offline.pageUnavailable" : "offline.needsNetwork"));
+  }
   if (!res.ok) {
     let msg = res.statusText;
     try {
@@ -42,9 +67,24 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       /* corps non JSON */
     }
     if (res.status === 401) tokenStore.clear();
-    throw new ApiError(res.status, msg);
+    // Passerelle joignable mais API injoignable derrière (proxy) : traité comme une coupure.
+    const down = res.status === 502 || res.status === 504;
+    if (down && kept) {
+      const copy = await idb.get<T>(keepKey(uid!, path));
+      if (copy !== undefined) return copy;
+    }
+    throw new ApiError(down ? 0 : res.status, down ? t(isGet ? "offline.pageUnavailable" : "offline.needsNetwork") : msg);
   }
-  return res.json() as Promise<T>;
+  const data = (await res.json()) as T;
+  if (isGet && path === "/api/auth/me") rememberOfflineUser(data as unknown as Me);
+  else if (kept) void idb.set(keepKey(uid!, path), data).catch(() => undefined);
+  return data;
+}
+
+/** Seul un élève garde des données hors connexion sur l'appareil. */
+export function rememberOfflineUser(me: Me | null) {
+  offlineUser.set(me?.role === "student" ? me.id : null);
+  if (me?.role === "student") void idb.set(keepKey(me.id, "/api/auth/me"), me).catch(() => undefined);
 }
 
 // ---------------------------------------------------------------- types
@@ -58,7 +98,11 @@ export interface Me {
   display_name: string;
   pseudonym: string | null;
   username: string;
+  institution?: string | null;
   courses: { code: string; label: string }[];
+  /** Langue d'interface retenue et langues proposées par l'établissement. */
+  locale: string;
+  locales: string[];
 }
 
 export interface SessionRef {
@@ -190,6 +234,7 @@ export interface SolutionOut {
     number_line: NumberLine | null;
     context_answer: number | null;
     check: WorkedExampleOut["check"];
+    figure?: FigureReplayData | null;
     verified_by: string;
   };
   twin: { code: string; title: string; statement: string } | null;
@@ -424,6 +469,8 @@ export interface PreviewOut {
 }
 
 export interface SandboxActivity {
+  /** Fenêtre « Figure » prévue par l'enseignant (exercice de construction ou figure d'appui). */
+  figure?: PublicFigure | null;
   code: string;
   title: string;
   statement: string;
@@ -468,10 +515,14 @@ export interface ResourceOut {
   error: string | null;
   items: Partial<Record<"proposed" | "validated" | "to_review" | "rejected", number>>;
   last_run: ExtractionRunOut | null;
+  /** Classes servies par ce document (déposé une fois, partagé sans copie). */
+  classes?: { code: string; label: string }[];
 }
 
 export interface ResourceList {
   course: { code: string; label: string };
+  /** Classes de la progression de l'enseignant (même niveau, même matière). */
+  classes?: { code: string; label: string }[];
   llm: { provider: string; model: string | null; local: boolean };
   resources: ResourceOut[];
 }
@@ -550,6 +601,8 @@ export interface WorkedExampleOut {
   solution: string | null;
   number_line: NumberLine | null;
   conclusion: string | null;
+  /** Construction montrée pas à pas (exemple semblable d'un exercice de construction). */
+  figure?: FigureReplayData | null;
   check: {
     kind: "substitution" | "test_value";
     value: string;

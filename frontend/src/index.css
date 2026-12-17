@@ -14,3 +14,10 @@ body {
   font-family: var(--font-sans);
   color: #0f172a;
 }
+
+/* Lot S3 : en arabe (RTL), les expressions mathématiques et le code restent écrits de gauche à droite. */
+[dir="rtl"] .font-mono,
+[dir="rtl"] input[dir="ltr"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

@@ -1,12 +1,29 @@
 # Données de démonstration : établissement, utilisateurs, classe, cours.
 # 100 % fictives. Aucune donnée personnelle réelle.
 
+# Réseau, établissement, année scolaire : hiérarchie du socle multi-pays (docs/12-socle-multi-pays.md).
+organization:
+  id: ORG-DEMO
+  name: "Réseau de démonstration NEORYS"
+  kind: network
+
 institution:
   id: INST-DEMO
   name: "Collège de démonstration NEORYS"
   type: college
   country: FR
+  country_name: France
+  # Réglages de l'établissement (en cascade). L'arabe est proposé ici pour l'écran test RTL (lot S3).
+  settings:
+    locales.available: [fr, en, ar]
+  locale: fr
   uai: "0999999Z"        # UAI fictif, transmis par l'ENT simulé (keycloak/realm-ent-demo.json)
+
+school_year:
+  id: "2026-2027"
+  label: "Année scolaire 2026-2027"
+  starts_on: 2026-09-01
+  ends_on: 2027-07-03
 
 # Identifiants opaques (IDO) de l'ENT simulé : la connexion par l'ENT retrouve ces comptes et leurs traces.
 # Les comptes présents dans l'ENT mais pas ici sont créés à leur première connexion (docs/11).
@@ -21,6 +38,7 @@ users:
 groups:
   - id: G-3A
     label: "3e A (démo)"
+    level: "3e"             # code de niveau du pack pays FR
     ent_code: "3A"          # code de la classe dans l'ENT (attribut DIV)
     teacher: U-PROF
     students: [U-S-A, U-S-B, U-S-C]

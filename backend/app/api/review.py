@@ -29,7 +29,9 @@ from app.api.common import course_pack_row, get_course, load_pack_cached
 from app.api.referential import FIELD_LABEL
 from app.auth.deps import can_access_course, require_roles
 from app.db import get_db
+from app.i18n.messages import tr
 from app.services import extraction as ex
+from app.services import plans
 from app.services import rephrasing as rp
 
 router = APIRouter(prefix="/api/courses/{course_code}/review-queue", tags=["à valider"])
@@ -48,21 +50,21 @@ def _course(db: Session, user: m.User, code: str) -> m.Course:
 def _item_review(it: m.ExtractedItem, catalog: dict[str, dict[str, Any]]) -> tuple[bool, str | None]:
     """(prêt pour le lot ?, raison sinon)."""
     if it.status == "to_review":
-        return False, "mis de côté pour plus tard"
+        return False, tr("review.later")
     if not it.sourced:
-        return False, "citation introuvable dans le document"
+        return False, tr("review.unsourced")
     target = ex.KIND_TARGET.get(it.kind)
     if target is None:
         return True, None
     if it.match_code and it.match_code in catalog and catalog[it.match_code]["table"] == target.__tablename__:
         return True, None
-    return False, "créerait un nouvel objet dans le référentiel"
+    return False, tr("review.newObject")
 
 
 def _pending_items(db: Session, course: m.Course) -> list[tuple[m.ExtractedItem, m.Resource]]:
     return list(db.execute(
         select(m.ExtractedItem, m.Resource).join(m.Resource, m.Resource.id == m.ExtractedItem.resource_id)
-        .where(m.Resource.course_id == course.id, m.ExtractedItem.status.in_(("proposed", "to_review")))
+        .where(plans.resources_of(course), m.ExtractedItem.status.in_(("proposed", "to_review")))
         .order_by(m.Resource.uploaded_at, m.ExtractedItem.order)).tuples())
 
 
@@ -76,9 +78,9 @@ def _pending_rephrasings(db: Session, pack_row: m.ChapterPack) -> list[tuple[m.P
 def _rephrasing_review(r: m.PreparedRephrasing, pack, ladder: m.HintLadder) -> tuple[bool, str | None]:
     h = pack.hints.get(ladder.code)
     if not (h and (getattr(h, r.field, None) or "").strip() == r.source_text):
-        return False, "l'indice d'origine a changé depuis"
+        return False, tr("review.changed")
     if r.guard:
-        return False, f"écartée par le garde-fou : {r.guard}"
+        return False, tr("review.guard", g=r.guard)
     return True, None
 
 
@@ -110,7 +112,7 @@ def review_queue(course_code: str, db: Session = Depends(get_db), user: m.User =
             "batch": ok, "reason": why})
     # Capsules : toujours une par une, dans le lecteur (c'est ce que l'élève verra, mot pour mot)
     caps = [capsule_out(db, c, pack) | {"type": "capsule", "batch": False,
-                                        "reason": "à parcourir dans le lecteur avant de valider"}
+                                        "reason": tr("review.capsule")}
             for c in db.scalars(select(m.Capsule).where(m.Capsule.pack_id == pack_row.id,
                                                         m.Capsule.status == "proposed")
                                 .order_by(m.Capsule.target_code))]

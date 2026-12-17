@@ -1,0 +1,11 @@
+# Niveaux rattachés à la CITE 2011 (ISCED), pivot entre systèmes éducatifs.
+levels:
+  - {code: cite-0, label: "Petite enfance (CITE 0)", cite: 0}
+  - {code: cite-1, label: "Primaire (CITE 1)", cite: 1}
+  - {code: cite-2, label: "Secondaire, premier cycle (CITE 2)", cite: 2}
+  - {code: cite-3, label: "Secondaire, second cycle (CITE 3)", cite: 3}
+  - {code: cite-4, label: "Post-secondaire non supérieur (CITE 4)", cite: 4}
+  - {code: cite-5, label: "Supérieur, cycle court (CITE 5)", cite: 5}
+  - {code: cite-6, label: "Licence ou équivalent (CITE 6)", cite: 6}
+  - {code: cite-7, label: "Master ou équivalent (CITE 7)", cite: 7}
+  - {code: cite-8, label: "Doctorat (CITE 8)", cite: 8}

@@ -1,0 +1,157 @@
+# Exercices de construction (fenêtre « Figure », docs/19-figures.md).
+#
+# figure.given        : objets donnés par l'énoncé ;
+# figure.construction : construction de référence, rejouée par le serveur : elle vérifie la figure de l'élève
+#                       (figure.answer = objets qu'elle doit contenir) et se montre pas à pas (`say`) ;
+# figure.mistakes     : constructions fautives connues -> erreur type reconnue (relation same : l'élève a obtenu
+#                       ce point ; lies_on : son point est sur cet objet).
+# Coordonnées : unités du quadrillage. L'élève ne reçoit jamais la construction ni les erreurs types.
+
+defaults:
+  provenance: { type: teacher_authored }
+  validation_status: proposed
+  input_mode: figure
+
+activities:
+  - id: F01
+    title: Symétrique d'un point (axe vertical, quadrillage)
+    type: construction
+    statement: "Construis le point A', symétrique du point A par rapport à la droite (d)."
+    competencies: [{ id: CG1, role: main }]
+    difficulty: 1
+    role: practice
+    discriminates: [MG2]
+    figure:
+      board: { bbox: [-1, 9, 11, -1], grid: true, snap: 0.5 }
+      given:
+        - { id: A, kind: point, at: [2, 5] }
+        - { id: d, kind: line, through: [[5, 0], [5, 8]], label: "(d)" }
+      tools: [point, segment, line, perpendicular, circle, compass, intersection, delete]
+      construction:
+        - { id: p, kind: perpendicular, to: d, through: A, say: "Je trace la perpendiculaire à (d) passant par A, avec l'équerre." }
+        - { id: H, kind: intersection, of: [p, d], say: "Elle coupe (d) en H." }
+        - { id: c, kind: circle, center: H, through: A, say: "Je pique le compas en H et je l'ouvre jusqu'à A." }
+        - { id: Ap, kind: intersection, of: [p, c], other_than: A, label: "A'", say: "Le compas recoupe la perpendiculaire en A', de l'autre côté de (d)." }
+      answer: [Ap]
+      mistakes:
+        - { misconception: MG2, match: p, relation: lies_on }
+
+  - id: F02
+    title: Symétrique d'un segment (axe horizontal)
+    type: construction
+    statement: "Construis le segment [A'B'], symétrique du segment [AB] par rapport à la droite (d)."
+    competencies: [{ id: CG2, role: main }, { id: CG1, role: secondary }]
+    difficulty: 2
+    role: practice
+    discriminates: [MG2]
+    figure:
+      board: { bbox: [-1, 9, 11, -1], grid: true, snap: 0.5 }
+      given:
+        - { id: A, kind: point, at: [2, 6] }
+        - { id: B, kind: point, at: [7, 7] }
+        - { id: AB, kind: segment, through: [A, B] }
+        - { id: d, kind: line, through: [[0, 4], [10, 4]], label: "(d)" }
+      tools: [point, segment, line, perpendicular, circle, compass, intersection, delete]
+      construction:
+        - { id: pA, kind: perpendicular, to: d, through: A, say: "Je trace la perpendiculaire à (d) passant par A." }
+        - { id: HA, kind: intersection, of: [pA, d], hidden: true }
+        - { id: cA, kind: circle, center: HA, through: A, say: "Je reporte la distance de A à (d) de l'autre côté, au compas." }
+        - { id: Ap, kind: intersection, of: [pA, cA], other_than: A, label: "A'", say: "J'obtiens A'." }
+        - { id: pB, kind: perpendicular, to: d, through: B, say: "Je fais de même pour B." }
+        - { id: HB, kind: intersection, of: [pB, d], hidden: true }
+        - { id: cB, kind: circle, center: HB, through: B, say: "Je reporte la distance de B à (d)." }
+        - { id: Bp, kind: intersection, of: [pB, cB], other_than: B, label: "B'", say: "J'obtiens B'." }
+        - { id: s, kind: segment, through: [Ap, Bp], say: "Je trace le segment [A'B']." }
+      answer: [Ap, Bp, s]
+      mistakes:
+        - { misconception: MG2, match: pA, relation: lies_on }
+        - { misconception: MG2, match: pB, relation: lies_on }
+
+  - id: F03
+    title: Symétrique d'un point (axe penché)
+    type: construction
+    statement: "Construis le point A', symétrique du point A par rapport à la droite (d)."
+    competencies: [{ id: CG1, role: main }]
+    difficulty: 2
+    role: discriminating
+    discriminates: [MG1, MG2]
+    figure:
+      board: { bbox: [-1, 9, 11, -1], grid: true, snap: 0.5 }
+      given:
+        - { id: A, kind: point, at: [2, 6] }
+        - { id: d, kind: line, through: [[0, 0], [8, 8]], label: "(d)" }
+      tools: [point, segment, line, perpendicular, circle, compass, intersection, delete]
+      construction:
+        - { id: p, kind: perpendicular, to: d, through: A, say: "Je trace la perpendiculaire à (d) passant par A : elle aussi est penchée." }
+        - { id: H, kind: intersection, of: [p, d], say: "Elle coupe (d) en H." }
+        - { id: c, kind: circle, center: H, through: A, say: "Compas en H, ouvert jusqu'à A." }
+        - { id: Ap, kind: intersection, of: [p, c], other_than: A, label: "A'", say: "A' est de l'autre côté de (d), sur la perpendiculaire." }
+      answer: [Ap]
+      mistakes:
+        # reporté horizontalement (miroir vertical) : A(2, 6) -> (10, 6)
+        - misconception: MG1
+          construction:
+            - { id: hz, kind: line, through: [A, [9, 6]] }
+            - { id: I, kind: intersection, of: [hz, d] }
+            - { id: W, kind: reflection, of: A, center: I }
+          match: W
+        # reporté verticalement : A(2, 6) -> (2, -2)
+        - misconception: MG1
+          construction:
+            - { id: vt, kind: line, through: [A, [2, 0]] }
+            - { id: J, kind: intersection, of: [vt, d] }
+            - { id: W2, kind: reflection, of: A, center: J }
+          match: W2
+        - { misconception: MG2, match: p, relation: lies_on }
+
+  - id: F04
+    title: Médiatrice d'un segment au compas
+    type: construction
+    statement: "Construis la médiatrice du segment [AB] avec le compas."
+    competencies: [{ id: CG3, role: main }]
+    difficulty: 2
+    role: practice
+    figure:
+      board: { bbox: [-1, 9, 11, -1], grid: false, snap: 0 }
+      given:
+        - { id: A, kind: point, at: [2, 3] }
+        - { id: B, kind: point, at: [8, 5] }
+        - { id: AB, kind: segment, through: [A, B] }
+      tools: [point, line, circle, compass, intersection, delete]
+      construction:
+        - { id: c1, kind: circle, center: A, through: B, say: "Je trace le cercle de centre A passant par B." }
+        - { id: c2, kind: circle, center: B, through: A, say: "Avec la même ouverture, le cercle de centre B passant par A." }
+        - { id: I, kind: intersection, of: [c1, c2], index: 0, say: "Les deux cercles se coupent en un premier point..." }
+        - { id: J, kind: intersection, of: [c1, c2], index: 1, say: "... et en un second point." }
+        - { id: m, kind: line, through: [I, J], label: "(m)", say: "La droite qui passe par ces deux points est la médiatrice de [AB]." }
+      answer: [m]
+
+  - id: F05
+    title: Symétrique d'un point sans quadrillage
+    type: construction
+    statement: "Sans quadrillage, construis le point A', symétrique du point A par rapport à la droite (d), avec l'équerre et le compas."
+    competencies: [{ id: CG1, role: main }]
+    difficulty: 3
+    role: verification
+    discriminates: [MG1, MG2]
+    figure:
+      board: { bbox: [-1, 9, 11, -1], grid: false, snap: 0 }
+      given:
+        - { id: A, kind: point, at: [3, 6] }
+        - { id: d, kind: line, through: [[1, 1], [9, 5]], label: "(d)" }
+      tools: [point, line, perpendicular, circle, compass, intersection, delete]
+      construction:
+        - { id: p, kind: perpendicular, to: d, through: A, say: "Je trace la perpendiculaire à (d) passant par A." }
+        - { id: H, kind: intersection, of: [p, d], say: "Elle coupe (d) en H." }
+        - { id: c, kind: circle, center: H, through: A, say: "Compas en H, ouvert jusqu'à A." }
+        - { id: Ap, kind: intersection, of: [p, c], other_than: A, label: "A'", say: "J'obtiens A'." }
+      answer: [Ap]
+      tolerance: 0.08
+      mistakes:
+        - misconception: MG1
+          construction:
+            - { id: hz, kind: line, through: [A, [9, 6]] }
+            - { id: I, kind: intersection, of: [hz, d] }
+            - { id: W, kind: reflection, of: A, center: I }
+          match: W
+        - { misconception: MG2, match: p, relation: lies_on }
