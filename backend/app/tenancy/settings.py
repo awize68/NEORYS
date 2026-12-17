@@ -1,4 +1,5 @@
-"""Réglages en cascade : plateforme → pays → organisations (de la racine à la feuille) → établissement → classe.
+"""Réglages en cascade : plateforme → pack pays (ou générique) → pays → organisations (de la racine à la feuille)
+→ établissement → classe.
 
 Chaque niveau peut remplacer la valeur du niveau supérieur, sauf si celui-ci l'a verrouillée (`locked`).
 Seules les clés déclarées dans `REGISTRY` sont acceptées : un réglage inconnu est une faute de frappe.
@@ -76,7 +77,7 @@ def chain(db: Session, institution_id: uuid.UUID | None = None, group_id: uuid.U
         orgs.insert(0, org.id)
         country = country or org.country_code
         oid = org.parent_id
-    levels = [("platform", "")]
+    levels = [("platform", ""), ("pack", _pack_code(db, country))]
     if country:
         levels.append(("country", country))
     levels += [("organization", str(o)) for o in orgs]
@@ -85,6 +86,29 @@ def chain(db: Session, institution_id: uuid.UUID | None = None, group_id: uuid.U
     if group_id is not None:
         levels.append(("group", str(group_id)))
     return levels
+
+
+def _pack_code(db: Session, country: str | None) -> str:
+    """Pack pays du pays (`country.pack_code`), sinon le pack générique."""
+    from app.country_packs.loader import GENERIC
+
+    code = db.scalar(select(m.Country.pack_code).where(m.Country.code == country)) if country else None
+    return code or GENERIC
+
+
+def _pack_values(code: str) -> dict[str, Any]:
+    from app.country_packs.loader import CountryPackError, derived_settings, get_pack
+
+    try:
+        return derived_settings(get_pack(code))
+    except CountryPackError:
+        return {}  # pack absent ou invalide : la cascade continue sans lui (signalé par validate-country-pack)
+
+
+def get_pack_ref(code: str) -> str:
+    from app.country_packs.loader import get_pack
+
+    return get_pack(code).ref
 
 
 def resolve(db: Session, key: str, institution_id: uuid.UUID | None = None, group_id: uuid.UUID | None = None,
@@ -105,6 +129,12 @@ def resolve_all(db: Session, institution_id: uuid.UUID | None = None, group_id: 
     for k in keys:
         res = Resolved(k, REGISTRY[k].default, "default")
         for lvl in levels:
+            if lvl[0] == "pack":
+                values = _pack_values(lvl[1])
+                if k in values:
+                    pack = get_pack_ref(lvl[1])
+                    res = Resolved(k, values[k], f"pack:{pack}")
+                continue
             row = by_level.get((*lvl, k))
             if row is None:
                 continue

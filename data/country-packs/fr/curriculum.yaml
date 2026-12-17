@@ -1,0 +1,30 @@
+# Extrait du programme de mathématiques du cycle 4 (attendus de fin de cycle), sans contenu nouveau :
+# il rattache le chapitre existant au programme français.
+name: Programme de mathématiques du cycle 4
+expectations:
+  - code: FR-C4-MATH-ALG-1
+    level: 4e
+    subject: mathematiques
+    label: Mettre un problème en équation en vue de sa résolution
+    covered_by:
+      - {pack: maths-equations-inequations-1, competency: C1}
+  - code: FR-C4-MATH-ALG-2
+    level: 3e
+    subject: mathematiques
+    label: Résoudre des équations du premier degré
+    covered_by:
+      - {pack: maths-equations-inequations-1, competency: C2}
+      - {pack: maths-equations-inequations-1, competency: C3}
+  - code: FR-C4-MATH-ALG-3
+    level: 3e
+    subject: mathematiques
+    label: Résoudre des inéquations du premier degré et représenter leurs solutions
+    covered_by:
+      - {pack: maths-equations-inequations-1, competency: C5}
+      - {pack: maths-equations-inequations-1, competency: C6}
+  - code: FR-C4-MATH-NUM-1
+    level: 4e
+    subject: mathematiques
+    label: Utiliser les nombres relatifs et les opérations inverses
+    covered_by:
+      - {pack: maths-equations-inequations-1, competency: C4}

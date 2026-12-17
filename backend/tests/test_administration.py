@@ -36,7 +36,7 @@ def test_school_admin_builds_a_school_from_scratch(client):
     admin = login(client, "admin")
     ov = client.get("/api/administration", headers=admin).json()
     assert ov["institution"]["code"] == "INST-DEMO" and ov["subjects"]
-    assert ov["settings"]["subjects.catalog"]["source"] == "default"
+    assert ov["settings"]["subjects.catalog"]["source"] == "pack:generic@1.0"  # pack générique (S4)
 
     r = client.post("/api/administration/years", headers=admin,
                     json={"code": "2027-2028", "label": "Année 2027-2028", "activate": False})

@@ -1,0 +1,10 @@
+# Catalogue courant ; chaque établissement peut en ajouter. Un niveau absent de by_level reçoit tout le catalogue.
+catalog:
+  - {code: mathematiques, label: Mathématiques}
+  - {code: francais, label: Français}
+  - {code: anglais, label: Anglais}
+  - {code: sciences, label: Sciences}
+  - {code: physique-chimie, label: Physique-chimie}
+  - {code: svt, label: Sciences de la vie et de la Terre}
+  - {code: histoire-geographie, label: Histoire-géographie}
+  - {code: informatique, label: Informatique}

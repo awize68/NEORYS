@@ -1,0 +1,10 @@
+# Programme générique : attendus neutres, rattachés aux niveaux CITE.
+name: Attendus génériques
+expectations:
+  - code: G-MATH-2-ALG-1
+    level: cite-2
+    subject: mathematiques
+    label: Résoudre des équations et des inéquations du premier degré à une inconnue
+    covered_by:
+      - {pack: maths-equations-inequations-1, competency: C3}
+      - {pack: maths-equations-inequations-1, competency: C5}

@@ -1,0 +1,5 @@
+year_start_month: 9
+periods:
+  - {code: T1, label: Premier trimestre}
+  - {code: T2, label: Deuxième trimestre}
+  - {code: T3, label: Troisième trimestre}

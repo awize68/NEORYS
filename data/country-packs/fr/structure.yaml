@@ -1,0 +1,22 @@
+levels:
+  - {code: PS, label: Petite section, cite: 0, cycle: "1"}
+  - {code: MS, label: Moyenne section, cite: 0, cycle: "1"}
+  - {code: GS, label: Grande section, cite: 0, cycle: "1"}
+  - {code: CP, label: CP, cite: 1, cycle: "2"}
+  - {code: CE1, label: CE1, cite: 1, cycle: "2"}
+  - {code: CE2, label: CE2, cite: 1, cycle: "2"}
+  - {code: CM1, label: CM1, cite: 1, cycle: "3"}
+  - {code: CM2, label: CM2, cite: 1, cycle: "3"}
+  - {code: 6e, label: 6e, cite: 2, cycle: "3"}
+  - {code: 5e, label: 5e, cite: 2, cycle: "4"}
+  - {code: 4e, label: 4e, cite: 2, cycle: "4"}
+  - {code: 3e, label: 3e, cite: 2, cycle: "4"}
+  - {code: 2de, label: Seconde, cite: 3}
+  - {code: 1re, label: Première, cite: 3}
+  - {code: Tle, label: Terminale, cite: 3}
+  - {code: L1, label: Licence 1, cite: 6}
+  - {code: L2, label: Licence 2, cite: 6}
+  - {code: L3, label: Licence 3, cite: 6}
+  - {code: M1, label: Master 1, cite: 7}
+  - {code: M2, label: Master 2, cite: 7}
+  - {code: D, label: Doctorat, cite: 8}

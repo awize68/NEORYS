@@ -94,6 +94,11 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("path", nargs="?")
     lp = sub.add_parser("load-pack")
     lp.add_argument("path", nargs="?")
+    vc = sub.add_parser("validate-country-pack", help="valide un pack pays (code ou dossier ; défaut : tous)")
+    vc.add_argument("target", nargs="?")
+    sc = sub.add_parser("set-country-pack", help="choisit le pack pays d'un pays (sans code : pack générique)")
+    sc.add_argument("country")
+    sc.add_argument("code", nargs="?")
     sub.add_parser("reset-demo")
     sub.add_parser("demo-advice", help="prépare la démo des conseils à l'enseignant (pastille 💡)")
     sd = sub.add_parser("seed-demo")
@@ -157,6 +162,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Compte {st.user} : superutilisateur={st.superuser}, contourne la RLS={st.bypass_rls}, "
               f"propriétaire des tables={st.owns_tables} -> RLS {'ACTIVE' if st.rls_active else 'INACTIVE'}")
         return 0 if st.rls_active else 1
+    if args.cmd == "validate-country-pack":
+        from app.country_packs.loader import available
+        from app.country_packs.service import validate
+
+        ok = True
+        for target in [args.target] if args.target else available():
+            pack, problems = validate(target)
+            if pack is not None:
+                print(f"Pack pays {pack.ref} ({pack.manifest.name}) : validation OK ({len(pack.structure.levels)} "
+                      f"niveaux, {len(pack.subjects.catalog)} matières, "
+                      f"{len(pack.curriculum.expectations)} attendus du programme).")
+            else:
+                ok = False
+                print(f"Pack pays {target} : invalide\n" + "\n".join(f"- {p}" for p in problems))
+        return 0 if ok else 1
     if args.cmd == "validate-pack":
         from app.packs.yaml_source import PackInvalid, read_pack_dir, validate_pack
 
@@ -315,6 +335,17 @@ def main(argv: list[str] | None = None) -> int:
             except LookupError as exc:
                 print(exc)
                 return 1
+        elif args.cmd == "set-country-pack":
+            from app.country_packs.loader import CountryPackError
+            from app.country_packs.service import assign
+
+            try:
+                row = assign(db, args.country, args.code)
+            except CountryPackError as exc:
+                print(exc)
+                return 1
+            db.commit()
+            print(f"Pays {row.code} : pack {row.pack_code + '@' + row.pack_version if row.pack_code else 'générique'}.")
         elif args.cmd == "reset-demo":
             from app.services.seed import reset_demo
 

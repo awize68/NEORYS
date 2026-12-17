@@ -1,0 +1,14 @@
+# Pack générique : s'applique tant qu'aucun pack pays n'est choisi. Ouvert à tous les niveaux (CITE 0 à 8),
+# à toutes les matières et à tout type d'établissement. Noms neutres ; l'établissement peut tout compléter.
+code: generic
+version: "1.0"
+name: Pack générique (tous pays)
+country: null
+locales: [fr, en, ar]
+institution_types:
+  - {code: preschool, label: École maternelle}
+  - {code: primary, label: École primaire}
+  - {code: lower-secondary, label: Collège}
+  - {code: upper-secondary, label: Lycée}
+  - {code: vocational, label: Centre de formation}
+  - {code: university, label: Université}

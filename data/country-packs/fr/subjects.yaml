@@ -1,0 +1,20 @@
+catalog:
+  - {code: mathematiques, label: Mathématiques}
+  - {code: francais, label: Français}
+  - {code: anglais, label: Anglais}
+  - {code: sciences, label: Sciences et technologie}
+  - {code: physique-chimie, label: Physique-chimie}
+  - {code: svt, label: Sciences de la vie et de la Terre}
+  - {code: technologie, label: Technologie}
+  - {code: histoire-geographie, label: Histoire-géographie}
+  - {code: informatique, label: Numérique et sciences informatiques}
+by_level:
+  CP: [mathematiques, francais, anglais, sciences]
+  CE1: [mathematiques, francais, anglais, sciences]
+  CE2: [mathematiques, francais, anglais, sciences]
+  CM1: [mathematiques, francais, anglais, sciences, histoire-geographie]
+  CM2: [mathematiques, francais, anglais, sciences, histoire-geographie]
+  6e: [mathematiques, francais, anglais, sciences, histoire-geographie]
+  5e: [mathematiques, francais, anglais, physique-chimie, svt, technologie, histoire-geographie]
+  4e: [mathematiques, francais, anglais, physique-chimie, svt, technologie, histoire-geographie]
+  3e: [mathematiques, francais, anglais, physique-chimie, svt, technologie, histoire-geographie]

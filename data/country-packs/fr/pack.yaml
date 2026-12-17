@@ -1,0 +1,13 @@
+# Pack pays France. Le programme français est un pack pays parmi d'autres (décision D21).
+code: fr
+version: "1.0"
+name: France
+country: FR
+locales: [fr, en, ar]
+institution_types:
+  - {code: ecole-maternelle, label: École maternelle}
+  - {code: ecole-elementaire, label: École élémentaire}
+  - {code: college, label: Collège}
+  - {code: lycee, label: Lycée}
+  - {code: lycee-pro, label: Lycée professionnel}
+  - {code: universite, label: Université}
