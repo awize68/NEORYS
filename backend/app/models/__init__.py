@@ -1,5 +1,6 @@
 """Modèle de données de NEORYS (docs/02-modele-de-donnees.md). Importer ce module enregistre toutes les tables."""
 from app.models.base import Base
+from app.models.exams import ExamAttempt, ExamPaper, ExamQuestion
 from app.models.learning import (
     AuditLog,
     Capsule,

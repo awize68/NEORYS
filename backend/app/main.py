@@ -13,6 +13,7 @@ from app.api import (
     capsules,
     country_packs,
     courses,
+    exams,
     home,
     offline,
     referential,
@@ -51,7 +52,7 @@ def create_app() -> FastAPI:
     app.add_middleware(UiLocaleMiddleware)
     for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router,
               resources.router, tutor.router, review.router, capsules.router, administration.router, home.router,
-              country_packs.router, offline.router):
+              country_packs.router, offline.router, exams.router):
         app.include_router(r)
 
     @app.get("/api/health", tags=["santé"])

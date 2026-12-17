@@ -10,6 +10,7 @@ Un pack pays est un dossier versionné de fichiers YAML :
   legal.yaml       profil légal : consentement parental, conservation, hébergement, IA
   curriculum.yaml  programme : attendus par niveau, et compétences des packs chapitres qui les couvrent
   settings.yaml    (facultatif) valeurs de réglages imposées ou proposées par le pays
+  exams.yaml       (facultatif) examens nationaux (Brevet, Bac, BEM…) et sources officielles de leurs sujets
 
 Aucune règle de pays n'est écrite dans le code : elle vient d'ici.
 """
@@ -117,6 +118,43 @@ class Curriculum(Strict):
     expectations: list[Expectation] = Field(default_factory=list)
 
 
+class ExamSubject(Strict):
+    subject: str
+    duration_min: int = Field(gt=0, le=600)
+    points: float = Field(gt=0)
+    """Total des points du sujet (ex. 100 pour les mathématiques du Brevet)."""
+
+
+class Exam(Strict):
+    """Examen national (Brevet, Bac, BEM…) : son niveau et ses épreuves."""
+
+    code: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    label: str
+    level: str
+    subjects: list[ExamSubject] = Field(min_length=1)
+
+
+class ExamSource(Strict):
+    """Source officielle de sujets : seuls ses domaines peuvent être téléchargés, et sa licence suit chaque sujet."""
+
+    code: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    label: str
+    publisher: str
+    url: str | None = None
+    domains: list[str] = Field(default_factory=list)
+    """Sites d'où un sujet peut être téléchargé ; vide : import par fichier seulement."""
+    exams: list[str] = Field(min_length=1)
+    licence: str
+    reuse: Literal["allowed", "to_confirm", "forbidden"] = "to_confirm"
+    """`allowed` : réutilisation commerciale permise ; `to_confirm` : à vérifier avant publication ;
+    `forbidden` : la source ne peut pas alimenter la bibliothèque."""
+
+
+class Exams(Strict):
+    exams: list[Exam] = Field(default_factory=list)
+    sources: list[ExamSource] = Field(default_factory=list)
+
+
 class CountryPack(Strict):
     manifest: Manifest
     structure: Structure
@@ -126,6 +164,7 @@ class CountryPack(Strict):
     legal: Legal
     curriculum: Curriculum
     settings: dict[str, object] = Field(default_factory=dict)
+    exams: Exams = Field(default_factory=Exams)
 
     @property
     def ref(self) -> str:

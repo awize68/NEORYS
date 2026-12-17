@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     """`offline` (ou `replay`) : réponses enregistrées, aucun appel réseau (plan B de la démo) ;
     `ollama` : modèle local (Qwen) ; `openai_compat` : toute API compatible OpenAI ;
     `anthropic` : API Claude (clé dans ANTHROPIC_API_KEY, jamais dans le dépôt)."""
+    exam_llm_provider: str = Field("", validation_alias=_env("exam_llm_provider"))
+    """Fournisseur qui prépare les corrigés des annales (S10) : en général un LLM distant (`anthropic`,
+    `openai_compat`) ; vide : le même que `llm_provider`. Le profil légal du pays peut l'interdire."""
+    exam_llm_model: str = Field("", validation_alias=_env("exam_llm_model"))
     llm_timeout_seconds: float = Field(1800.0, validation_alias=_env("llm_timeout_seconds"))
     """Délai maximal d'UN appel au modèle. Sur CPU, un petit Qwen met une à plusieurs minutes par appel."""
     ollama_base_url: str = Field("http://localhost:11434", validation_alias=_env("ollama_base_url", "ollama_url"))

@@ -222,7 +222,70 @@ class CapsuleDraft(BaseModel):
     cited: list[str] = Field(default_factory=list)
     """Identifiants des passages du cours utilisés (« S1 »…) : ils doivent figurer parmi ceux fournis."""
 
+
+class ExamMistake(BaseModel):
+    """Erreur fréquente sur une question d'examen : la réponse fausse typique et ce qu'on dit à l'élève."""
+
+    answer: str = Field(default="", max_length=200)
+    """Réponse finale fausse typique (vide pour une question ouverte)."""
+    why: str = Field(max_length=400)
+    feedback: str = Field(max_length=600)
+
+
+class ExamQuestionDraft(BaseModel):
+    """Une question d'un sujet d'examen et son accompagnement (relu par un enseignant avant publication)."""
+
+    number: str = Field(min_length=1, max_length=32)
+    exercise: str = Field(default="", max_length=3000)
+    statement: str = Field(min_length=1, max_length=3000)
+    points: float | None = None
+    answer_kind: Literal["value", "expression", "open"] = "open"
+    expected: str | None = Field(default=None, max_length=200)
+    """Réponse finale exacte (nombre ou expression), seulement pour `value` et `expression`."""
+    method: str = Field(max_length=1500)
+    hints: list[str] = Field(min_length=1, max_length=4)
+    solution: list[str] = Field(min_length=1, max_length=12)
+    mistakes: list[ExamMistake] = Field(default_factory=list, max_length=4)
+    tips: list[str] = Field(default_factory=list, max_length=4)
+    skills: list[str] = Field(default_factory=list, max_length=4)
+    criteria: list[str] = Field(default_factory=list, max_length=6)
+    """Barème détaillé (« 1 pt : formule de Pythagore citée »…), pour l'auto-évaluation de l'élève."""
+    source_blocks: list[str] = Field(default_factory=list)
+
+
+class ExamPreparation(BaseModel):
+    questions: list[ExamQuestionDraft] = Field(min_length=1, max_length=60)
+
 PROMPTS: dict[str, Prompt] = {p.id: p for p in [
+    Prompt(
+        id="exam_prepare",
+        version=1,
+        system=("Tu es professeur et correcteur d'examens nationaux. Tu prépares l'accompagnement d'un sujet "
+                "officiel pour des élèves qui révisent seuls : corrigé détaillé, méthodes et astuces. Un enseignant "
+                "relira tout avant publication. Tu suis le sujet fourni sans rien inventer ni omettre."),
+        template=(
+            "Examen : {exam} ; matière : {subject} ; niveau : {level}.\n"
+            "Sujet : {title}\n\n"
+            "Texte du sujet, en blocs numérotés :\n{chunks}\n\n"
+            "Découpe le sujet en questions, dans l'ordre, une entrée par question numérotée de l'élève "
+            "(« 1 », « 2.a », « Ex2-3 »…). Pour chacune :\n"
+            "- exercise : titre et données communes de l'exercice (recopie les données utiles) ;\n"
+            "- statement : l'énoncé exact de la question ; points : barème s'il est indiqué ;\n"
+            "- answer_kind : `value` si la réponse finale est un nombre, `expression` si c'est une expression "
+            "littérale, `open` sinon (démonstration, rédaction, justification) ; expected : la réponse finale "
+            "exacte pour `value` et `expression` (sans unité), sinon null ;\n"
+            "- method : la méthode générale à appliquer, sans les nombres de la question ;\n"
+            "- hints : 2 à 3 indices de plus en plus précis, qui ne donnent jamais la réponse ;\n"
+            "- solution : le corrigé rédigé, une étape par élément, comme on l'attend sur la copie ;\n"
+            "- mistakes : les erreurs fréquentes des candidats (réponse fausse typique, pourquoi, que dire) ;\n"
+            "- tips : astuces d'examen (vérification, rédaction, gestion du temps) ; skills : compétences évaluées ;\n"
+            "- criteria : barème détaillé, un critère par élément avec ses points ;\n"
+            "- source_blocks : identifiants des blocs du sujet utilisés.\n"
+            "Tutoie l'élève. Réponds en JSON conforme au schéma fourni."
+        ),
+        output_model=ExamPreparation,
+        max_output_tokens=16000,
+    ),
     Prompt(
         id="explain_with_sources",
         version=1,

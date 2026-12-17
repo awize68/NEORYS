@@ -102,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("reset-demo")
     sub.add_parser("demo-advice", help="prépare la démo des conseils à l'enseignant (pastille 💡)")
     sub.add_parser("demo-geometry", help="ajoute la démo de la fenêtre Figure (6e A, élève lea), sans rien effacer")
+    sub.add_parser("demo-annales", help="ajoute la démo « Préparer le Brevet / le Bac » (3e B, élève noah), sans rien "
+                                        "effacer")
     sd = sub.add_parser("seed-demo")
     sd.add_argument("--if-empty", action="store_true")
     ev = sub.add_parser("eval-extraction")
@@ -328,6 +330,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(exc)
                 return 1
             print("\n".join(lines))
+        elif args.cmd == "demo-annales":
+            from app.services import demo_exams
+
+            try:
+                print("\n".join(demo_exams.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
         elif args.cmd == "demo-geometry":
             from app.services import demo_geometry
 

@@ -8,6 +8,7 @@ import { reviewQueueKey, type ReviewQueue } from "../pages/ReviewQueue";
 import { t } from "../i18n";
 import LanguageSelect from "./LanguageSelect";
 import { startAutoSync, useOfflineStatus } from "../offline/sync";
+import { examNavLabel, useMyExams } from "../pages/ExamsPage";
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   `inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 ${isActive ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`;
@@ -46,12 +47,15 @@ export default function Layout() {
   const offline = useOfflineStatus();
   const isStudent = user?.role === "student";
   useEffect(() => (isStudent ? startAutoSync() : undefined), [isStudent]);
+  const myExams = useMyExams(isStudent);
   if (!user) return null;
   const links: { to: string; label: string; badge?: number }[] = [];
   const tools: { to: string; label: string }[] = [];
   if (user.role === "student") {
     links.push({ to: "/moi", label: t("nav.myClass") });
     links.push({ to: "/moi/parcours", label: t("nav.myProgress") });
+    const examLabel = examNavLabel(myExams);  // seulement aux niveaux d'examen (3e, 1re, Tle…)
+    if (examLabel) links.push({ to: "/moi/examens", label: examLabel });
     links.push({ to: "/essai", label: t("nav.practice") });
     links.push({ to: "/moi/hors-connexion", label: t("nav.offline"), badge: offline.pending });
   } else {
@@ -65,6 +69,7 @@ export default function Layout() {
     tools.push({ to: "/referentiel", label: t("nav.referential") });
     tools.push({ to: "/referentiel/reformulations", label: t("nav.rephrasings") });
     tools.push({ to: "/essai", label: t("nav.analyse") });
+    tools.push({ to: "/annales", label: t("nav.examPapers") });
     if (user.role === "admin") {
       tools.push({ to: "/etablissement", label: t("nav.mySchool") });
       tools.push({ to: "/admin", label: t("nav.admin") });

@@ -40,6 +40,7 @@ def load_folder(folder: Path) -> CountryPack:
     data = {name: _read(folder, name) for name in FILES}
     data["manifest"] = data.pop("pack")
     data["settings"] = _read(folder, "settings", required=False)
+    data["exams"] = _read(folder, "exams", required=False)
     try:
         pack = CountryPack.model_validate(data)
     except ValidationError as exc:
@@ -77,6 +78,13 @@ def check(pack: CountryPack, chapters: dict[str, set[str]] | None = None) -> lis
             elif ref.competency not in chapters[ref.pack]:
                 pb.append(f"curriculum.{e.code} : compétence inconnue {ref.pack}/{ref.competency}")
     pb += [f"settings : réglage inconnu {k}" for k in pack.settings if k not in REGISTRY]
+    exam_codes = {e.code for e in pack.exams.exams}
+    for e in pack.exams.exams:
+        if e.level not in levels:
+            pb.append(f"exams.{e.code} : niveau inconnu {e.level}")
+        pb += [f"exams.{e.code} : matière inconnue {s.subject}" for s in e.subjects if s.subject not in subjects]
+    for src in pack.exams.sources:
+        pb += [f"exams.sources.{src.code} : examen inconnu {x}" for x in src.exams if x not in exam_codes]
     if pack.grading.scale in ("points", "percent") and pack.grading.max is None:
         pb.append("grading.max : obligatoire pour ce barème")
     return pb

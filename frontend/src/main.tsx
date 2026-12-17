@@ -19,6 +19,8 @@ import EntCallback from "./pages/EntCallback";
 import Login from "./pages/Login";
 import MyProgress from "./pages/MyProgress";
 import OfflinePage from "./pages/OfflinePage";
+import { ExamAttemptPage, ExamsPage } from "./pages/ExamsPage";
+import { ExamPaperAdmin, ExamsAdmin } from "./pages/ExamsAdmin";
 import ReferentialPage from "./pages/Referential";
 import ResourceAnalysisPage from "./pages/ResourceAnalysis";
 import ResourcesPage from "./pages/Resources";
@@ -68,6 +70,10 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/moi" element={<StudentHome />} />
               <Route path="/moi/parcours" element={<MyProgress />} />
               <Route path="/moi/hors-connexion" element={<OfflinePage />} />
+              <Route path="/moi/examens" element={<ExamsPage />} />
+              <Route path="/moi/examens/travail/:attemptId" element={<ExamAttemptPage />} />
+              <Route path="/annales" element={<ExamsAdmin />} />
+              <Route path="/annales/:paperId" element={<ExamPaperAdmin />} />
               <Route path="/moi/dossiers/:courseCode" element={<StudentFolder />} />
               <Route path="/moi/cours/:courseCode/chapitres/:packCode" element={<StudentChapter />} />
               <Route path="/mes-classes" element={<MyClasses />} />

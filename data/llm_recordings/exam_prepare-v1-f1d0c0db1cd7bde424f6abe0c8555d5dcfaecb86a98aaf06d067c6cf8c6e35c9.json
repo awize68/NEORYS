@@ -1,0 +1,547 @@
+{
+ "prompt_id": "exam_prepare",
+ "prompt_version": 1,
+ "provider": "neorys-demo",
+ "model": "redaction-manuelle",
+ "note": "Démo S10 : accompagnement rédigé à la main pour brevet-maths-entrainement-a.md (sujet fictif), rejoué sans réseau.",
+ "recorded_at": "2026-12-17T13:00:00Z",
+ "output": {
+  "questions": [
+   {
+    "number": "1.1",
+    "exercise": "Exercice 1 — Calculs",
+    "statement": "Calculer 3/4 + 5/6. Donner le résultat sous forme de fraction irréductible.",
+    "points": 6,
+    "answer_kind": "value",
+    "expected": "19/12",
+    "method": "Pour additionner deux fractions, on les écrit avec un même dénominateur (un multiple commun), on additionne les numérateurs, puis on simplifie.",
+    "hints": [
+     "Cherche un multiple commun à 4 et à 6 : le plus petit est 12.",
+     "Écris 3/4 et 5/6 avec le dénominateur 12, puis additionne seulement les numérateurs."
+    ],
+    "solution": [
+     "3/4 = 9/12 et 5/6 = 10/12.",
+     "3/4 + 5/6 = 9/12 + 10/12 = 19/12.",
+     "19 est premier et ne divise pas 12 : 19/12 est irréductible."
+    ],
+    "mistakes": [
+     {
+      "answer": "8/10",
+      "why": "Les numérateurs et les dénominateurs ont été additionnés entre eux.",
+      "feedback": "On n'additionne jamais les dénominateurs : mets d'abord les deux fractions au même dénominateur."
+     },
+     {
+      "answer": "38/24",
+      "why": "La fraction n'a pas été simplifiée.",
+      "feedback": "Ton calcul est juste, mais on demande une fraction irréductible : simplifie par 2."
+     }
+    ],
+    "tips": [
+     "Vérifie à la calculatrice : 3/4 + 5/6 ≈ 1,583 et 19/12 ≈ 1,583."
+    ],
+    "skills": [
+     "Calculer avec des fractions"
+    ],
+    "criteria": [
+     "3 pts : dénominateur commun correct",
+     "2 pts : somme juste",
+     "1 pt : fraction irréductible"
+    ],
+    "source_blocks": [
+     "b003"
+    ]
+   },
+   {
+    "number": "1.2",
+    "exercise": "Exercice 1 — Calculs",
+    "statement": "Développer et réduire l'expression (2x + 3)(x − 1).",
+    "points": 7,
+    "answer_kind": "expression",
+    "expected": "2x^2 + x - 3",
+    "method": "Double distributivité : chaque terme du premier facteur multiplie chaque terme du second, puis on regroupe les termes de même degré.",
+    "hints": [
+     "(a + b)(c + d) = ac + ad + bc + bd : il y a quatre produits.",
+     "Les quatre produits sont 2x × x, 2x × (−1), 3 × x et 3 × (−1)."
+    ],
+    "solution": [
+     "(2x + 3)(x − 1) = 2x × x + 2x × (−1) + 3 × x + 3 × (−1)",
+     "= 2x² − 2x + 3x − 3",
+     "= 2x² + x − 3"
+    ],
+    "mistakes": [
+     {
+      "answer": "2x^2 - 3",
+      "why": "Seuls les premiers et les derniers termes ont été multipliés.",
+      "feedback": "Il manque les deux produits « croisés » : 2x × (−1) et 3 × x."
+     },
+     {
+      "answer": "2x^2 + 5x - 3",
+      "why": "Une erreur de signe sur 2x × (−1).",
+      "feedback": "Attention au signe : 2x × (−1) = −2x."
+     }
+    ],
+    "tips": [
+     "Pour vérifier, remplace x par 2 dans l'expression de départ et dans ton résultat : tu dois trouver le même nombre (7)."
+    ],
+    "skills": [
+     "Développer une expression"
+    ],
+    "criteria": [
+     "4 pts : les quatre produits",
+     "3 pts : réduction juste"
+    ],
+    "source_blocks": [
+     "b003"
+    ]
+   },
+   {
+    "number": "1.3",
+    "exercise": "Exercice 1 — Calculs",
+    "statement": "Décomposer 252 en produit de facteurs premiers.",
+    "points": 7,
+    "answer_kind": "open",
+    "expected": null,
+    "method": "On divise le nombre par les nombres premiers 2, 3, 5, 7… dans l'ordre, tant que la division tombe juste.",
+    "hints": [
+     "252 est pair : commence par diviser par 2, autant de fois que possible.",
+     "Quand le quotient n'est plus pair, essaie 3, puis 7."
+    ],
+    "solution": [
+     "252 = 2 × 126",
+     "126 = 2 × 63",
+     "63 = 3 × 21 = 3 × 3 × 7",
+     "Donc 252 = 2² × 3² × 7."
+    ],
+    "mistakes": [
+     {
+      "answer": "",
+      "why": "Un facteur non premier reste dans la décomposition (par exemple 4 × 63).",
+      "feedback": "Chaque facteur doit être premier : 4 et 63 se décomposent encore."
+     }
+    ],
+    "tips": [
+     "Vérifie en recalculant le produit : 4 × 9 × 7 = 252."
+    ],
+    "skills": [
+     "Décomposer en facteurs premiers"
+    ],
+    "criteria": [
+     "4 pts : divisions successives correctes",
+     "3 pts : écriture finale 2² × 3² × 7"
+    ],
+    "source_blocks": [
+     "b003"
+    ]
+   },
+   {
+    "number": "2.1",
+    "exercise": "Exercice 2 — Géométrie\nABC est un triangle rectangle en A tel que AB = 6 cm et AC = 8 cm. M est le point de [BC] tel que BM = 2,5 cm et N le point de [BA] tel que BN = 1,5 cm.",
+    "statement": "Calculer la longueur BC.",
+    "points": 8,
+    "answer_kind": "value",
+    "expected": "10",
+    "method": "Dans un triangle rectangle, on utilise le théorème de Pythagore : le carré de l'hypoténuse est égal à la somme des carrés des deux autres côtés.",
+    "hints": [
+     "Le triangle est rectangle en A : quel côté est l'hypoténuse ?",
+     "BC² = AB² + AC². Remplace AB et AC par leurs longueurs."
+    ],
+    "solution": [
+     "Le triangle ABC est rectangle en A, donc d'après le théorème de Pythagore : BC² = AB² + AC².",
+     "BC² = 6² + 8² = 36 + 64 = 100.",
+     "BC = √100 = 10 cm."
+    ],
+    "mistakes": [
+     {
+      "answer": "14",
+      "why": "Les longueurs ont été additionnées au lieu de leurs carrés.",
+      "feedback": "Le théorème de Pythagore porte sur les carrés des longueurs."
+     },
+     {
+      "answer": "100",
+      "why": "La racine carrée a été oubliée.",
+      "feedback": "100 est BC², pas BC : il reste à prendre la racine carrée."
+     }
+    ],
+    "tips": [
+     "Écris toujours la phrase « Le triangle … est rectangle en …, donc d'après le théorème de Pythagore » : elle rapporte des points."
+    ],
+    "skills": [
+     "Utiliser le théorème de Pythagore"
+    ],
+    "criteria": [
+     "3 pts : théorème cité avec l'angle droit",
+     "3 pts : calcul de BC²",
+     "2 pts : BC = 10 cm"
+    ],
+    "source_blocks": [
+     "b005"
+    ]
+   },
+   {
+    "number": "2.2",
+    "exercise": "Exercice 2 — Géométrie\nABC est un triangle rectangle en A tel que AB = 6 cm et AC = 8 cm. M est le point de [BC] tel que BM = 2,5 cm et N le point de [BA] tel que BN = 1,5 cm.",
+    "statement": "Calculer l'aire du triangle ABC, en cm².",
+    "points": 7,
+    "answer_kind": "value",
+    "expected": "24",
+    "method": "L'aire d'un triangle rectangle est la moitié du produit des deux côtés de l'angle droit.",
+    "hints": [
+     "Les côtés de l'angle droit sont [AB] et [AC].",
+     "Aire = (AB × AC) / 2."
+    ],
+    "solution": [
+     "Aire = (AB × AC) / 2 = (6 × 8) / 2",
+     "= 48 / 2 = 24 cm²."
+    ],
+    "mistakes": [
+     {
+      "answer": "48",
+      "why": "La division par 2 a été oubliée.",
+      "feedback": "Un triangle rectangle est la moitié d'un rectangle : divise par 2."
+     },
+     {
+      "answer": "40",
+      "why": "L'hypoténuse a été utilisée.",
+      "feedback": "On multiplie les deux côtés de l'angle droit, pas l'hypoténuse."
+     }
+    ],
+    "tips": [
+     "N'oublie pas l'unité : cm²."
+    ],
+    "skills": [
+     "Calculer une aire"
+    ],
+    "criteria": [
+     "4 pts : formule",
+     "3 pts : résultat avec unité"
+    ],
+    "source_blocks": [
+     "b005"
+    ]
+   },
+   {
+    "number": "2.3",
+    "exercise": "Exercice 2 — Géométrie\nABC est un triangle rectangle en A tel que AB = 6 cm et AC = 8 cm. M est le point de [BC] tel que BM = 2,5 cm et N le point de [BA] tel que BN = 1,5 cm.",
+    "statement": "Montrer que les droites (MN) et (AC) sont parallèles.",
+    "points": 10,
+    "answer_kind": "open",
+    "expected": null,
+    "method": "Pour montrer que deux droites sont parallèles avec des longueurs, on utilise la réciproque du théorème de Thalès : on compare deux quotients et on vérifie l'alignement des points dans le même ordre.",
+    "hints": [
+     "Calcule séparément BM/BC et BN/BA.",
+     "Si les deux quotients sont égaux et que les points sont alignés dans le même ordre, la réciproque de Thalès s'applique."
+    ],
+    "solution": [
+     "Les points B, M, C d'une part et B, N, A d'autre part sont alignés dans le même ordre.",
+     "BM/BC = 2,5/10 = 0,25 et BN/BA = 1,5/6 = 0,25.",
+     "Les quotients sont égaux, donc d'après la réciproque du théorème de Thalès, (MN) et (AC) sont parallèles."
+    ],
+    "mistakes": [
+     {
+      "answer": "",
+      "why": "Le théorème de Thalès (direct) a été utilisé au lieu de sa réciproque.",
+      "feedback": "On ne sait pas encore que les droites sont parallèles : c'est la réciproque qui le démontre."
+     },
+     {
+      "answer": "",
+      "why": "L'alignement des points n'est pas mentionné.",
+      "feedback": "La réciproque exige que les points soient alignés dans le même ordre : écris-le."
+     }
+    ],
+    "tips": [
+     "Calcule les quotients séparément, sans écrire « = » entre eux avant d'avoir vérifié qu'ils sont égaux."
+    ],
+    "skills": [
+     "Démontrer avec la réciproque de Thalès"
+    ],
+    "criteria": [
+     "3 pts : alignement dans le même ordre",
+     "4 pts : deux quotients calculés",
+     "3 pts : conclusion avec la réciproque citée"
+    ],
+    "source_blocks": [
+     "b005"
+    ]
+   },
+   {
+    "number": "3.1",
+    "exercise": "Exercice 3 — Fonctions\nOn considère la fonction f définie par f(x) = 3x − 5.",
+    "statement": "Calculer f(4).",
+    "points": 6,
+    "answer_kind": "value",
+    "expected": "7",
+    "method": "Calculer l'image d'un nombre : on remplace x par ce nombre dans l'expression de f.",
+    "hints": [
+     "Remplace x par 4 dans 3x − 5."
+    ],
+    "solution": [
+     "f(4) = 3 × 4 − 5 = 12 − 5 = 7."
+    ],
+    "mistakes": [
+     {
+      "answer": "17",
+      "why": "3 × 4 a été lu comme 34 ou l'ordre des opérations est faux.",
+      "feedback": "Fais d'abord la multiplication : 3 × 4 = 12, puis soustrais 5."
+     }
+    ],
+    "tips": [],
+    "skills": [
+     "Calculer une image"
+    ],
+    "criteria": [
+     "6 pts : f(4) = 7 avec le calcul"
+    ],
+    "source_blocks": [
+     "b007"
+    ]
+   },
+   {
+    "number": "3.2",
+    "exercise": "Exercice 3 — Fonctions\nOn considère la fonction f définie par f(x) = 3x − 5.",
+    "statement": "Déterminer l'antécédent de 10 par la fonction f.",
+    "points": 7,
+    "answer_kind": "value",
+    "expected": "5",
+    "method": "Chercher un antécédent de b, c'est résoudre l'équation f(x) = b.",
+    "hints": [
+     "Écris l'équation 3x − 5 = 10.",
+     "Ajoute 5 aux deux membres, puis divise par 3."
+    ],
+    "solution": [
+     "On résout 3x − 5 = 10.",
+     "3x = 15",
+     "x = 5 : l'antécédent de 10 est 5."
+    ],
+    "mistakes": [
+     {
+      "answer": "25",
+      "why": "L'image de 10 a été calculée au lieu de son antécédent.",
+      "feedback": "Image : on part de x. Antécédent : on part du résultat f(x) = 10."
+     },
+     {
+      "answer": "5/3",
+      "why": "−5 est passé du mauvais côté avec le mauvais signe.",
+      "feedback": "Ajoute 5 aux deux membres : 3x = 15."
+     }
+    ],
+    "tips": [
+     "Vérifie : f(5) = 3 × 5 − 5 = 10."
+    ],
+    "skills": [
+     "Déterminer un antécédent"
+    ],
+    "criteria": [
+     "3 pts : équation posée",
+     "4 pts : solution 5"
+    ],
+    "source_blocks": [
+     "b007"
+    ]
+   },
+   {
+    "number": "3.3",
+    "exercise": "Exercice 3 — Fonctions\nOn considère la fonction f définie par f(x) = 3x − 5.",
+    "statement": "Quelle est la nature de la fonction f ? Justifier.",
+    "points": 6,
+    "answer_kind": "open",
+    "expected": null,
+    "method": "Une fonction de la forme x ↦ ax + b est affine ; si b = 0 elle est linéaire.",
+    "hints": [
+     "Compare f(x) = 3x − 5 avec la forme ax + b."
+    ],
+    "solution": [
+     "f(x) = 3x − 5 est de la forme ax + b avec a = 3 et b = −5.",
+     "f est donc une fonction affine (non linéaire car b ≠ 0)."
+    ],
+    "mistakes": [
+     {
+      "answer": "",
+      "why": "f est dite linéaire.",
+      "feedback": "Une fonction linéaire s'écrit ax : ici il y a « − 5 », elle est affine."
+     }
+    ],
+    "tips": [
+     "Donne toujours les valeurs de a et de b dans ta justification."
+    ],
+    "skills": [
+     "Reconnaître une fonction affine"
+    ],
+    "criteria": [
+     "3 pts : affine",
+     "3 pts : justification avec a et b"
+    ],
+    "source_blocks": [
+     "b007"
+    ]
+   },
+   {
+    "number": "3.4",
+    "exercise": "Exercice 3 — Fonctions\nOn considère la fonction f définie par f(x) = 3x − 5.",
+    "statement": "Résoudre l'équation 3x − 5 = x + 3.",
+    "points": 6,
+    "answer_kind": "value",
+    "expected": "4",
+    "method": "On regroupe les termes en x dans un membre et les nombres dans l'autre, en faisant la même opération des deux côtés.",
+    "hints": [
+     "Soustrais x aux deux membres.",
+     "Ajoute 5 aux deux membres, puis divise par 2."
+    ],
+    "solution": [
+     "3x − 5 = x + 3",
+     "2x − 5 = 3",
+     "2x = 8",
+     "x = 4. La solution est 4."
+    ],
+    "mistakes": [
+     {
+      "answer": "-1",
+      "why": "Un terme a changé de membre sans changer de signe.",
+      "feedback": "Quand −5 passe de l'autre côté, il devient +5 : 2x = 3 + 5."
+     },
+     {
+      "answer": "2",
+      "why": "La division finale est fausse ou le terme x n'a pas été soustrait.",
+      "feedback": "Après 3x − x = 2x, il reste 2x = 8."
+     }
+    ],
+    "tips": [
+     "Vérifie en remplaçant x par 4 : 3 × 4 − 5 = 7 et 4 + 3 = 7."
+    ],
+    "skills": [
+     "Résoudre une équation du premier degré"
+    ],
+    "criteria": [
+     "4 pts : étapes justes",
+     "2 pts : solution 4"
+    ],
+    "source_blocks": [
+     "b007"
+    ]
+   },
+   {
+    "number": "4.1",
+    "exercise": "Exercice 4 — Probabilités\nUne urne contient 3 boules rouges, 5 boules bleues et 2 boules vertes. On tire une boule au hasard.",
+    "statement": "Quelle est la probabilité de tirer une boule bleue ?",
+    "points": 8,
+    "answer_kind": "value",
+    "expected": "1/2",
+    "method": "Dans une situation d'équiprobabilité, probabilité = nombre d'issues favorables / nombre total d'issues.",
+    "hints": [
+     "Compte le nombre total de boules.",
+     "Il y a 5 boules bleues sur ce total."
+    ],
+    "solution": [
+     "Il y a 3 + 5 + 2 = 10 boules, toutes ont la même chance d'être tirées.",
+     "P(bleue) = 5/10 = 1/2."
+    ],
+    "mistakes": [
+     {
+      "answer": "5",
+      "why": "Le nombre de boules bleues a été donné au lieu d'une probabilité.",
+      "feedback": "Une probabilité est un nombre entre 0 et 1 : divise par le nombre total de boules."
+     },
+     {
+      "answer": "5/8",
+      "why": "Seules les boules rouges et bleues ont été comptées.",
+      "feedback": "N'oublie pas les 2 boules vertes : il y a 10 boules."
+     }
+    ],
+    "tips": [
+     "Une probabilité est toujours comprise entre 0 et 1."
+    ],
+    "skills": [
+     "Calculer une probabilité"
+    ],
+    "criteria": [
+     "4 pts : total de 10 boules",
+     "4 pts : 5/10 = 1/2"
+    ],
+    "source_blocks": [
+     "b009"
+    ]
+   },
+   {
+    "number": "4.2",
+    "exercise": "Exercice 4 — Probabilités\nUne urne contient 3 boules rouges, 5 boules bleues et 2 boules vertes. On tire une boule au hasard.",
+    "statement": "Quelle est la probabilité de ne pas tirer une boule rouge ?",
+    "points": 8,
+    "answer_kind": "value",
+    "expected": "7/10",
+    "method": "La probabilité de l'événement contraire de A est 1 − P(A).",
+    "hints": [
+     "Calcule d'abord la probabilité de tirer une boule rouge.",
+     "Ne pas tirer de rouge est l'événement contraire."
+    ],
+    "solution": [
+     "P(rouge) = 3/10.",
+     "P(non rouge) = 1 − 3/10 = 7/10."
+    ],
+    "mistakes": [
+     {
+      "answer": "3/10",
+      "why": "La probabilité de tirer une rouge a été donnée.",
+      "feedback": "On demande l'événement contraire : 1 − 3/10."
+     }
+    ],
+    "tips": [
+     "Tu peux aussi compter les boules non rouges : 5 + 2 = 7 sur 10."
+    ],
+    "skills": [
+     "Événement contraire"
+    ],
+    "criteria": [
+     "4 pts : P(rouge)",
+     "4 pts : 7/10"
+    ],
+    "source_blocks": [
+     "b009"
+    ]
+   },
+   {
+    "number": "4.3",
+    "exercise": "Exercice 4 — Probabilités\nUne urne contient 3 boules rouges, 5 boules bleues et 2 boules vertes. On tire une boule au hasard.",
+    "statement": "Combien de boules rouges faut-il ajouter dans l'urne pour que la probabilité de tirer une boule rouge soit égale à 1/2 ?",
+    "points": 14,
+    "answer_kind": "value",
+    "expected": "4",
+    "method": "On appelle n le nombre de boules ajoutées, on exprime la probabilité en fonction de n et on résout l'équation obtenue.",
+    "hints": [
+     "Après l'ajout, il y a 3 + n boules rouges sur 10 + n boules.",
+     "Résous (3 + n)/(10 + n) = 1/2, par exemple avec les produits en croix."
+    ],
+    "solution": [
+     "Avec n boules rouges ajoutées : P(rouge) = (3 + n)/(10 + n).",
+     "(3 + n)/(10 + n) = 1/2 donne 2(3 + n) = 10 + n.",
+     "6 + 2n = 10 + n, donc n = 4.",
+     "Il faut ajouter 4 boules rouges (7 rouges sur 14 boules)."
+    ],
+    "mistakes": [
+     {
+      "answer": "2",
+      "why": "Le nombre total de boules n'a pas été augmenté.",
+      "feedback": "En ajoutant des boules rouges, le total augmente aussi : il passe à 10 + n."
+     },
+     {
+      "answer": "5",
+      "why": "On a cherché autant de rouges que de bleues.",
+      "feedback": "Il faut autant de rouges que de boules non rouges (7) : 3 + n = 7."
+     }
+    ],
+    "tips": [
+     "Vérifie : avec 4 boules en plus, 7 rouges sur 14 boules, soit 1/2."
+    ],
+    "skills": [
+     "Modéliser par une équation"
+    ],
+    "criteria": [
+     "5 pts : expression de la probabilité",
+     "5 pts : équation résolue",
+     "4 pts : conclusion"
+    ],
+    "source_blocks": [
+     "b009"
+    ]
+   }
+  ]
+ }
+}
