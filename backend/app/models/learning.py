@@ -34,7 +34,7 @@ class LearningEvent(Base, Timestamped):
     """11. Trace d'apprentissage, IMMUABLE : on n'efface jamais une trace, on en ajoute."""
 
     __tablename__ = "learning_event"
-    __table_args__ = (enum_check("input_mode", ("steps", "final", "form")),)
+    __table_args__ = (enum_check("input_mode", ("steps", "final", "form", "figure")),)
     id: Mapped[uuid.UUID] = uuid_pk()
     code: Mapped[str | None] = mapped_column(String(64), unique=True)
     student_id: Mapped[uuid.UUID] = fk("app_user.id")
@@ -53,6 +53,8 @@ class LearningEvent(Base, Timestamped):
     context_answer: Mapped[int | None] = mapped_column(Integer)
     boolean_answer: Mapped[bool | None] = mapped_column(Boolean)
     form_answer: Mapped[dict[str, Any] | None]
+    figure_answer: Mapped[dict[str, Any] | None]
+    """Figure construite par l'élève (fenêtre « Figure »), app/figures."""
     client_meta: Mapped[dict[str, Any] | None]
 
 

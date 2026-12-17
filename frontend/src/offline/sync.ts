@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { api, type HintOut, type NumberLine } from "../lib/api";
 import { uuid } from "../lib/uuid";
+import type { PublicFigure } from "../figures/types";
 import type { LightKit } from "./light";
 import { idb, offlineUser, userKey } from "./store";
 
@@ -23,6 +24,7 @@ export interface OfflineActivity {
   has_context: boolean;
   check: LightKit | null;
   hints: Record<string, HintOut[]>;
+  figure?: PublicFigure | null;
 }
 
 export interface OfflineBundle {
@@ -120,6 +122,8 @@ export async function downloadBundle(onProgress?: (done: number, total: number) 
   if (!uid) throw new Error("no offline user");
   const b = await api<OfflineBundle>("/api/offline/bundle");
   await idb.set(userKey(uid, "bundle"), b);
+  // Fenêtre « Figure » : charger JSXGraph une fois pour que le service worker le garde.
+  if (Object.values(b.activities).some((a) => a.figure)) await import("../figures/lazy").then((m) => m.preloadFigures()).catch(() => undefined);
   let done = 0;
   for (const url of b.prefetch) {
     await api(url).catch(() => undefined); // api() garde chaque page lue (lib/api.ts)

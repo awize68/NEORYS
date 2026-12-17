@@ -63,7 +63,8 @@ def activity_kit(pack: Pack, engine: DomainEngine, act: Activity) -> dict[str, A
             hints[mis] = ladder
     return {"code": act.id, "title": act.title, "statement": act.statement, "type": act.type,
             "input_mode": act.input_mode, "has_number_line": "number_line" in act.expected,
-            "has_context": "context_answer" in act.expected, "check": kit, "hints": hints}
+            "has_context": "context_answer" in act.expected, "check": kit, "hints": hints,
+            "figure": act.figure.public() if act.figure else None}
 
 
 def bundle(db: Session, student: m.User, crs: m.Course, pack: Pack) -> dict[str, Any]:
@@ -145,11 +146,12 @@ def sync(db: Session, user: m.User, student: m.User, crs: m.Course, pack: Pack, 
         nl = e.get("number_line") or {}
         ev = m.LearningEvent(
             id=e["id"], student_id=student.id, course_id=crs.id, session_id=sess.id, activity_id=acts[e["activity"]],
-            occurred_at=at, input_mode="form" if e.get("fields") else "steps" if e.get("steps") else "final",
+            occurred_at=at, input_mode="figure" if e.get("figure") else "form" if e.get("fields")
+            else "steps" if e.get("steps") else "final",
             steps=e.get("steps") or None, final_answer=e.get("final_answer"),
             number_line_bound=str(nl["bound"]) if nl else None, number_line_closed=nl.get("closed"),
             number_line_side=nl.get("side"), context_answer=e.get("context_answer"), boolean_answer=e.get("boolean"),
-            form_answer=e.get("fields"),
+            form_answer=e.get("fields"), figure_answer=e.get("figure"),
             client_meta={"source": "offline", "submitted_by": str(user.id), "offline_at": e["occurred_at"].isoformat()}
             | ({"attempt_id": str(e["attempt_id"])} if e.get("attempt_id") else {})
             | ({"offline_verdict": e["offline"]} if e.get("offline") else {}))

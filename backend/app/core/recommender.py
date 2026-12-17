@@ -54,7 +54,7 @@ CAPSULE_MAX_ATTEMPTS = 2
 """Une capsule « à reprendre » revient une fois ; ensuite on n'insiste plus avec le même format."""
 BLOCKED_SETBACKS = 2
 """Une compétence fragile avec au moins ce nombre d'erreurs récentes est « bloquante » : on remonte aux prérequis."""
-PLAYABLE_TYPES = ("equation", "inequation", "problem", "number_line")
+PLAYABLE_TYPES = ("equation", "inequation", "problem", "number_line", "construction")
 """Types d'activité que l'élève peut faire dans « M'exercer » : on ne conseille jamais un exercice qu'il ne peut
 pas ouvrir (identification, vrai/faux, vérification… restent faits en classe ou en évaluation)."""
 

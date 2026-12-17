@@ -50,6 +50,7 @@ class OfflineEvent(BaseModel):
     context_answer: int | None = None
     boolean: bool | None = None
     fields: dict[str, str] | None = None
+    figure: dict[str, Any] | None = None
     attempt_id: uuid.UUID | None = None
     offline: OfflineVerdict | None = Field(None, description="Correction provisoire du moteur léger")
 

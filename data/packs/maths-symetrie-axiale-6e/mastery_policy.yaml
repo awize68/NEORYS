@@ -1,0 +1,90 @@
+# Politique de maîtrise par accumulation de preuves (déterministe, versionnée).
+# Le profil de maîtrise est TOUJOURS recalculable à partir des preuves (Evidence) :
+# on ne stocke pas une « note » modifiée à la main.
+
+version: 2   # v2 : réussites obtenues avec des indices (section hints)
+
+# Poids d'une preuve selon sa nature. Une preuve est positive (+) ou négative (-).
+evidence_weights:
+  final_answer_only_correct: 1      # bonne réponse finale sans étapes : pèse peu
+  steps_correct: 2                  # raisonnement observé, toutes les étapes équivalentes
+  discriminating_correct: 3         # réussite à une activité qui discrimine une erreur type
+  verification_correct: 3           # réussite à une activité de vérification après intervention
+  misconception_detected: 3         # erreur type reconnue par un détecteur (preuve négative)
+  unclassified_error: 1             # erreur non reconnue (preuve négative faible, hypothèse IA possible)
+  final_answer_only_wrong: 1        # mauvaise réponse finale sans étapes
+
+# Réussite obtenue avec des indices du tuteur (hints.yaml). Chaque indice demandé est une trace
+# (HintRequest) rattachée à l'essai ; c'est l'indice le PLUS PRÉCIS reçu pendant l'essai qui compte.
+#   niveau 1 relance, 2 où et pourquoi, 3 la règle, 4 un exemple semblable résolu.
+hints:
+  # Facteur appliqué au poids des preuves POSITIVES de l'essai (les preuves négatives ne changent pas).
+  # Niveau 5 = solution affichée : l'essai ne compte pas comme une réussite (aucune preuve positive).
+  positive_factor: { 0: 1, 1: 0.75, 2: 0.5, 3: 0.5, 4: 0.25, 5: 0 }
+  # À partir de ce niveau, une réussite n'est plus une preuve forte : elle ne compte pas comme réussite
+  # discriminante ou de vérification pour la maîtrise, n'écarte pas une hypothèse de difficulté et ne
+  # valide pas une remédiation. Une simple relance (niveau 1) laisse la réussite forte.
+  not_strong_from_level: 2
+  # Porte de sortie contre le découragement : l'élève peut afficher la solution rédigée de l'exercice
+  # (le corrigé validé du pack, revérifié par SymPy) dans l'un de ces cas. Juste après, le tuteur lui
+  # propose un exercice jumeau à refaire seul ; le professeur voit que la solution a été affichée.
+  solution:
+    after_all_hints: true              # les 4 indices de la difficulté en cours ont été vus
+    after_errors_on_same_line: 3       # 3 essais faux d'affilée sur la même ligne
+    after_minutes_without_progress: 6  # 6 minutes sans nouvelle ligne juste
+
+# Une preuve négative issue d'une erreur type est portée par les compétences de l'erreur type
+# (misconceptions.yaml), pas par toutes les compétences de l'activité : le reste est « non concluant ».
+
+# Seules les compétences de rôle « main » reçoivent le poids plein ; « secondary » reçoit la moitié.
+secondary_role_factor: 0.5
+
+# Fenêtre de récence : on ne regarde que les N dernières preuves de la compétence.
+window: 6
+
+# Les quatre états, évalués dans cet ordre (le premier qui s'applique gagne).
+states:
+  - id: not_observed
+    label: Non observée
+    rule: "aucune preuve pour cette compétence"
+  - id: fragile
+    label: Fragile
+    rule: "la preuve la plus récente est négative, OU la compétence est visée par un diagnostic ouvert ou confirmé"
+  - id: mastered
+    label: Maîtrisée
+    rule: "somme des poids positifs dans la fenêtre >= 6 ET au moins une preuve discriminante ou de vérification positive ET aucune preuve négative parmi les 3 dernières ET aucun diagnostic « en cours de résolution » sur la compétence (pas de maîtrise déclarée le jour même d'une remédiation)"
+  - id: in_progress
+    label: En cours d'acquisition
+    rule: "tous les autres cas"
+
+# Confiance d'une hypothèse de diagnostic (Diagnostic.confidence).
+diagnostic_confidence:
+  low: "erreur type reconnue uniquement par la réponse finale (answer_signature), une seule occurrence"
+  medium: "erreur type reconnue à une étape (step_mutation) ou par un contrôle de notation / de contexte, une seule occurrence"
+  high: "au moins 2 occurrences de la même erreur type (la 2e est en général obtenue par l'activité discriminante proposée par le tuteur)"
+
+# Cycle de vie d'un diagnostic.
+diagnostic_status:
+  open: "hypothèse formulée, non encore vérifiée"
+  confirmed: "confiance haute"
+  rejected: "activité discriminante ou de vérification réussie avant intervention : hypothèse écartée (une activité d'entraînement réussie ne suffit pas)"
+  resolving: "vérification réussie après intervention ; à revoir plus tard (révision espacée)"
+  resolved: "réussite à une activité discriminante lors d'une séance ultérieure"
+  escalated: "deux interventions sans succès : signalé à l'enseignant"
+
+# Règles de décision du tuteur (sélection déterministe ; le LLM ne fait que rédiger).
+tutor_policy:
+  - when: "diagnostic.confidence in [low, medium] and no discriminating activity yet"
+    then: "proposer une activité qui discrimine l'erreur, non encore faite, par ordre de rôle : discriminating, practice, puis verification ; avant toute remédiation"
+  - when: "activité d'entraînement (practice) réussie sur un diagnostic ouvert"
+    then: "l'hypothèse reste ouverte : la réussite d'un exercice d'entraînement ne suffit pas à l'écarter ; proposer ensuite une activité discriminante ou de vérification"
+  - when: "diagnostic.confidence == high"
+    then: "appliquer l'intervention de plus haute priorité non encore essayée pour cette erreur"
+  - when: "intervention terminée"
+    then: "proposer ses activités de vérification ; succès => diagnostic resolving ; échec => intervention suivante"
+  - when: "deux interventions en échec pour la même erreur"
+    then: "diagnostic escalated : recommandation adressée à l'enseignant (aucune nouvelle action automatique)"
+  - when: "plusieurs diagnostics ouverts"
+    then: "traiter d'abord celui dont la compétence est prérequise par les autres (ordre du graphe requires), puis la confiance la plus haute"
+  - when: "diagnostic resolving"
+    then: "replanifier une activité discriminante à la séance suivante (révision espacée)"

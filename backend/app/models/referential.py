@@ -213,9 +213,12 @@ class MisconceptionCompetency(Base):
     competency_id: Mapped[uuid.UUID] = _pk("competency")
 
 
+DETECTOR_TYPES = ("step_mutation", "answer_signature", "notation", "context", "figure")
+
+
 class MisconceptionDetector(Base):
     __tablename__ = "misconception_detector"
-    __table_args__ = (enum_check("type", ("step_mutation", "answer_signature", "notation", "context")),)
+    __table_args__ = (enum_check("type", DETECTOR_TYPES),)
     id: Mapped[uuid.UUID] = uuid_pk()
     misconception_id: Mapped[uuid.UUID] = fk("misconception.id")
     order: Mapped[int] = mapped_column(Integer, default=0)
@@ -273,7 +276,8 @@ class InterventionActivity(Base):
 
 
 # --------------------------------------------------------------------------- activités
-ACTIVITY_TYPES = ("equation", "inequation", "identification", "verification", "true_false", "problem", "number_line")
+ACTIVITY_TYPES = ("equation", "inequation", "identification", "verification", "true_false", "problem", "number_line",
+                  "construction")
 ACTIVITY_ROLES = ("practice", "discriminating", "remediation", "verification", "assessment")
 
 
@@ -289,7 +293,7 @@ class Activity(Base, PackContent):
         *PackContent.content_constraints("activity"),
         enum_check("type", ACTIVITY_TYPES),
         enum_check("role", ACTIVITY_ROLES),
-        enum_check("input_mode", ("steps", "final", "form")),
+        enum_check("input_mode", ("steps", "final", "form", "figure")),
     )
     title: Mapped[str] = mapped_column(String(300), default="")
     type: Mapped[str] = mapped_column(String(32))

@@ -154,6 +154,9 @@ def seed_demo(db: Session, data_dir: Path | None = None, password: str | None = 
         recompute_student(db, users[uid].id, course.id, pack)
     db.flush()
     xapi.backfill(db)
+    from app.services import demo_geometry
+
+    demo_geometry.add(db)
     db.add(m.AuditLog(actor="system:seed", action="demo.reset", details={"pack": pack_code}))
     return report
 

@@ -286,7 +286,8 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
                                           order=k))
 
     act_ids = [act(a.id) for a in all_acts]
-    for link in (m.ActivityCompetency, m.ActivityDiscriminates, m.WorkedSolutionStep, m.ExpectedField):
+    for link in (m.ActivityCompetency, m.ActivityDiscriminates, m.WorkedSolutionStep, m.ExpectedField,
+                 m.ActivityDomainPayload):
         _clear_links(db, link, link.activity_id, act_ids)
     for a in all_acts:
         for k, c in enumerate(a.competencies):
@@ -297,6 +298,9 @@ def _load_content(db: Session, up: _Upserter, pack: s.Pack) -> None:
             db.add(m.WorkedSolutionStep(activity_id=act(a.id), order=k, line=line))
         for k, (key, val) in enumerate((a.expected.get("fields") or {}).items()):
             db.add(m.ExpectedField(activity_id=act(a.id), key=key, value=str(val), order=k))
+        if a.figure is not None:  # fenêtre « Figure » (app/figures), commune à tous les moteurs
+            db.add(m.ActivityDomainPayload(activity_id=act(a.id), engine="figure",
+                                           payload=a.figure.model_dump(exclude_none=True)))
 
     mt_ids = [up.id(m.Method, x) for x in pack.methods]
     _clear_links(db, m.MethodCompetency, m.MethodCompetency.method_id, mt_ids)
@@ -443,6 +447,8 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
     a_disc = links(m.ActivityDiscriminates, "activity_id", "misconception_id", m.ActivityDiscriminates.order)
     a_ws = links(m.WorkedSolutionStep, "activity_id", "line", m.WorkedSolutionStep.order)
     a_fld = links(m.ExpectedField, "activity_id", None, m.ExpectedField.order)
+    a_fig = {x.activity_id: x.payload for x in db.scalars(select(m.ActivityDomainPayload)
+                                                           .where(m.ActivityDomainPayload.engine == "figure"))}
     mt_comp = links(m.MethodCompetency, "method_id", "competency_id", m.MethodCompetency.order)
     codes = lambda ids: [code[i] for i in ids if i in code]  # noqa: E731
 
@@ -474,7 +480,7 @@ def pack_from_db(db: Session, pack_code: str) -> s.Pack:
                           if x.competency_id in code],
             difficulty=a.difficulty, role=a.role, discriminates=codes(a_disc.get(a.id, [])),
             input_mode=a.input_mode, prerequisite=code.get(a.prerequisite_id) if a.prerequisite_id else None,
-            **(extra or {}))
+            figure=a_fig.get(a.id), **(extra or {}))
 
     items_by_asm: dict[uuid.UUID, list[m.AssessmentItem]] = {}
     for it in db.scalars(select(m.AssessmentItem).order_by(m.AssessmentItem.order)):

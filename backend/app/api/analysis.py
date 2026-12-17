@@ -68,8 +68,14 @@ def preview(body: PreviewIn, db: Session = Depends(get_db), user: m.User = Depen
 
 @router.get("/activities")
 def activities(pack: str | None = None, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
-    """Activités disponibles pour l'essai, avec un exemple de réponse fautive connue."""
+    """Activités disponibles pour l'essai, avec un exemple de réponse fautive connue. Pour un élève : celles du
+    chapitre de travail de son cours (celui que le tuteur utilise)."""
     code = pack or get_settings().default_pack
+    if user.role == "student" and pack is None:
+        from app.api.common import course_pack_row
+        from app.api.students import _resolve
+
+        code = course_pack_row(db, _resolve(db, user, "me", None)[1]).code
     pack_row = db.scalar(select(m.ChapterPack).where(m.ChapterPack.code == code))
     if pack_row is None:
         raise HTTPException(404, f"Pack inconnu : {code}")
@@ -78,5 +84,6 @@ def activities(pack: str | None = None, db: Session = Depends(get_db), user: m.U
     return [{"code": a.id, "title": a.title, "statement": a.statement, "type": a.type, "role": a.role,
              "input_mode": a.input_mode, "relation": a.math.get("relation"),
              "worked_solution": a.worked_solution if teacher else [],
-             "has_number_line": "number_line" in a.expected, "has_context": "context_answer" in a.expected}
+             "has_number_line": "number_line" in a.expected, "has_context": "context_answer" in a.expected,
+             "figure": a.figure.public() if a.figure else None}
             for a in p.activities.values() if playable(a)]

@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from app.domain_engines.algebra_linear.engine import AlgebraLinearEngine
 from app.domain_engines.base import Analysis, DomainEngine, Response
+from app.domain_engines.geometry_construction import GeometryConstructionEngine
 
-_ENGINES: dict[str, DomainEngine] = {e.id: e for e in [AlgebraLinearEngine()]}
+_ENGINES: dict[str, DomainEngine] = {e.id: e for e in [AlgebraLinearEngine(), GeometryConstructionEngine()]}
 
 
 def get_engine(engine_id: str) -> DomainEngine:

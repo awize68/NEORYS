@@ -61,7 +61,8 @@ def test_school_built_without_ent_gives_a_complete_path(client):
                     json={"group_id": g["id"], "discipline": "mathematiques", "teacher_ids": [t["user_id"]]}).json()
     prof, eleve = login(client, t["username"], t["code"]), login(client, s["username"], s["code"])
     chs = client.get(f"/api/courses/{c['code']}/chapters", headers=prof).json()
-    assert [x["status"] for x in chs["chapters"]] == ["draft"] and chs["available"] == []
+    assert [x["status"] for x in chs["chapters"]] == ["draft"]
+    assert [x["code"] for x in chs["available"]] == ["maths-symetrie-axiale-6e"]  # autre chapitre chargé
     assert client.get("/api/home", headers=eleve).json()["subjects"][0]["chapters"] == []
     client.patch(f"/api/courses/{c['code']}/chapters/{chs['chapters'][0]['code']}", headers=prof,
                  json={"status": "published"})

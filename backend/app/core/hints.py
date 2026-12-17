@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.domain_engines import Analysis, DomainEngine, Response
+from app.domain_engines.base import is_construction
 from app.i18n.messages import tr
 from app.packs.schema import Activity, HintLadder, Pack
 
@@ -136,6 +137,12 @@ def example_out(engine: DomainEngine, pack: Pack, h: HintLadder, act: Activity) 
     if engine.check_activity(ex_act) or engine.same_problem(ex_act, act):
         return None
     ex = h.example
+    if ex.figure is not None:
+        from app.figures.check import replay
+
+        return {"title": ex.title, "statement": ex.statement, "lines": [], "solution": None, "number_line": None,
+                "conclusion": ex.conclusion, "check": None, "figure": replay(ex.figure),
+                "verified_by": "figures@1"}
     return {"title": ex.title, "statement": ex.statement,
             "lines": [{"text": line, "comment": ex.comments[i] if i < len(ex.comments) else None}
                       for i, line in enumerate(ex.worked_solution)],
@@ -149,7 +156,9 @@ def _line_name(i: int) -> str:
 
 
 def _locate(engine: DomainEngine, act: Activity, resp: Response, sit: Situation) -> tuple[str, dict[str, Any]]:
-    """Niveau 2, calculé par le moteur."""
+    """Niveau 2, calculé par le moteur (ou, pour une construction, par app/figures)."""
+    if is_construction(act):
+        return _locate_figure(act, resp, sit)
     if sit.kind == "number_line":
         nl = resp.number_line or {}
         return tr("hint.numberLine", bound=nl.get("bound", "?")), {}
@@ -181,6 +190,20 @@ def _locate(engine: DomainEngine, act: Activity, resp: Response, sit: Situation)
               after=f"{after['left']} {REL_WORD[after['op']]} {after['right']}", before_name=before_name,
               before=f"{before['left']} {REL_WORD[before['op']]} {before['right']}")
     return text, details | {"counter_check": check}
+
+
+def _locate_figure(act: Activity, resp: Response, sit: Situation) -> tuple[str, dict[str, Any]]:
+    """Construction : combien d'objets attendus sont déjà justes, puis la prochaine étape qui manque."""
+    from app.figures.check import analyze as figure_analyze
+    from app.figures.check import next_step
+
+    r = figure_analyze(act.figure, resp.figure)
+    step = next_step(act.figure, resp.figure)
+    text = (tr("figure.hint.empty") if r["empty"] else tr("figure.hint.noneYet") if r["count"] == 0
+            else tr("figure.hint.found", count=r["count"], n=r["count"], total=r["total"]))
+    if step:
+        text += " " + tr("figure.hint.next", step=step["say"])
+    return text, {"figure_step": step["id"] if step else None}
 
 
 def available_levels(engine: DomainEngine, pack: Pack, h: HintLadder | None, act: Activity) -> int:
@@ -225,7 +248,7 @@ def next_hint(pack: Pack, engine: DomainEngine, act: Activity, resp: Response,
     elif level == 4 and h:
         ex = example_out(engine, pack, h, act)
         hint.details["example"] = ex
-        hint.text = tr("hint.example")
+        hint.text = tr("figure.hint.example" if ex and ex.get("figure") else "hint.example")
     elif level == 1:  # pas d'échelle dans le pack pour cette activité
         hint.text = tr("hint.reread")
     else:  # niveau 2, calculé par le moteur
@@ -262,6 +285,14 @@ def line_check(engine: DomainEngine, act: Activity, resp: Response, pack: Pack) 
     """
     res = engine.analyze(act, resp, pack.misconceptions_for(act))
     sit = situation_of(engine, act, resp, res)
+    if res.figure is not None:
+        f = res.figure
+        progress = tr("figure.progress", count=f["count"], n=f["count"], total=f["total"]) if f["count"] else ""
+        message = tr({"stuck": "figure.check.start", "error": "figure.check.notYet", "done": "figure.check.done"}
+                     .get(sit.kind, "figure.check.notYet"))
+        return {"lines": [], "situation": sit.kind, "solved": sit.kind == "done", "correct": res.correct,
+                "message": message, "progress": {"ok": f["count"], "total": f["total"], "text": progress},
+                "wrong_line": None, "hint_available": sit.kind != "done", "engine": "figures@1"}
     lines = []
     for i, text in enumerate(resp.steps):
         if res.unreadable_line is not None and i >= res.unreadable_line:
@@ -310,6 +341,13 @@ def solution_unlock(pack: Pack, hints_exhausted: bool, same_line_errors: int = 0
 def solution_out(engine: DomainEngine, act: Activity) -> dict[str, Any] | None:
     """La solution rédigée de l'exercice : le corrigé validé du pack, revérifié par le moteur (rien d'inventé).
     None si l'activité n'a pas de corrigé ligne à ligne ou s'il ne passe pas la vérification."""
+    if is_construction(act):
+        if engine.check_activity(act):
+            return None
+        from app.figures.check import replay
+
+        return {"statement": act.statement, "lines": [], "solution": None, "number_line": None, "context_answer": None,
+                "check": None, "figure": replay(act.figure), "verified_by": "figures@1"}
     if not act.worked_solution or engine.check_activity(act):
         return None
     ctx = act.expected.get("context_answer")
@@ -332,7 +370,8 @@ def twin_activity(pack: Pack, engine: DomainEngine, act: Activity, misconception
     mains = {c.id for c in act.competencies if c.role == "main"}
     cands = []
     for a in pack.activities.values():
-        if a.id == act.id or a.role not in TWIN_ROLES or a.type != act.type or not a.worked_solution:
+        if a.id == act.id or a.role not in TWIN_ROLES or a.type != act.type or not (a.worked_solution
+                                                                                    or is_construction(a)):
             continue
         if engine.same_problem(a, act):
             continue

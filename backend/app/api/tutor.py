@@ -58,6 +58,7 @@ class WorkIn(BaseModel):
     final_answer: str | None = None
     number_line: dict[str, Any] | None = None
     context_answer: int | None = None
+    figure: dict[str, Any] | None = Field(None, description="Figure de l'élève (fenêtre « Figure »)")
     pack: str | None = Field(None, description="Pack (enseignant ; l'élève utilise celui de son cours)")
     course: str | None = None
     attempt_id: uuid.UUID | None = None
@@ -67,7 +68,7 @@ class WorkIn(BaseModel):
     def response(self) -> Response:
         nl = self.number_line if self.number_line and str(self.number_line.get("bound", "")).strip() else None
         return Response(steps=[s for s in (self.steps or []) if s.strip()], final_answer=self.final_answer,
-                        number_line=nl, context_answer=self.context_answer)
+                        number_line=nl, context_answer=self.context_answer, figure=self.figure)
 
 
 class HintIn(WorkIn):

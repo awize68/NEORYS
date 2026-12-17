@@ -1,5 +1,6 @@
 // Client HTTP minimal de l'API NEORYS. Le jeton est conservé dans le stockage local du navigateur.
 import { getLocale, t } from "../i18n";
+import type { FigureReplayData, PublicFigure } from "../figures/types";
 import { idb, offlineUser, userKey } from "../offline/store";
 
 const TOKEN_KEY = "neorys.token";
@@ -233,6 +234,7 @@ export interface SolutionOut {
     number_line: NumberLine | null;
     context_answer: number | null;
     check: WorkedExampleOut["check"];
+    figure?: FigureReplayData | null;
     verified_by: string;
   };
   twin: { code: string; title: string; statement: string } | null;
@@ -467,6 +469,8 @@ export interface PreviewOut {
 }
 
 export interface SandboxActivity {
+  /** Fenêtre « Figure » prévue par l'enseignant (exercice de construction ou figure d'appui). */
+  figure?: PublicFigure | null;
   code: string;
   title: string;
   statement: string;
@@ -597,6 +601,8 @@ export interface WorkedExampleOut {
   solution: string | null;
   number_line: NumberLine | null;
   conclusion: string | null;
+  /** Construction montrée pas à pas (exemple semblable d'un exercice de construction). */
+  figure?: FigureReplayData | null;
   check: {
     kind: "substitution" | "test_value";
     value: string;

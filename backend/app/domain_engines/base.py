@@ -23,6 +23,8 @@ class Response:
     context_answer: Any = None
     boolean: bool | None = None
     fields: dict[str, Any] | None = None
+    figure: dict[str, Any] | None = None
+    """Figure de l'élève (fenêtre « Figure ») : {objects: [...]}, voir app/figures/geometry.read_student."""
 
     @classmethod
     def from_mapping(cls, d: dict[str, Any]) -> Response:
@@ -33,6 +35,7 @@ class Response:
             context_answer=d.get("context_answer"),
             boolean=d.get("boolean"),
             fields=d.get("fields"),
+            figure=d.get("figure"),
         )
 
 
@@ -58,14 +61,27 @@ class Analysis:
     message: str | None = None
     message_code: str | None = None
     """Code stable du message (no_answer, unreadable_line, unreadable_answer, unsupported) ; le texte est traduit."""
+    figure: dict[str, Any] | None = None
+    """Exercice de construction : objets attendus trouvés, nombre, erreur type (app/figures/check.analyze)."""
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
 
 
 class DomainEngine(ABC):
+    """Moteur de domaine d'un chapitre. Les exercices de construction (fenêtre « Figure ») sont vérifiés par
+    app/figures, quel que soit le moteur : `__init_subclass__` ajoute ce traitement à chaque moteur."""
+
     id: str
     version: str
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for name, wrap in (("analyze", _figure_analyze), ("check_activity", _figure_check),
+                           ("same_problem", _figure_same)):
+            own = cls.__dict__.get(name)
+            if own is not None and not getattr(own, "_figure_aware", False):
+                setattr(cls, name, wrap(own))
 
     @abstractmethod
     def check_activity(self, activity: Activity) -> list[str]:
@@ -113,3 +129,64 @@ class DomainEngine(ABC):
         """Contrôle d'une solution calculé par le moteur, à montrer sous un exemple résolu
         (substitution de la solution, valeur test...). None si le moteur ne sait pas le produire."""
         return None
+
+
+# --------------------------------------------------------------------------- exercices de construction
+def is_construction(activity: Activity) -> bool:
+    return activity.type == "construction" and activity.figure is not None
+
+
+def _figure_analyze(fn):
+    def analyze(self, activity, response, misconceptions):
+        if not is_construction(activity):
+            return fn(self, activity, response, misconceptions)
+        from app.figures.check import analyze as figure_analyze
+
+        r = figure_analyze(activity.figure, response.figure)
+        res = Analysis(correct=r["correct"], core_correct=r["correct"], with_steps=True, figure=r)
+        if r["empty"]:
+            res.message_code = "no_answer"
+        elif r["misconception"] and r["misconception"] in misconceptions:
+            res.misconception, res.detector = r["misconception"], "figure"
+        return res
+
+    analyze._figure_aware = True
+    return analyze
+
+
+def _figure_check(fn):
+    def check_activity(self, activity):
+        if activity.figure is None:
+            return fn(self, activity)
+        from app.figures.check import check_spec
+
+        errors = check_spec(activity.figure, activity.id)
+        if activity.type == "construction":
+            if not activity.figure.answer:
+                errors.append(f"{activity.id} : un exercice de construction doit nommer sa réponse (figure.answer)")
+            return errors
+        return errors + fn(self, activity)
+
+    check_activity._figure_aware = True
+    return check_activity
+
+
+def _figure_same(fn):
+    def same_problem(self, a, b):
+        if a.figure is not None or b.figure is not None:
+            if a.figure is None or b.figure is None:
+                return False
+            from app.figures.geometry import evaluate
+
+            try:
+                ga, gb = evaluate(a.figure.given), evaluate(b.figure.given)
+            except Exception:  # noqa: BLE001 - figure mal rédigée : signalée par check_activity
+                return False
+            return a.statement == b.statement or sorted(map(repr, ga.values())) == sorted(map(repr, gb.values()))
+        return fn(self, a, b)
+
+    same_problem._figure_aware = True
+    return same_problem
+
+
+DomainEngine.same_problem = _figure_same(DomainEngine.same_problem)

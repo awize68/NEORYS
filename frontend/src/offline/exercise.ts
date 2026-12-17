@@ -15,6 +15,14 @@ export function lightVerdict(act: OfflineActivity, work: LightWork): LightVerdic
 export function lightLineCheck(act: OfflineActivity, work: LightWork): LineCheck & { offline: true } {
   const v = lightVerdict(act, work);
   const last = work.steps.length - 1;
+  if (!act.check) {
+    // Exercice que le moteur léger ne sait pas corriger (construction...) : correction au retour du réseau.
+    return {
+      lines: work.steps.map((text) => ({ text, status: "unchecked" as const })), situation: "stuck", solved: false,
+      correct: false, message: t("offline.check.deferred"), hint_available: true,
+      progress: { ok: 0, total: 0, text: "" }, wrong_line: null, engine: LIGHT_ENGINE, offline: true,
+    };
+  }
   const lines = work.steps.map((text, i) => ({
     text,
     status: (i === last && v.status !== "unknown" ? (v.status === "correct" ? "ok" : "wrong") : "unchecked") as LineCheck["lines"][number]["status"],

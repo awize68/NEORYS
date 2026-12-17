@@ -38,7 +38,8 @@ def event_to_trace(ev: m.LearningEvent, act_code: str, session_code: str, via: s
     if ev.number_line_bound is not None:
         nl = {"bound": ev.number_line_bound, "closed": ev.number_line_closed, "side": ev.number_line_side}
     resp = Response(steps=list(ev.steps or []), final_answer=ev.final_answer, number_line=nl,
-                    context_answer=ev.context_answer, boolean=ev.boolean_answer, fields=ev.form_answer)
+                    context_answer=ev.context_answer, boolean=ev.boolean_answer, fields=ev.form_answer,
+                    figure=ev.figure_answer)
     attempt = (ev.client_meta or {}).get("attempt_id")
     level, count = (hints or {}).get((str(attempt), ev.activity_id), (0, 0)) if attempt else (0, 0)
     return TraceInput(id=str(ev.id), session=session_code, activity=act_code, response=resp,
@@ -122,7 +123,7 @@ def _recompute_student(db: Session, student_id: uuid.UUID, course_id: uuid.UUID,
                 line_results=a.line_results or None,
                 details={"line_solutions": a.line_solutions, "expected_solution": a.expected_solution,
                          "student_solution": a.student_solution, "message": a.message,
-                         "unreadable_line": a.unreadable_line})
+                         "unreadable_line": a.unreadable_line, "figure": a.figure})
             db.add(ana)
             db.flush()
             for e in p.evidence:

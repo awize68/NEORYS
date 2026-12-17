@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { LazyFigureReplay } from "../figures/lazy";
 import { useEffect } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, NumberLineView, Pill } from "../components/ui";
@@ -158,6 +159,13 @@ function MethodCard({ mt }: { mt: MethodOut }) {
 
 export function Example({ ex }: { ex: WorkedExampleOut }) {
   const c = ex.check;
+  if (ex.figure)
+    return (
+      <div className="rounded-lg border border-slate-200 p-3">
+        <p className="mb-2 text-sm font-medium text-slate-800">{ex.statement}</p>
+        <LazyFigureReplay data={ex.figure} />
+      </div>
+    );
   return (
     <div className="rounded-lg border border-slate-200 p-3">
       <p className="text-sm font-medium text-slate-800">{ex.statement}</p>

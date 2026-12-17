@@ -21,6 +21,8 @@ import { LIGHT_ENGINE } from "../offline/light";
 import { enqueue, getBundle, offlineHint, type OfflineActivity } from "../offline/sync";
 import { t } from "../i18n";
 import { Example } from "./ChapterSummaryPage";
+import { LazyFigureBoard } from "../figures/lazy";
+import type { StudentFigure } from "../figures/types";
 
 const newAttempt = () => uuid();
 const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
@@ -51,6 +53,8 @@ export default function Exercise() {
   const [lines, setLines] = useState<string[]>([""]);
   const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
   const [context, setContext] = useState("");
+  // Fenêtre « Figure » : la figure construite par l'élève (exercice de construction).
+  const [figure, setFigure] = useState<StudentFigure>({ objects: [], log: [] });
   const [attempt, setAttempt] = useState(newAttempt);
   const [hints, setHints] = useState<HintOut[]>([]);
   const [rephrased, setRephrased] = useState<Record<string, Rephrased>>({});
@@ -79,6 +83,7 @@ export default function Exercise() {
     setLines([""]);
     setNl({ bound: "", closed: false, side: "right" });
     setContext("");
+    setFigure({ objects: [], log: [] });
     setAttempt(newAttempt());
     setHints([]);
     setRephrased({});
@@ -100,6 +105,7 @@ export default function Exercise() {
     steps: lines.map((s) => s.trim()).filter(Boolean),
     number_line: nl.bound ? nl : null,
     context_answer: context ? Number(context) : null,
+    ...(act?.figure ? { figure } : {}),
   });
   const signals = () => ({
     attempt_id: attempt,
@@ -135,7 +141,7 @@ export default function Exercise() {
   const checkKey = JSON.stringify(work());
   useEffect(() => {
     const w = work();
-    if (w.steps.length === 0) {
+    if (w.steps.length === 0 && !w.figure?.objects.length) {
       setCheck(null);
       return;
     }
@@ -249,7 +255,7 @@ export default function Exercise() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">{t("nav.practice")}</h1>
         <p className="text-sm text-slate-500">
-          {t("ex.intro")}
+          {act?.figure ? t("fig.intro") : t("ex.intro")}
         </p>
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -294,6 +300,9 @@ export default function Exercise() {
             </label>
             {act && <p dir="auto" className="rounded-md bg-slate-50 p-3 text-base text-slate-800">{act.statement}</p>}
 
+            {act?.figure ? (
+              <LazyFigureBoard key={`${code}-${attempt}`} figure={act.figure} onChange={setFigure} />
+            ) : (
             <div>
               <span className="text-slate-600">{t("ex.myWork")}</span>
               <ol className="mt-1 space-y-1">
@@ -323,6 +332,7 @@ export default function Exercise() {
               </ol>
               <span className="text-xs text-slate-400">{t("ex.symbols")}</span>
             </div>
+            )}
 
             {act?.has_number_line && (
               <fieldset className="rounded-md border border-slate-200 p-3">
@@ -371,7 +381,7 @@ export default function Exercise() {
               <button
                 type="button"
                 onClick={() => submit.mutate()}
-                disabled={submit.isPending || work().steps.length === 0}
+                disabled={submit.isPending || (work().steps.length === 0 && !figure.objects.length)}
                 className="rounded-md bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:opacity-40"
               >
                 {t("ex.save")}
@@ -492,6 +502,7 @@ export default function Exercise() {
                     number_line: solution.solution.number_line,
                     conclusion: solution.solution.context_answer !== null ? t("ex.contextConclusion", { answer: solution.solution.context_answer }) : null,
                     check: solution.solution.check,
+                    figure: solution.solution.figure,
                     verified_by: solution.solution.verified_by,
                   }}
                 />

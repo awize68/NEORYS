@@ -30,7 +30,7 @@ export function HintCard({ h, rephrased, onRephrase, rephrasing }: {
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${LEVEL_CLS[h.level] ?? LEVEL_CLS[0]}`}>
           {h.level > 0 ? t("hint.level", { level: h.level, max: h.max_level, label: h.level_label }) : h.level_label}
         </span>
-        {h.level === 2 && <span className="text-xs text-slate-400">{t("hint.sympy")}</span>}
+        {h.level === 2 && <span className="text-xs text-slate-400">{t(h.details && "figure_step" in h.details ? "fig.computed" : "hint.sympy")}</span>}
       </div>
       <p dir="auto" className="whitespace-pre-line text-slate-800">{rephrased?.ai ? rephrased.text : h.text}</p>
       {rephrased?.ai && (

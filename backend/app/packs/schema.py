@@ -15,6 +15,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.figures.schema import FigureSpec
+
 ValidationStatus = Literal["proposed", "validated", "to_review", "rejected"]
 
 
@@ -85,7 +87,7 @@ class Competency(_Base):
 
 
 class Detector(_Base):
-    type: Literal["step_mutation", "answer_signature", "notation", "context"]
+    type: Literal["step_mutation", "answer_signature", "notation", "context", "figure"]
     mutation: str | None = None
     rule: str | None = None
 
@@ -135,6 +137,9 @@ class Activity(_Base):
     role: str = "practice"
     discriminates: list[str] = Field(default_factory=list)
     input_mode: str = "steps"
+    figure: FigureSpec | None = None
+    """Fenêtre « Figure » prévue par l'enseignant (docs/19-figures.md). Avec `type: construction`, la réponse de
+    l'élève est la figure elle-même."""
     prerequisite: str | None = None
     """Exercice de rappel sur un prérequis d'une classe antérieure (prerequisites.yaml). Il ne porte aucune
     compétence du chapitre : il ne change ni la maîtrise, ni les diagnostics, ni la fiche élève."""
@@ -157,10 +162,12 @@ class WorkedExample(_Base):
     """Explication de chaque ligne du corrigé (même ordre ; la 1re ligne est l'énoncé)."""
     conclusion: str | None = None
     """Phrase de conclusion (problèmes) ; le nombre qu'elle annonce est la réponse de contexte vérifiée."""
+    figure: FigureSpec | None = None
+    """Construction semblable, montrée pas à pas (au lieu d'un corrigé ligne à ligne)."""
 
     def as_activity(self, code: str, competencies: list[str]) -> Activity:
         return Activity(id=code, title=self.title, type=self.type, statement=self.statement, math=self.math,
-                        expected=self.expected, worked_solution=self.worked_solution,
+                        expected=self.expected, worked_solution=self.worked_solution, figure=self.figure,
                         competencies=[CompetencyLink(id=c) for c in competencies], role="practice")
 
 

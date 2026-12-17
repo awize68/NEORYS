@@ -179,8 +179,8 @@ def validate_pack(pack: Pack) -> PackReport:
             fail(f"{h.id} : fiche méthode {h.method} inconnue")
         ex = h.example
         if ex is not None:
-            if not ex.worked_solution:
-                fail(f"{h.example_code()} : un exemple résolu doit avoir un corrigé ligne à ligne")
+            if not ex.worked_solution and ex.figure is None:
+                fail(f"{h.example_code()} : un exemple résolu doit avoir un corrigé ligne à ligne ou une figure")
             ctx = ex.expected.get("context_answer")
             if ctx is not None and str(ctx) not in (ex.conclusion or ""):
                 fail(f"{h.example_code()} : la conclusion doit annoncer la réponse vérifiée ({ctx})")
