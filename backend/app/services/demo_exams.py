@@ -71,9 +71,21 @@ def add(db: Session) -> list[str]:
             paper = xs.import_paper(db, manager, pack, exam="brevet", subject="mathematiques", year=year,
                                     source="neorys", filename=name, data=data, session=session)
         except xs.ExamError as exc:
-            if exc.code == "exams.duplicate":
-                continue
-            raise
+            if exc.code != "exams.duplicate":
+                raise
+            if publish:  # démo déjà en place : on ajoute la figure si elle manque (version antérieure)
+                import hashlib
+
+                sha = hashlib.sha256(data).hexdigest()
+                paper = db.scalar(select(m.ExamPaper).where(m.ExamPaper.sha256 == sha))
+                added = 0
+                for q in xs.questions_of(db, paper) if paper else []:
+                    if q.number.startswith("2.") and not (q.prep or {}).get("figure"):
+                        q.prep = dict(q.prep, figure=TRIANGLE)
+                        added += 1
+                if added:
+                    out.append(f"figure ajoutée à l'exercice 2 du sujet « {paper.title} »")
+            continue
         xs.prepare(db, paper, svc, _embedder())
         for q in xs.questions_of(db, paper):  # figure de l'exercice 2, ajoutée à la relecture
             if q.number.startswith("2.") and publish:
