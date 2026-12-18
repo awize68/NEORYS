@@ -50,7 +50,8 @@ REGISTRY: dict[str, SettingDef] = {
                                             "Heures calmes [début, fin], heure de l'établissement : aucun e-mail "
                                             "n'est envoyé aux familles entre ces heures, il part à la fin."),
     "notifications.rest_days": SettingDef([], "Jours de repos (1 = lundi … 7 = dimanche) : pas d'e-mail ces jours-là."),
-    "grades.class_average": SettingDef(True, "Afficher la moyenne de la classe à l'élève et aux familles."),
+    "grades.class_average": SettingDef(False, "Afficher la moyenne de la classe aux familles (tuile "
+                                     "« Dernières notes », suivi de l'enfant). Désactivé par défaut."),
     "grades.show_rank": SettingDef(False, "Afficher le rang de l'élève (désactivé : à décider avec l'établissement)."),
 }
 

@@ -39,21 +39,41 @@ def student_id(client, admin, username):
     return next(u["id"] for u in users if u["username"] == username)
 
 
-def test_parent_sees_grades_with_class_average_and_remediation_progress(client):
+def test_parent_sees_grades_and_remediation_progress(client):
     h = login(client, "samira.benali@exemple.ma")
     me = client.get("/api/auth/me", headers=h).json()
     assert me["role"] == "parent" and me["courses"] == []
     kids = client.get("/api/parent/children", headers=h).json()["children"]
     assert [k["display_name"] for k in kids] == ["Inès (élève A)"] and kids[0]["consent"]
     child = client.get(f"/api/parent/children/{kids[0]['id']}", headers=h).json()
-    assert child["max"] == 20 and child["pass_mark"] == 10 and child["class_average"]
+    # Moyenne de la classe : désactivée par défaut.
+    assert child["max"] == 20 and child["pass_mark"] == 10 and not child["class_average"]
     low = next(g for g in child["grades"] if g["score"] == 7)
-    assert low["below"] and low["class_average"] == round((7 + 9 + 13.5) / 3, 1)
+    assert low["below"] and low["class_average"] is None
     assert low["remediation"] == {"done": False, "started": False, "progress": low["remediation"]["progress"]}
     assert low["remediation"]["progress"]["total"] > 0
     # Le parent qui regarde ne marque pas le parcours comme commencé par l'enfant.
     again = client.get(f"/api/parent/children/{kids[0]['id']}", headers=h).json()
     assert next(g for g in again["grades"] if g["score"] == 7)["remediation"]["started"] is False
+
+
+def test_class_average_when_the_school_turns_it_on(client):
+    h, admin = login(client, "samira.benali@exemple.ma"), login(client, "admin")
+    kid = client.get("/api/parent/children", headers=h).json()["children"][0]["id"]
+    url = "/api/administration/settings/grades.class_average"
+    assert client.put(url, json={"value": True}, headers=h).status_code == 403
+    assert client.put("/api/administration/settings/grades.show_rank", json={"value": True},
+                      headers=admin).status_code == 404  # hors de la liste des réglages modifiables ici
+    assert client.put(url, json={"value": True}, headers=admin).status_code == 200
+    try:
+        child = client.get(f"/api/parent/children/{kid}", headers=h).json()
+        low = next(g for g in child["grades"] if g["score"] == 7)
+        assert child["class_average"] and low["class_average"] == round((7 + 9 + 13.5) / 3, 1)
+        # Le relevé de notes, lui, n'affiche jamais de moyenne.
+        rep = client.get(f"/api/parent/children/{kid}/report", headers=h).json()
+        assert all("class_average" not in g for s in rep["subjects"] for g in s["grades"])
+    finally:
+        client.put(url, json={"value": False}, headers=admin)
 
 
 def test_nothing_is_shown_before_consent(client):

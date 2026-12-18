@@ -56,6 +56,7 @@ export default function SchoolAdmin() {
         <Subjects d={d} onDone={refresh} />
         <Levels d={d} onDone={refresh} />
         <Groups d={d} onDone={refresh} />
+        <FamilySettings d={d} onDone={refresh} />
       </div>
       <div className="print:hidden">
         <Courses d={d} onDone={refresh} />
@@ -476,6 +477,24 @@ function Cards({ cards, onClear }: { cards: Credential[]; onClear: () => void })
           </div>
         ))}
       </div>
+    </Card>
+  );
+}
+
+/** Ce que voient les familles : moyenne de la classe (désactivée par défaut). */
+function FamilySettings({ d, onDone }: { d: Overview; onDone: () => void }) {
+  const cur = d.settings["grades.class_average"];
+  const m = useMutation({ mutationFn: (value: boolean) => post("/api/administration/settings/grades.class_average", { value }, "PUT"), onSuccess: onDone });
+  return (
+    <Card title={t("admin.familySettings")}>
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input type="checkbox" className="mt-1" checked={!!cur?.value} disabled={m.isPending || cur?.locked} onChange={(e) => m.mutate(e.target.checked)} />
+        <span>
+          {t("admin.classAverage")}
+          <span className="block text-xs text-slate-500">{t("admin.classAverageHint")}</span>
+        </span>
+      </label>
+      {m.error && <ErrorBox error={m.error} />}
     </Card>
   );
 }

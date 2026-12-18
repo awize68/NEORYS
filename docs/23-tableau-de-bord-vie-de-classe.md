@@ -34,7 +34,7 @@ Un parent qui suit plusieurs enfants choisit l'enfant en haut du menu. Ce choix 
 Tous les rôles arrivent sur `/accueil` après connexion. L'accueil affiche « Bonjour », la date du jour et des tuiles colorées :
 
 - **Élève** : Dernières notes (avec « Retravailler avec mon tuteur » sous le seuil), Travail à faire, NEORYS · Ta prochaine étape, Vie scolaire, Messagerie, Notifications.
-- **Parent** : d'abord l'accord de suivi si besoin, puis Dernières notes avec la moyenne de la classe (si le réglage `grades.class_average` est actif), NEORYS · Révision avec le tuteur (progression), Travail à faire, Vie scolaire, Notifications de l'enfant choisi.
+- **Parent** : d'abord l'accord de suivi si besoin, puis Dernières notes (la moyenne de la classe n'y apparaît que si l'établissement active le réglage `grades.class_average`, désactivé par défaut), NEORYS · Révision avec le tuteur (progression), Travail à faire, Vie scolaire, Notifications de l'enfant choisi.
 - **Enseignant** : Mes classes, Contrôles (moyenne, élèves sous le seuil, révisions terminées), NEORYS · À valider, Travail à faire, Messagerie, Notifications.
 - **Administration** : en plus, une tuile Mon établissement (élèves, enseignants, parents, classes).
 
@@ -60,6 +60,12 @@ API :
 |---|---|---|
 | GET | `/api/grades/me/report` | élève |
 | GET | `/api/parent/children/{id}/report` | parent (après l'accord de suivi) |
+
+### Moyenne de la classe côté parent
+
+La moyenne de la classe est **masquée par défaut** (réglage `grades.class_average` à faux). Le responsable de l'établissement peut l'afficher aux parents dans « Mon établissement », carte « Ce que voient les familles ». Elle apparaît alors dans la tuile « Dernières notes » et sur la page de suivi de l'enfant. Le relevé de notes n'affiche jamais de moyenne.
+
+API : `PUT /api/administration/settings/grades.class_average` avec `{"value": true}` (permission `settings.manage`). Les autres réglages ne se changent pas par cette route.
 
 ## Installation
 

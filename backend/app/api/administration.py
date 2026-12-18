@@ -155,6 +155,30 @@ def set_subjects(body: SubjectsIn, institution_id: uuid.UUID | None = Inst, db: 
     return {"subjects": cat}
 
 
+# Réglages qu'un responsable d'établissement change lui-même depuis « Mon établissement ».
+SCHOOL_SETTINGS = {"grades.class_average": bool}
+
+
+class SettingIn(BaseModel):
+    value: bool
+
+
+@router.put("/settings/{key}")
+def set_setting(key: str, body: SettingIn, institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_db),
+                user: m.User = Depends(current_user)):
+    """Change un réglage de l'établissement (liste fermée : moyenne de la classe montrée aux familles...)."""
+    if key not in SCHOOL_SETTINGS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Réglage non modifiable ici")
+    inst = _inst(db, user, "settings.manage", institution_id)
+    try:
+        st.put(db, "institution", str(inst.id), key, body.value, by=user.id)
+    except st.SettingError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    db.commit()
+    return {"key": key, "value": body.value}
+
+
 class LevelsIn(BaseModel):
     catalog: list[dict]
 

@@ -1,12 +1,12 @@
 # 22. Espace Vie de classe, lot VC1 : comptes parents et notifications
 
 Premier lot de l'espace « Vie de classe » (cadrage du 18 décembre 2026). Il ouvre NEORYS aux familles :
-un compte parent, le consentement à la première connexion, les notes de l'enfant avec la moyenne de la classe,
+un compte parent, le consentement à la première connexion, les notes de l'enfant (avec la moyenne de la classe si l'établissement l'active),
 l'avancement du parcours de révision avec le tuteur, et des notifications dans l'application et par e-mail.
 
 ## Ce que voit chacun
 
-- **Parent** : menu **Mes enfants** (`/famille`). Pour chaque enfant : ses notes, la moyenne de la classe et,
+- **Parent** : menu **Mes enfants** (`/famille`). Pour chaque enfant : ses notes, la moyenne de la classe si l'établissement l'active, et,
   sous le seuil du pays, l'avancement du parcours de révision (« 3 étapes sur 6 », « Révision terminée »).
   Le parent ne voit ni les indices ni les réponses de l'enfant, et sa visite ne marque pas le parcours comme
   commencé. Avant tout, il accepte la charte et donne son consentement, enfant par enfant.
@@ -24,7 +24,7 @@ l'avancement du parcours de révision avec le tuteur, et des notifications dans 
 - **Code de première connexion** : affiché une seule fois sur la carte imprimable et, si un SMTP est configuré,
   envoyé tout de suite par e-mail. Il n'est jamais enregistré en clair.
 - **Rien n'est visible avant le consentement** (`guardianship.consent_at`).
-- **Moyenne de la classe** affichée (réglage `grades.class_average`, vrai par défaut) ; **rang** non affiché
+- **Moyenne de la classe** masquée par défaut ; l'établissement peut l'afficher avec le réglage `grades.class_average` (faux par défaut depuis le tableau de bord, doc 23) ; **rang** non affiché
   (`grades.show_rank`, faux par défaut, à décider avec chaque établissement).
 - **Notifications** : toujours visibles dans l'application. L'e-mail part dans la langue du destinataire (français,
   anglais, arabe), sauf si la personne l'a coupé pour ce type d'événement. Pendant les heures calmes
