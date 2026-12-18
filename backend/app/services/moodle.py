@@ -134,6 +134,7 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
     scale = scale_of(db, p.institution_id)
     report = {"courses": 0, "items": 0, "grades": 0, "new": 0, "messages": 0, "errors": []}
     new_items: list[m.GradeItem] = []
+    new_records: list[tuple[m.GradeRecord, m.GradeItem, m.Course]] = []
     for crs, ctx in linked_courses(db, p):
         if only is not None and crs.id != only.id:
             continue
@@ -169,6 +170,7 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
                 if rec is None:
                     rec = m.GradeRecord(item_id=item.id, student_id=student.id, score=score)
                     db.add(rec)
+                    new_records.append((rec, item, crs))
                     report["new"] += 1
                 rec.score, rec.raw = score, f"{fmt(float(gi['graderaw']))} / {fmt(high)}"
                 stamp = gi.get("gradedategraded") or gi.get("gradedatesubmitted")
@@ -182,6 +184,11 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
                 infer(db, item, emb)
             except EmbeddingUnavailable:  # modèle de plongement arrêté : rapprochement par les mots
                 infer(db, item, LexicalEmbedder())
+    # Espace Vie de classe : l'élève et ses parents voient la nouvelle note dans NEORYS (et par e-mail).
+    from app.services import notifications
+
+    report["notifications"] = sum(notifications.grade_published(db, rec, item, crs, scale.pass_mark, scale.max)
+                                  for rec, item, crs in new_records)
     if p.send_messages:
         report["messages"] = notify(db, p, scale, report["errors"])
     p.last_sync_at, p.last_sync_report = now, report
@@ -315,7 +322,7 @@ def _mastery(db: Session, student: m.User, course: m.Course) -> dict[uuid.UUID, 
                            .where(m.CompetencyMastery.profile_id == prof.id)).all())
 
 
-def plan(db: Session, student: m.User, record_id: str) -> dict[str, Any]:
+def plan(db: Session, student: m.User, record_id: str, *, touch: bool = True) -> dict[str, Any]:
     """Parcours de remédiation : pour chaque compétence du contrôle (deux au plus), deux exercices
     d'entraînement puis un exercice de vérification, choisis dans le chapitre où l'élève s'exerce. Une étape
     est faite quand l'élève l'a réussie depuis la note ; tout le parcours réussi clôt la remédiation."""
@@ -324,7 +331,7 @@ def plan(db: Session, student: m.User, record_id: str) -> dict[str, Any]:
 
     rec, item, crs = _record(db, student, record_id)
     scale = scale_of(db, student.institution_id)
-    if rec.seen_at is None:
+    if touch and rec.seen_at is None:  # `touch=False` : lecture par un parent, rien n'est marqué
         rec.seen_at = datetime.now(UTC)
     work = course_pack_row(db, crs)
     pack = load_pack_cached(db, work)
@@ -361,8 +368,11 @@ def plan(db: Session, student: m.User, record_id: str) -> dict[str, Any]:
                       "chapter_code": pk.code, "state": mastery.get(comp.id, "not_observed"),
                       "practice_here": pk.id == work.id, "steps": steps})
     all_steps = [s for p in parts for s in p["steps"]]
-    if all_steps and all(s["done"] for s in all_steps) and rec.remediation_done_at is None:
+    if touch and all_steps and all(s["done"] for s in all_steps) and rec.remediation_done_at is None:
         rec.remediation_done_at = datetime.now(UTC)
+        from app.services import notifications
+
+        notifications.remediation_done(db, rec, item)
     db.flush()
     return {"id": str(rec.id), "name": item.name, "course": {"code": crs.code, "label": crs.label},
             "score": rec.score, "max": scale.max, "pass_mark": scale.pass_mark, "below": rec.score < scale.pass_mark,

@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import LanguageSelect from "./LanguageSelect";
 import { startAutoSync, useOfflineStatus } from "../offline/sync";
 import { examNavLabel, useMyExams } from "../pages/ExamsPage";
+import { useNotifications } from "../pages/Family";
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   `inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 ${isActive ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100"}`;
@@ -38,7 +39,7 @@ export default function Layout() {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const course = pathname.match(/^\/(?:cours|mes-classes)\/([^/]+)/)?.[1] ?? user?.courses[0]?.code;
-  const isTeacher = !!user && user.role !== "student";
+  const isTeacher = !!user && user.role !== "student" && user.role !== "parent";
   const queue = useQuery({
     queryKey: reviewQueueKey(course),
     queryFn: () => api<ReviewQueue>(`/api/courses/${course}/review-queue`),
@@ -48,10 +49,13 @@ export default function Layout() {
   const isStudent = user?.role === "student";
   useEffect(() => (isStudent ? startAutoSync() : undefined), [isStudent]);
   const myExams = useMyExams(isStudent);
+  const notes = useNotifications(!!user);
   if (!user) return null;
   const links: { to: string; label: string; badge?: number }[] = [];
   const tools: { to: string; label: string }[] = [];
-  if (user.role === "student") {
+  if (user.role === "parent") {
+    links.push({ to: "/famille", label: t("nav.myChildren") });
+  } else if (user.role === "student") {
     links.push({ to: "/moi", label: t("nav.myClass") });
     links.push({ to: "/moi/parcours", label: t("nav.myProgress") });
     const examLabel = examNavLabel(myExams);  // seulement aux niveaux d'examen (3e, 1re, Tle…)
@@ -94,7 +98,7 @@ export default function Layout() {
                 key={l.to}
                 to={l.to}
                 end
-                title={l.badge ? (isStudent ? t("offline.bannerPending", { count: l.badge }) : t("nav.toValidateTitle", { count: l.badge })) : undefined}
+                title={l.badge ? (l.to === "/notifications" ? t("notif.unread", { count: l.badge }) : isStudent ? t("offline.bannerPending", { count: l.badge }) : t("nav.toValidateTitle", { count: l.badge })) : undefined}
                 className={linkCls}
               >
                 {l.label}
@@ -104,11 +108,16 @@ export default function Layout() {
           </nav>
           {/* Hors de la barre défilante : son défilement horizontal coupait la liste déroulante. */}
           {tools.length > 0 && <div className="text-sm"><ToolsMenu links={tools} /></div>}
-          <div className="ms-auto flex items-center gap-3 text-sm">
+          <div className="ms-auto flex flex-wrap items-center justify-end gap-3 text-sm">
+            <NavLink to="/notifications" className={linkCls} title={notes.data?.unread ? t("notif.unread", { count: notes.data.unread }) : t("notif.title")}>
+              <span aria-hidden>🔔</span>
+              <span className="sr-only">{t("notif.title")}</span>
+              {!!notes.data?.unread && <span className="rounded-full bg-rose-600 px-1.5 text-[11px] font-semibold leading-5 text-white">{notes.data.unread}</span>}
+            </NavLink>
             <LanguageSelect />
-            <span className="whitespace-nowrap text-slate-600">
+            <NavLink to="/compte" className="whitespace-nowrap text-slate-600 hover:underline" title={t("account.title")}>
               {user.display_name} <span className="text-slate-400">· {t(`role.${user.role}`)}</span>
-            </span>
+            </NavLink>
             <button
               type="button"
               className="whitespace-nowrap rounded-md border border-slate-200 px-3 py-1 text-slate-600 hover:bg-slate-50"
@@ -126,7 +135,7 @@ export default function Layout() {
           </NavLink>
         )}
       </header>
-      <main className="mx-auto max-w-7xl px-6 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <ErrorBoundary resetKey={pathname}>
           <Outlet />
         </ErrorBoundary>

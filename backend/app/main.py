@@ -1,6 +1,8 @@
 """Application FastAPI de NEORYS."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -14,8 +16,10 @@ from app.api import (
     country_packs,
     courses,
     exams,
+    family,
     home,
     lti,
+    notifications,
     offline,
     referential,
     resources,
@@ -42,8 +46,18 @@ class UiLocaleMiddleware:
             await self.app(scope, receive, send)
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # E-mails des notifications (espace Vie de classe) : envoyés par le serveur lui-même si un SMTP est configuré.
+    from app.services.notifications import start_sender_loop
+
+    start_sender_loop()
+    yield
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
+        lifespan=lifespan,
         title="NEORYS API",
         version="0.1.0",
         description="Noyau de la plateforme NEORYS : référentiel, traces, preuves, diagnostics, tuteur.",
@@ -53,7 +67,8 @@ def create_app() -> FastAPI:
     app.add_middleware(UiLocaleMiddleware)
     for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router,
               resources.router, tutor.router, review.router, capsules.router, administration.router, home.router,
-              country_packs.router, offline.router, exams.router, lti.router, lti.grades):
+              country_packs.router, offline.router, exams.router, lti.router, lti.grades, family.router,
+              notifications.router):
         app.include_router(r)
 
     @app.get("/api/health", tags=["santé"])

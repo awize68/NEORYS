@@ -96,6 +96,15 @@ class Legal(Strict):
     authority: str | None = None
     to_confirm: bool = True
     """Vrai tant qu'un juriste du pays ne l'a pas confirmé (aucun pilote avant)."""
+    majority_age: int = Field(18, ge=10, le=25)
+    """Âge de la majorité : un élève majeur peut, si `guardians_see_adult_grades` est faux, fermer l'accès de ses
+    parents à ses notes (espace Vie de classe)."""
+    guardians_see_adult_grades: bool = True
+    retention: dict[Literal["grades", "messages", "attachments", "notifications"], float] = Field(default_factory=dict)
+    """Durée de conservation par type de donnée, en années ; un type absent garde `retention_years`."""
+
+    def retention_for(self, kind: str) -> float:
+        return float(self.retention.get(kind, self.retention_years))  # type: ignore[call-overload]
 
 
 class CompetencyRef(Strict):

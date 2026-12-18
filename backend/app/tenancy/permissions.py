@@ -16,19 +16,19 @@ from app import models as m
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "platform_admin": frozenset({"platform.manage", "organization.manage", "institution.manage", "settings.manage",
                                  "users.manage", "users.import", "classes.manage", "content.validate",
-                                 "students.view", "analytics.view"}),
+                                 "students.view", "analytics.view", "guardians.manage"}),
     "org_admin": frozenset({"organization.manage", "institution.manage", "settings.manage", "users.manage",
-                            "users.import", "classes.manage", "analytics.view"}),
+                            "users.import", "classes.manage", "analytics.view", "guardians.manage"}),
     "school_admin": frozenset({"institution.manage", "settings.manage", "users.manage", "users.import",
-                               "classes.manage", "students.view", "analytics.view"}),
+                               "classes.manage", "students.view", "analytics.view", "guardians.manage"}),
     "content_lead": frozenset({"content.validate"}),
     "teacher": frozenset({"chapter.publish", "content.propose", "students.view", "students.reset_code"}),
     "student": frozenset({"learning.do"}),
     "inspector": frozenset({"analytics.view"}),
-    "guardian": frozenset({"child.view", "consent.give"}),
+    "guardian": frozenset({"child.view", "consent.give", "notifications.read"}),
 }
 ROLES = tuple(ROLE_PERMISSIONS)
-LEGACY_ROLE = {"teacher": "teacher", "student": "student"}
+LEGACY_ROLE = {"teacher": "teacher", "student": "student", "parent": "guardian"}
 """Rôle principal historique (`app_user.role`) → rôle sur l'établissement ; « admin » : voir `default_role`."""
 
 

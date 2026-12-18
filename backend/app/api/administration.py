@@ -18,6 +18,7 @@ from app import models as m
 from app.auth.deps import current_user
 from app.db import get_db
 from app.services import administration as adm
+from app.services import guardians as gd
 from app.tenancy import settings as st
 from app.tenancy.permissions import has_permission
 
@@ -59,6 +60,10 @@ def overview(institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_
              user: m.User = Depends(current_user)):
     inst = _inst(db, user, "institution.manage", institution_id)
     out = adm.overview(db, inst)
+    n_guardians = gd.counts_by_student(db, inst)
+    for u in out["users"]:
+        if u["role"] == "student":
+            u["guardians"] = n_guardians.get(uuid.UUID(u["id"]), 0)
     out["settings"] = {k: {"value": r.value, "source": r.source, "locked": r.locked_at is not None}
                        for k, r in st.resolve_all(db, inst.id).items()}
     return out
@@ -282,7 +287,8 @@ def import_preview(body: ImportIn, institution_id: uuid.UUID | None = Inst, db: 
     finally:
         db.rollback()
     return {"headers": headers, "fields": list(adm.FIELDS), "mapping": mapping, "rows": rows[:5],
-            "total": len(rows), "to_create": len(rep.created), "to_update": rep.updated, "errors": rep.errors}
+            "total": len(rows), "to_create": len(rep.created), "to_update": rep.updated, "errors": rep.errors,
+            "guardians": rep.guardians}
 
 
 @router.post("/import")
@@ -292,4 +298,57 @@ def import_commit(body: ImportIn, institution_id: uuid.UUID | None = Inst, db: S
     inst = _inst(db, user, "users.import", institution_id)
     rep = _run(db, adm.import_people, db, inst, body.content, body.mapping, body.default_role, by=user)
     return {"created": [asdict(c) for c in rep.created], "updated": rep.updated,
-            "groups_created": rep.groups_created, "errors": rep.errors}
+            "groups_created": rep.groups_created, "errors": rep.errors, "guardians": rep.guardians}
+
+
+# --------------------------------------------------------------------------- parents (espace Vie de classe, VC1)
+class GuardianIn(BaseModel):
+    display_name: str = Field(min_length=1, max_length=200)
+    email: str = Field(min_length=3, max_length=320)
+    phone: str = Field(min_length=6, max_length=32)
+    relation: str = "guardian"
+    legal: bool = True
+    receives_grades: bool = True
+
+
+def _student(db: Session, user: m.User, student_id: uuid.UUID, institution_id: uuid.UUID | None):
+    inst = _inst(db, user, "guardians.manage", institution_id)
+    s = _get(db, m.User, student_id, inst)
+    if s.role != "student":
+        raise HTTPException(404, "Élève inconnu")
+    return inst, s
+
+
+@router.get("/students/{student_id}/guardians")
+def list_guardians(student_id: uuid.UUID, institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_db),
+                   user: m.User = Depends(current_user)):
+    _, s = _student(db, user, student_id, institution_id)
+    return {"student": {"id": str(s.id), "display_name": s.display_name}, "guardians": gd.guardians_out(db, s)}
+
+
+@router.post("/students/{student_id}/guardians")
+def add_guardian(student_id: uuid.UUID, body: GuardianIn, institution_id: uuid.UUID | None = Inst,
+                 db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Relie un parent à l'élève. Un nouveau compte reçoit son code par e-mail (si un SMTP est configuré) et sur
+    une carte imprimable ; une adresse déjà connue rattache l'enfant au compte existant."""
+    inst, s = _student(db, user, student_id, institution_id)
+    try:
+        res = gd.link_guardian(db, inst, s, display_name=body.display_name, email=body.email, phone=body.phone,
+                               relation=body.relation, legal=body.legal, receives_grades=body.receives_grades,
+                               by=user)
+    except gd.GuardianError as exc:
+        db.rollback()
+        raise HTTPException(exc.status, str(exc)) from exc
+    db.commit()
+    return {"guardians": gd.guardians_out(db, s), "credential": asdict(res.credential) if res.credential else None,
+            "emailed": res.emailed}
+
+
+@router.delete("/guardians/{link_id}")
+def remove_guardian(link_id: uuid.UUID, institution_id: uuid.UUID | None = Inst, db: Session = Depends(get_db),
+                    user: m.User = Depends(current_user)):
+    inst = _inst(db, user, "guardians.manage", institution_id)
+    link = _get(db, m.Guardianship, link_id, inst)
+    gd.unlink(db, link, user)
+    db.commit()
+    return {"ok": True}

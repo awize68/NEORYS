@@ -105,5 +105,6 @@ export function useAuth(): AuthState {
 
 export function homePath(user: Me): string {
   if (user.role === "student") return "/moi";
+  if (user.role === "parent") return "/famille";
   return "/mes-classes";
 }

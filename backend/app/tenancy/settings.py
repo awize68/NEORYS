@@ -46,6 +46,12 @@ REGISTRY: dict[str, SettingDef] = {
     "levels.enabled": SettingDef(None, "Niveaux ouverts (None : tous ceux du pack pays)."),
     "teacher_advice.threshold": SettingDef(0.4, "Part de la classe à partir de laquelle un conseil est proposé."),
     "teacher_advice.min_students": SettingDef(5, "Nombre minimal d'élèves concernés pour un conseil."),
+    "notifications.quiet_hours": SettingDef(["20:00", "07:00"],
+                                            "Heures calmes [début, fin], heure de l'établissement : aucun e-mail "
+                                            "n'est envoyé aux familles entre ces heures, il part à la fin."),
+    "notifications.rest_days": SettingDef([], "Jours de repos (1 = lundi … 7 = dimanche) : pas d'e-mail ces jours-là."),
+    "grades.class_average": SettingDef(True, "Afficher la moyenne de la classe à l'élève et aux familles."),
+    "grades.show_rank": SettingDef(False, "Afficher le rang de l'élève (désactivé : à décider avec l'établissement)."),
 }
 
 

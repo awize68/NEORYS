@@ -23,6 +23,7 @@ from app.models.learning import (
     XapiStatement,
 )
 from app.models.lti import GradeItem, GradeRecord, LtiPlatform
+from app.models.notify import Notification, NotificationPref
 from app.models.organization import (
     Country,
     Course,
@@ -32,6 +33,7 @@ from app.models.organization import (
     ExternalRef,
     Group,
     GroupMember,
+    Guardianship,
     Institution,
     LearningSession,
     Organization,

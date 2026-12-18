@@ -6,3 +6,10 @@ hosting: any
 foreign_ai_api: true
 authority: null
 to_confirm: true
+majority_age: 18
+guardians_see_adult_grades: true
+retention:
+  grades: 5
+  messages: 1
+  attachments: 1
+  notifications: 1
