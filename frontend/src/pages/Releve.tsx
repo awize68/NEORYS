@@ -125,7 +125,10 @@ function ParentReport() {
   if (q.error) return <ErrorBox error={q.error} />;
   return (
     <>
-      <p className="text-sm text-slate-600">{t("vdc.followChild", { name: q.data!.display_name ?? child.display_name, class: q.data!.groups ?? child.groups })}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">{t("vdc.followChild", { name: q.data!.display_name ?? child.display_name, class: q.data!.groups ?? child.groups })}</p>
+        <Link to="/comprendre" className="rounded-md bg-violet-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-700">💬 {t("explain.fromReport")}</Link>
+      </div>
       <ReportTable r={q.data!} parentOf={child.id} />
     </>
   );

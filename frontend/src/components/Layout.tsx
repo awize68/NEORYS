@@ -47,7 +47,7 @@ function useMenu(): MenuSection[] {
         { to: "/notes", label: t("releve.title"), icon: "📊" },
         soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"), soon("documents", "📁"), notifItem,
       ] },
-      { title: "NEORYS", items: [{ to: "/famille", label: t("vdc.neorys.revision"), icon: "🧭" }] },
+      { title: "NEORYS", items: [{ to: "/famille", label: t("vdc.neorys.revision"), icon: "🧭" }, { to: "/comprendre", label: t("explain.menu"), icon: "💬" }] },
     ];
   }
   if (role === "student") {
