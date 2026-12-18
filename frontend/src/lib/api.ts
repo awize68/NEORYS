@@ -510,6 +510,7 @@ export interface ResourceOut {
   version: number;
   lineage_id: string;
   size_bytes: number | null;
+  student_visible?: boolean;
   uploaded_at: string;
   status: ResourceStatus;
   error: string | null;

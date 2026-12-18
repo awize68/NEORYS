@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MyGradesCard } from "./Grades";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, Loading } from "../components/ui";
 import { api, type NextActivity, type StudentProgress } from "../lib/api";
 import { fmtPercent, t } from "../i18n";
@@ -451,7 +451,9 @@ const TABS = [
 
 export function StudentChapter() {
   const { courseCode, packCode } = useParams();
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cours");
+  // ?onglet=exercer : arrivée directe sur les exercices (bouton « S'exercer avec le tuteur » du dossier Cours).
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() => TABS.find((x) => x.id === params.get("onglet"))?.id ?? "cours");
   const prog = useQuery({ queryKey: ["progress", "me"], queryFn: () => api<StudentProgress>("/api/students/me/progress"), enabled: tab === "progression" });
   const ch = prog.data?.chapters.find((c) => c.chapter.code === packCode && c.course.code === courseCode);
   return (

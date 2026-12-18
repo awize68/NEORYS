@@ -60,7 +60,7 @@ function useMenu(): MenuSection[] {
     if (examLabel) neorys.push({ to: "/moi/examens", label: examLabel, icon: "🎓" });
     neorys.push({ to: "/moi/hors-connexion", label: t("nav.offline"), icon: "📶", badge: offline.pending, badgeTitle: t("offline.bannerPending", { count: offline.pending }) });
     return [
-      { title: t("vdc.section.school"), items: [home, soon("attendance", "🗓️"), { to: "/notes", label: t("releve.title"), icon: "📊" }, soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"), soon("documents", "📁"), notifItem] },
+      { title: t("vdc.section.school"), items: [home, soon("attendance", "🗓️"), { to: "/notes", label: t("releve.title"), icon: "📊" }, { to: "/mes-cours", label: t("lib.title"), icon: "📚" }, soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"), soon("documents", "📁"), notifItem] },
       { title: "NEORYS", items: neorys },
     ];
   }

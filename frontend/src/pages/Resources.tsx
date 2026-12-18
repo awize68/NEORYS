@@ -154,6 +154,7 @@ export default function ResourcesPage() {
                       {planClasses.length > 1 && r.classes && (
                         <div className="text-xs text-slate-500">{t("share.classes", { classes: r.classes.map((c) => c.label).join(", ") })}</div>
                       )}
+                      <StudentVisible courseCode={courseCode} r={r} onDone={() => qc.invalidateQueries({ queryKey: key })} />
                       {r.error && <div className="mt-1 text-xs text-rose-600">{r.error}</div>}
                     </td>
                     <td className="py-2">v{r.version}</td>
@@ -219,5 +220,20 @@ export default function ResourcesPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+/** Case « Visible par les élèves » : le document apparaît dans le dossier « Cours » des élèves (Vie de classe). */
+function StudentVisible({ courseCode, r, onDone }: { courseCode: string; r: ResourceOut; onDone: () => void }) {
+  const m = useMutation({
+    mutationFn: (visible: boolean) =>
+      api(`/api/courses/${courseCode}/resources/${r.id}/students`, { method: "PUT", body: JSON.stringify({ visible }) }),
+    onSuccess: onDone,
+  });
+  return (
+    <label className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-xs text-slate-600" title={t("res.studentVisibleHint")}>
+      <input type="checkbox" checked={!!r.student_visible} disabled={m.isPending} onChange={(e) => m.mutate(e.target.checked)} />
+      {t("res.studentVisible")}
+    </label>
   );
 }

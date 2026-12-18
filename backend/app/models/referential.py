@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -84,6 +84,8 @@ class Resource(Base, Timestamped):
     """Toutes les versions d'un même document partagent cet identifiant (versionnement, F2.1)."""
     original_filename: Mapped[str | None] = mapped_column(String(300))
     size_bytes: Mapped[int | None] = mapped_column(Integer)
+    student_visible: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """Montré aux élèves dans le dossier « Cours » (espace Vie de classe). Le prof coche document par document."""
 
 
 

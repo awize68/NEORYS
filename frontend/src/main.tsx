@@ -17,6 +17,7 @@ import Exercise from "./pages/Exercise";
 import { AccountPage, ChildPage, FamilyHome, NotificationsPage } from "./pages/Family";
 import { SoonPage, VieDeClasseHome } from "./pages/VieDeClasse";
 import { ReportPage } from "./pages/Releve";
+import { CourseLibraryPage, CourseSubjectPage } from "./pages/CourseLibrary";
 import RephrasingsPage from "./pages/Rephrasings";
 import EntCallback from "./pages/EntCallback";
 import { GradePlanPage } from "./pages/Grades";
@@ -102,6 +103,8 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/etablissement" element={<SchoolAdmin />} />
               <Route path="/accueil" element={<VieDeClasseHome />} />
               <Route path="/notes" element={<ReportPage />} />
+              <Route path="/mes-cours" element={<CourseLibraryPage />} />
+              <Route path="/mes-cours/:courseCode" element={<CourseSubjectPage />} />
               <Route path="/bientot/:module" element={<SoonPage />} />
               <Route path="/famille" element={<FamilyHome />} />
               <Route path="/famille/enfants/:childId" element={<ChildPage />} />
