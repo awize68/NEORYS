@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Card, ErrorBox, Loading, Pill } from "../components/ui";
 import { fmtDate, fmtNumber, t } from "../i18n";
@@ -7,17 +7,33 @@ import { api } from "../lib/api";
 
 /* Espace Vie de classe, lot VC1 : espace parent, notifications et compte. */
 
-interface Child { id: string; display_name: string; groups: string; institution: string | null; relation: string; consent: boolean; receives_grades: boolean }
+export interface Child { id: string; display_name: string; groups: string; institution: string | null; relation: string; consent: boolean; receives_grades: boolean }
 interface ChildGrade {
   id: string; name: string; course: string; score: number; at: string | null; below: boolean; class_average: number | null;
   remediation: null | { done: boolean; started: boolean; progress: { done: number; total: number } | null };
 }
-interface ChildOverview {
+export interface ChildOverview {
   id: string; display_name: string; groups: string; institution: string | null; consent: boolean; receives_grades: boolean;
   grades: ChildGrade[]; max: number | null; pass_mark: number | null; class_average: boolean;
 }
 export interface NotificationItem { id: string; kind: string; link: string; at: string; read: boolean; title: string; body: string; student_id: string | null }
 export interface MyNotifications { unread: number; items: NotificationItem[]; email: boolean }
+
+export const useChildren = (enabled = true) =>
+  useQuery({ queryKey: ["parent", "children"], queryFn: () => api<{ children: Child[] }>("/api/parent/children"), enabled, staleTime: 60_000 });
+
+/** Enfant choisi dans le menu (parent de plusieurs enfants) ; le premier par défaut. */
+export function useSelectedChild(enabled = true): Child | null {
+  const q = useChildren(enabled);
+  const [id, setId] = useState(() => localStorage.getItem("neorys.child"));
+  useEffect(() => {
+    const on = () => setId(localStorage.getItem("neorys.child"));
+    window.addEventListener("neorys-child", on);
+    return () => window.removeEventListener("neorys-child", on);
+  }, []);
+  const list = q.data?.children ?? [];
+  return list.find((k) => k.id === id) ?? list[0] ?? null;
+}
 
 export const notificationsKey = ["notifications"];
 export const useNotifications = (enabled = true) =>
@@ -25,7 +41,7 @@ export const useNotifications = (enabled = true) =>
 
 const note = (score: number, max: number) => `${fmtNumber(score)}/${fmtNumber(max)}`;
 
-function Consent({ child, onDone }: { child: { id: string; display_name: string }; onDone: () => void }) {
+export function Consent({ child, onDone }: { child: { id: string; display_name: string }; onDone: () => void }) {
   const [ok, setOk] = useState(false);
   const m = useMutation({ mutationFn: () => api(`/api/parent/children/${child.id}/consent`, { method: "POST" }), onSuccess: onDone });
   return (
@@ -46,7 +62,7 @@ function Consent({ child, onDone }: { child: { id: string; display_name: string 
 
 export function FamilyHome() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["parent", "children"], queryFn: () => api<{ children: Child[] }>("/api/parent/children") });
+  const q = useChildren();
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const kids = q.data.children;
@@ -80,7 +96,7 @@ function Remediation({ r }: { r: NonNullable<ChildGrade["remediation"]> }) {
   );
 }
 
-function ChildGrades({ id, compact = false }: { id: string; compact?: boolean }) {
+export function ChildGrades({ id, compact = false }: { id: string; compact?: boolean }) {
   const q = useQuery({ queryKey: ["parent", "child", id], queryFn: () => api<ChildOverview>(`/api/parent/children/${id}`) });
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;

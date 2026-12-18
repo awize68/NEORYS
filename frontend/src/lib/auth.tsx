@@ -103,8 +103,7 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-export function homePath(user: Me): string {
-  if (user.role === "student") return "/moi";
-  if (user.role === "parent") return "/famille";
-  return "/mes-classes";
+/** Accueil « Vie de classe » pour tous les rôles ; les écrans NEORYS sont dans le menu. */
+export function homePath(_user: Me): string {
+  return "/accueil";
 }
