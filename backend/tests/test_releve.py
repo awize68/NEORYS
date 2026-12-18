@@ -33,16 +33,17 @@ def test_student_report_groups_grades_by_subject(client):
     r = client.get("/api/grades/me/report", headers=login(client, "ines"))
     assert r.status_code == 200, r.text
     rep = r.json()
-    assert rep["max"] == 20 and rep["pass_mark"] == 10 and rep["class_average"]
+    assert rep["max"] == 20 and rep["pass_mark"] == 10
     graded = [s for s in rep["subjects"] if s["grades"]]
     assert len(graded) == 1
     maths = graded[0]
     assert [g["score"] for g in maths["grades"]] == [12, 7]  # du plus ancien au plus récent
-    assert maths["neorys"] and maths["average"] == 9.5 and rep["average"] == 9.5
-    assert maths["class_average"] == round((9.5 + 10 + 14.25) / 3, 2)
+    assert maths["neorys"]
     low = next(g for g in maths["grades"] if g["score"] == 7)
-    assert low["below"] and not low["done"] and low["class_average"] == round((7 + 9 + 13.5) / 3, 1)
-    assert "rank" not in maths and "rank" not in rep
+    assert low["below"] and not low["done"] and low["name"].startswith("Contrôle n°2")
+    # Ni moyenne (élève ou classe) ni rang.
+    for key in ("average", "class_average", "rank"):
+        assert key not in rep and key not in maths and key not in low
     assert "progress" not in low  # l'élève a le lien vers son parcours, pas besoin de l'avancement ici
 
 
@@ -53,6 +54,28 @@ def test_parent_report_shows_revision_progress(client):
     assert rep["display_name"] == "Inès (élève A)"
     low = next(g for s in rep["subjects"] for g in s["grades"] if g["score"] == 7)
     assert low["progress"]["total"] > 0
+
+
+def test_an_evaluation_without_grade_for_the_student_still_appears(client, seeded_db):
+    from sqlalchemy import delete, select
+
+    from app import models as m
+    from app.db import session_factory
+
+    with session_factory(seeded_db)() as db:
+        tom = db.scalar(select(m.User).where(m.User.username == "tom"))
+        rec = db.scalar(select(m.GradeRecord).where(m.GradeRecord.student_id == tom.id).limit(1))
+        item_id, score = rec.item_id, rec.score
+        db.execute(delete(m.GradeRecord).where(m.GradeRecord.id == rec.id))
+        db.commit()
+    try:
+        rep = client.get("/api/grades/me/report", headers=login(client, "tom")).json()
+        missing = [g for s in rep["subjects"] for g in s["grades"] if g["score"] is None]
+        assert len(missing) == 1 and missing[0]["id"] is None
+    finally:
+        with session_factory(seeded_db)() as db:
+            db.add(m.GradeRecord(item_id=item_id, student_id=tom.id, score=score))
+            db.commit()
 
 
 def test_report_needs_consent_and_role(client):
@@ -78,9 +101,6 @@ def test_all_subjects_of_the_class_appear(client, seeded_db):
     fr = next(s for s in rep["subjects"] if s["label"] == "Français")
     assert not fr["neorys"] and fr["teacher"] == "Mme Haddad (fictif)"
     assert [g["score"] for g in fr["grades"]] == [11, 8.5]
-    # Moyenne générale : moyenne des moyennes des matières (sans coefficient).
-    avgs = [s["average"] for s in rep["subjects"]]
-    assert rep["average"] == round(sum(avgs) / len(avgs), 2)
     # Parent : pas d'avancement de révision pour une matière hors NEORYS.
     h = login(client, "samira.benali@exemple.ma")
     kid = client.get("/api/parent/children", headers=h).json()["children"][0]["id"]

@@ -11,110 +11,94 @@ import { Consent, useSelectedChild } from "./Family";
  * (chapitres et exercices). Côté parent, une note sous le seuil montre l'avancement de la révision. */
 
 interface ReportGrade {
-  id: string; name: string; score: number; at: string | null; below: boolean; done: boolean; class_average: number | null;
+  id: string | null; name: string; score: number | null; at: string | null; below: boolean; done: boolean;
   progress?: { done: number; total: number } | null;
 }
 interface ReportSubject {
-  code: string; label: string; course: string; teacher: string | null; neorys: boolean; average: number | null; class_average: number | null;
-  grades: ReportGrade[];
+  code: string; label: string; course: string; teacher: string | null; neorys: boolean; grades: ReportGrade[];
 }
 export interface Report {
-  max: number; pass_mark: number; class_average: boolean; average: number | null; subjects: ReportSubject[];
+  max: number; pass_mark: number; subjects: ReportSubject[];
   display_name?: string; groups?: string;
 }
 
 const num = (x: number | null | undefined) => (x === null || x === undefined ? "–" : fmtNumber(x, { maximumFractionDigits: 2 }));
 
-function GradeChip({ g, parentOf, neorys }: { g: ReportGrade; parentOf?: string; neorys: boolean }) {
-  const tip = `${g.name}${g.at ? ` · ${fmtDate(g.at)}` : ""}${g.class_average !== null ? ` · ${t("releve.classAvgShort")} ${num(g.class_average)}` : ""}`;
-  const base = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums";
-  if (!g.below || !neorys) return <span title={tip} className={`${base} ${g.below ? "bg-rose-50/60 text-rose-700" : "bg-slate-50 text-slate-800"} ring-1 ring-slate-200`}>{num(g.score)}</span>;
-  if (g.done) {
-    return <span title={`${tip} · ${t("releve.revised")}`} className={`${base} bg-emerald-50 text-rose-700 ring-1 ring-emerald-300`}>{num(g.score)} <span aria-hidden className="text-emerald-700">✓</span></span>;
-  }
-  if (parentOf) {
+/** Une évaluation : la note (cliquable vers NEORYS si elle est sous le seuil dans une matière NEORYS), son titre et sa date. */
+function GradeItem({ g, parentOf, neorys }: { g: ReportGrade; parentOf?: string; neorys: boolean }) {
+  const base = "inline-flex min-w-[3.25rem] shrink-0 items-center justify-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums";
+  let score;
+  if (g.score === null) {
+    score = <span className={`${base} bg-slate-50 font-normal text-slate-400 ring-1 ring-slate-200`} title={t("releve.notGraded")}>–</span>;
+  } else if (!g.below || !neorys) {
+    score = <span className={`${base} ${g.below ? "bg-rose-50/60 text-rose-700" : "bg-slate-50 text-slate-800"} ring-1 ring-slate-200`}>{num(g.score)}</span>;
+  } else if (g.done) {
+    score = <span title={t("releve.revised")} className={`${base} bg-emerald-50 text-rose-700 ring-1 ring-emerald-300`}>{num(g.score)} <span aria-hidden className="text-emerald-700">✓</span></span>;
+  } else if (parentOf) {
     const p = g.progress;
-    return (
-      <Link to={`/famille/enfants/${parentOf}`} title={`${tip} · ${t("releve.parentHint")}`} className={`${base} bg-rose-50 text-rose-700 ring-1 ring-rose-300 hover:bg-rose-100`}>
+    score = (
+      <Link to={`/famille/enfants/${parentOf}`} title={t("releve.parentHint")} className={`${base} bg-rose-50 text-rose-700 ring-1 ring-rose-300 hover:bg-rose-100`}>
         {num(g.score)}{p && p.total > 0 && <span className="text-xs font-normal text-violet-700">🧭 {fmtNumber(p.done)}/{fmtNumber(p.total)}</span>}
+      </Link>
+    );
+  } else {
+    score = (
+      <Link to={`/moi/notes/${g.id}`} title={t("grades.rework")} className={`${base} bg-rose-50 text-rose-700 underline decoration-dotted underline-offset-2 ring-1 ring-rose-300 hover:bg-rose-100`}>
+        {num(g.score)} <span aria-hidden className="text-xs">🧭</span>
       </Link>
     );
   }
   return (
-    <Link to={`/moi/notes/${g.id}`} title={`${tip} · ${t("grades.rework")}`} className={`${base} bg-rose-50 text-rose-700 underline decoration-dotted underline-offset-2 ring-1 ring-rose-300 hover:bg-rose-100`}>
-      {num(g.score)} <span aria-hidden className="text-xs">🧭</span>
-    </Link>
+    <li className="flex items-center gap-3 py-1">
+      {score}
+      <span className="min-w-0 flex-1 truncate text-sm text-slate-800" title={g.name}>{g.name}{g.score === null && <span className="text-slate-400"> · {t("releve.notGraded")}</span>}</span>
+      {g.at && <span className="shrink-0 text-xs text-slate-400">{fmtDate(g.at)}</span>}
+    </li>
   );
 }
 
 function ReportTable({ r, parentOf }: { r: Report; parentOf?: string }) {
-  const avgCls = (x: number | null) => (x === null ? "text-slate-400" : x < r.pass_mark ? "text-rose-700" : "text-slate-900");
   if (r.subjects.length === 0) return <p className="text-sm text-slate-500">{t("family.noGrades")}</p>;
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-sm">
-          <thead className="bg-brand-600 text-start text-xs font-semibold uppercase tracking-wide text-white">
-            <tr>
-              <th className="px-4 py-2 text-start">{t("releve.subject")}</th>
-              <th className="w-24 px-2 py-2 text-center">{t("releve.average")}</th>
-              {r.class_average && <th className="hidden w-24 px-2 py-2 text-center sm:table-cell">{t("releve.classAverage")}</th>}
-              <th className="hidden px-4 py-2 text-start md:table-cell">{t("releve.grades")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {r.subjects.map((s) => (
-              <tr key={s.code} className="align-top">
-                <td className="px-4 py-3">
-                  {parentOf ? (
-                    <p className="font-semibold text-slate-900">{s.label}</p>
-                  ) : (
-                    <Link to={s.neorys ? `/moi/dossiers/${s.code}` : `/mes-cours/${s.code}`} className="font-semibold text-brand-700 hover:underline"
-                      title={t(s.neorys ? "releve.openSubject" : "releve.openCourses")}>{s.label} →</Link>
-                  )}
-                  {s.neorys && <span className="ms-2 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">NEORYS</span>}
-                  {s.teacher && <p className="text-xs text-slate-500"><bdi>{s.teacher}</bdi></p>}
-                  {/* Sur téléphone, les notes passent sous la matière. */}
-                  <div className="mt-2 flex flex-wrap gap-1.5 md:hidden">
-                    {s.grades.map((g) => <GradeChip key={g.id} g={g} parentOf={parentOf} neorys={s.neorys} />)}
-                  </div>
-                </td>
-                <td className={`px-2 py-3 text-center text-base font-semibold tabular-nums ${avgCls(s.average)}`}>{num(s.average)}</td>
-                {r.class_average && <td className="hidden px-2 py-3 text-center tabular-nums text-slate-600 sm:table-cell">{num(s.class_average)}</td>}
-                <td className="hidden px-4 py-3 md:table-cell">
-                  {s.grades.length === 0 ? (
-                    <span className="text-xs text-slate-400">{t("releve.noGradeYet")}</span>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">{s.grades.map((g) => <GradeChip key={g.id} g={g} parentOf={parentOf} neorys={s.neorys} />)}</div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="border-t-2 border-slate-200 bg-slate-50">
-            <tr>
-              <td className="px-4 py-3 font-semibold text-slate-900">{t("releve.general")}</td>
-              <td className={`px-2 py-3 text-center text-base font-bold tabular-nums ${avgCls(r.average)}`}>{num(r.average)}</td>
-              {r.class_average && <td className="hidden sm:table-cell" />}
-              <td className="hidden md:table-cell" />
-            </tr>
-          </tfoot>
-        </table>
+        <div className="hidden grid-cols-[16rem_1fr] bg-brand-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white md:grid">
+          <span>{t("releve.subject")}</span>
+          <span>{t("releve.grades")}</span>
+        </div>
+        <ul className="divide-y divide-slate-100">
+          {r.subjects.map((s) => (
+            <li key={s.code} className="grid gap-2 px-4 py-3 md:grid-cols-[16rem_1fr]">
+              <div>
+                {parentOf ? (
+                  <p className="font-semibold text-slate-900">{s.label}</p>
+                ) : (
+                  <Link to={s.neorys ? `/moi/dossiers/${s.code}` : `/mes-cours/${s.code}`} className="font-semibold text-brand-700 hover:underline"
+                    title={t(s.neorys ? "releve.openSubject" : "releve.openCourses")}>{s.label} →</Link>
+                )}
+                {s.neorys && <span className="ms-2 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">NEORYS</span>}
+                {s.teacher && <p className="text-xs text-slate-500"><bdi>{s.teacher}</bdi></p>}
+              </div>
+              {s.grades.length === 0 ? (
+                <p className="self-center text-xs text-slate-400">{t("releve.noGradeYet")}</p>
+              ) : (
+                <ul className="min-w-0">{s.grades.map((g, i) => <GradeItem key={g.id ?? `x${i}`} g={g} parentOf={parentOf} neorys={s.neorys} />)}</ul>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
       <ul className="space-y-1 text-xs text-slate-600">
-        <li>{t("releve.scale", { max: fmtNumber(r.max), pass: fmtNumber(r.pass_mark) })}</li>
+        <li>{t("releve.scaleOnly", { max: fmtNumber(r.max), pass: fmtNumber(r.pass_mark) })}</li>
         {parentOf ? (
-          <>
-            <li><span className="rounded bg-rose-50 px-1 text-rose-700 ring-1 ring-rose-300">🧭</span> {t("releve.legendParent")}</li>
-            <li><span className="rounded bg-violet-50 px-1 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200">NEORYS</span> {t("releve.legendNeorys")}</li>
-          </>
+          <li><span className="rounded bg-rose-50 px-1 text-rose-700 ring-1 ring-rose-300">🧭</span> {t("releve.legendParent")}</li>
         ) : (
           <>
             <li><span className="rounded bg-rose-50 px-1 text-rose-700 ring-1 ring-rose-300">🧭</span> {t("releve.legendStudent")}</li>
             <li>{t("releve.legendSubject")}</li>
-            <li><span className="rounded bg-violet-50 px-1 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200">NEORYS</span> {t("releve.legendNeorys")}</li>
           </>
         )}
+        <li><span className="rounded bg-violet-50 px-1 text-[10px] font-semibold text-violet-700 ring-1 ring-violet-200">NEORYS</span> {t("releve.legendNeorys")}</li>
         <li><span className="text-emerald-700">✓</span> {t("releve.legendDone")}</li>
         <li className="text-slate-400">{t("releve.notOfficial")}</li>
       </ul>

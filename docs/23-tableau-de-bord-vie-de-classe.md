@@ -40,7 +40,9 @@ Tous les rôles arrivent sur `/accueil` après connexion. L'accueil affiche « B
 
 ### Relevé de notes (`/notes`)
 
-L'entrée « Relevé de notes » du menu ouvre un tableau avec une ligne pour **chaque matière de la classe**, qu'elle soit suivie dans NEORYS ou non, et même sans note. Chaque ligne donne les notes de l'élève, sa moyenne et la moyenne de la classe. La moyenne de la classe n'apparaît que si le réglage `grades.class_average` est actif. En bas du tableau figure la moyenne générale. Le rang n'est pas affiché.
+L'entrée « Relevé de notes » du menu ouvre un tableau avec une ligne pour **chaque matière de la classe**, qu'elle soit suivie dans NEORYS ou non, et même sans note. Chaque ligne liste **toutes les évaluations notées par le professeur**, de la plus ancienne à la plus récente, avec la note, le titre et la date. Une évaluation que l'élève n'a pas (absence, devoir non rendu) apparaît avec « – non noté ».
+
+Le relevé n'affiche ni la moyenne de l'élève, ni celle de la classe, ni de rang.
 
 Ce que le relevé apporte par rapport à un relevé classique :
 
@@ -50,7 +52,7 @@ Ce que le relevé apporte par rapport à un relevé classique :
 - **Parent** : le relevé est celui de l'enfant choisi dans le menu. Une note sous le seuil montre l'avancement de la révision (par exemple 🧭 3/6) et mène à la page de suivi de l'enfant. Rien n'est affiché avant l'accord de suivi.
 - Une note retravaillée jusqu'au bout porte une coche verte.
 
-Il s'agit d'un relevé de consultation. Les moyennes sont calculées sans coefficient pour l'instant ; les coefficients arrivent avec le lot VC2. Le relevé officiel, édité par l'administration, arrive avec le lot VC6.
+Il s'agit d'un relevé de consultation. Le relevé officiel, édité par l'administration, arrive avec le lot VC6.
 
 API :
 
@@ -109,13 +111,13 @@ cd backend
 python -m pytest -q tests/test_releve.py tests/test_parents.py
 ```
 
-`test_releve.py` vérifie le regroupement par matière, la présence de toutes les matières de la classe (avec `demo-matieres`), les moyennes, l'absence de rang, l'avancement vu par le parent, et le refus sans accord de suivi ou pour un autre rôle.
+`test_releve.py` vérifie le regroupement par matière, la présence de toutes les matières de la classe (avec `demo-matieres`), l'évaluation sans note qui reste affichée, l'absence de moyenne et de rang, l'avancement vu par le parent, et le refus sans accord de suivi ou pour un autre rôle.
 
 ### Vérification à la main
 
 1. Se connecter avec `ines` : l'accueil montre six tuiles, le menu a les rubriques « Vie de classe » et « NEORYS ».
 2. Cliquer sur « Cahier de textes » : la page « bientôt » annonce le lot 3.
-3. Se connecter avec `samira.benali@exemple.ma` : l'enfant suivi est en haut du menu, la tuile des notes montre la moyenne de la classe.
+3. Se connecter avec `samira.benali@exemple.ma` : l'enfant suivi est en haut du menu.
 4. Passer la langue en arabe : le menu passe à droite et les tuiles sont en miroir.
 5. Avec `ines`, ouvrir « Relevé de notes » : cliquer sur le 7 rouge ouvre la révision NEORYS du contrôle, et cliquer sur « Mathématiques » ouvre les chapitres de la matière.
 6. Avec `samira.benali@exemple.ma`, ouvrir « Relevé de notes » : le 7 montre l'avancement de la révision (🧭 3/6).
