@@ -162,7 +162,7 @@ function ParentHome() {
         <Consent child={child} onDone={() => void qc.invalidateQueries({ queryKey: ["parent"] })} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Tile title={t("vdc.tile.lastGrades")} icon="📊" tone="blue" to={`/famille/enfants/${child.id}`} wide><ChildGrades id={child.id} compact /></Tile>
+          <Tile title={t("vdc.tile.lastGrades")} icon="📊" tone="blue" to="/notes" wide><ChildGrades id={child.id} compact /></Tile>
           <Tile title={t("vdc.tile.revision")} icon="🧭" tone="violet" to={`/famille/enfants/${child.id}`}><Revision id={child.id} /></Tile>
           <Tile title={t("vdc.tile.homework")} icon="📘" tone="green" soonLot={3} />
           <Tile title={t("vdc.module.attendance")} icon="🗓️" tone="amber" soonLot={5} />
@@ -246,15 +246,6 @@ export function VieDeClasseHome() {
   if (user.role === "parent") return <ParentHome />;
   if (user.role === "student") return <StudentHome />;
   return <StaffHome />;
-}
-
-export function StudentGradesPage() {
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-slate-900">{t("vdc.module.grades")}</h1>
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><StudentGradesList /></section>
-    </div>
-  );
 }
 
 const SOON_LOT: Record<string, number> = { homework: 3, documents: 3, messages: 4, attendance: 5, timetable: 5 };

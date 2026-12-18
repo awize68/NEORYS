@@ -38,11 +38,28 @@ Tous les rôles arrivent sur `/accueil` après connexion. L'accueil affiche « B
 - **Enseignant** : Mes classes, Contrôles (moyenne, élèves sous le seuil, révisions terminées), NEORYS · À valider, Travail à faire, Messagerie, Notifications.
 - **Administration** : en plus, une tuile Mon établissement (élèves, enseignants, parents, classes).
 
-La page `/notes` liste toutes les notes de l'élève.
+### Relevé de notes (`/notes`)
+
+L'entrée « Relevé de notes » du menu ouvre un tableau avec une ligne par matière. Chaque ligne donne les notes de l'élève, sa moyenne et la moyenne de la classe. La moyenne de la classe n'apparaît que si le réglage `grades.class_average` est actif. En bas du tableau figure la moyenne générale. Le rang n'est pas affiché.
+
+Ce que le relevé apporte par rapport à un relevé classique :
+
+- **Élève** : une note sous le seuil est cliquable (pastille rouge 🧭). Elle ouvre le parcours de révision NEORYS de ce contrôle (`/moi/notes/<id>`). Le nom de la matière est cliquable aussi : il ouvre le dossier de la matière, avec ses chapitres et ses exercices (`/moi/dossiers/<cours>`).
+- **Parent** : le relevé est celui de l'enfant choisi dans le menu. Une note sous le seuil montre l'avancement de la révision (par exemple 🧭 3/6) et mène à la page de suivi de l'enfant. Rien n'est affiché avant l'accord de suivi.
+- Une note retravaillée jusqu'au bout porte une coche verte.
+
+Il s'agit d'un relevé de consultation. Les moyennes sont calculées sans coefficient pour l'instant ; les coefficients arrivent avec le lot VC2. Le relevé officiel, édité par l'administration, arrive avec le lot VC6.
+
+API :
+
+| Méthode | Chemin | Qui |
+|---|---|---|
+| GET | `/api/grades/me/report` | élève |
+| GET | `/api/parent/children/{id}/report` | parent (après l'accord de suivi) |
 
 ## Installation
 
-Ce lot ne touche que l'interface. Il n'y a ni migration ni nouvelle variable d'environnement.
+Il n'y a ni migration ni nouvelle variable d'environnement. Le relevé de notes ajoute deux routes au serveur : il faut donc reconstruire le serveur en même temps que l'interface.
 
 Il s'installe après le lot VC1 (doc 22), car il utilise ses comptes parents et ses notifications.
 
@@ -50,7 +67,7 @@ Il s'installe après le lot VC1 (doc 22), car il utilise ses comptes parents et 
 
 ```bash
 git pull
-docker compose up -d --build frontend
+docker compose up -d --build backend frontend
 ```
 
 ### Sans Docker
@@ -60,6 +77,7 @@ git pull
 cd frontend
 npm ci
 npm run build        # produit frontend/dist, à servir par le serveur web
+# puis redémarrer le serveur NEORYS (uvicorn) pour charger les routes du relevé
 ```
 
 ### Données de démonstration (facultatif)
@@ -83,7 +101,12 @@ npx tsc --noEmit     # types
 npm run build        # construction
 ```
 
-Le serveur n'a pas changé : la suite `pytest` du lot VC1 reste valable.
+```bash
+cd backend
+python -m pytest -q tests/test_releve.py tests/test_parents.py
+```
+
+`test_releve.py` vérifie le regroupement par matière, les moyennes, l'absence de rang, l'avancement vu par le parent, et le refus sans accord de suivi ou pour un autre rôle.
 
 ### Vérification à la main
 
@@ -91,11 +114,14 @@ Le serveur n'a pas changé : la suite `pytest` du lot VC1 reste valable.
 2. Cliquer sur « Cahier de textes » : la page « bientôt » annonce le lot 3.
 3. Se connecter avec `samira.benali@exemple.ma` : l'enfant suivi est en haut du menu, la tuile des notes montre la moyenne de la classe.
 4. Passer la langue en arabe : le menu passe à droite et les tuiles sont en miroir.
-5. Réduire la fenêtre à la taille d'un téléphone : le menu se cache derrière ☰.
+5. Avec `ines`, ouvrir « Relevé de notes » : cliquer sur le 7 rouge ouvre la révision NEORYS du contrôle, et cliquer sur « Mathématiques » ouvre les chapitres de la matière.
+6. Avec `samira.benali@exemple.ma`, ouvrir « Relevé de notes » : le 7 montre l'avancement de la révision (🧭 3/6).
+7. Réduire la fenêtre à la taille d'un téléphone : le menu se cache derrière ☰.
 
 ## Pour les développeurs
 
 - Menu : `frontend/src/components/Layout.tsx` (fonction `useMenu`).
-- Accueil, page des notes et pages « bientôt » : `frontend/src/pages/VieDeClasse.tsx`.
+- Relevé de notes : `frontend/src/pages/Releve.tsx` et `backend/app/services/releve.py`.
+- Accueil et pages « bientôt » : `frontend/src/pages/VieDeClasse.tsx`.
 - Page d'arrivée après connexion : `homePath` dans `frontend/src/lib/auth.tsx` (renvoie `/accueil`).
 - Textes : clés `vdc.*` dans `frontend/src/i18n/fr.ts`, `en.ts`, `ar.ts`.

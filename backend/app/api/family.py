@@ -45,3 +45,19 @@ def consent(student_id: uuid.UUID, db: Session = Depends(get_db), user: m.User =
 @router.get("/children/{student_id}")
 def child(student_id: uuid.UUID, db: Session = Depends(get_db), user: m.User = Depends(parent_user)):
     return _run(db, gd.child_overview, db, user, student_id)
+
+
+def _child_report(db: Session, parent: m.User, student_id: uuid.UUID) -> dict:
+    from app.services import releve
+
+    g, s = gd.link_for(db, parent, student_id)
+    if g.consent_at is None or not g.receives_grades:
+        raise gd.GuardianError("Relevé non disponible : l'accord de suivi n'est pas encore donné.", 403)
+    out = releve.report(db, s, for_parent=True)
+    return {"display_name": s.display_name, "groups": gd.guardian_groups(db, s), **out}
+
+
+@router.get("/children/{student_id}/report")
+def child_report(student_id: uuid.UUID, db: Session = Depends(get_db), user: m.User = Depends(parent_user)):
+    """Relevé de notes de l'enfant, par matière, avec l'avancement des révisions des notes sous le seuil."""
+    return _run(db, _child_report, db, user, student_id)

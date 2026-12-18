@@ -266,6 +266,16 @@ def my_grades(db: Session = Depends(get_db), user: m.User = Depends(student)):
     return moodle.my_grades(db, user)
 
 
+@grades.get("/me/report")
+def my_report(db: Session = Depends(get_db), user: m.User = Depends(student)):
+    """Relevé de notes de l'élève, par matière (espace Vie de classe)."""
+    from app.services import releve
+
+    out = releve.report(db, user)
+    db.commit()
+    return out
+
+
 @grades.get("/me/{record_id}")
 def my_plan(record_id: str, db: Session = Depends(get_db), user: m.User = Depends(student)):
     try:
