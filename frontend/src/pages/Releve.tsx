@@ -6,8 +6,8 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Consent, useSelectedChild } from "./Family";
 
-/* Relevé de notes (espace Vie de classe) : une ligne par matière, avec les notes, la moyenne de l'élève et celle de
- * la classe. Côté élève, une note sous le seuil mène au parcours de révision NEORYS et la matière mène à son dossier
+/* Relevé de notes (espace Vie de classe) : une ligne par matière, avec toutes les notes saisies, sans moyenne ni
+ * rang. Côté élève, une note sous le seuil mène au parcours de révision NEORYS et la matière mène à son dossier
  * (chapitres et exercices). Côté parent, une note sous le seuil montre l'avancement de la révision. */
 
 interface ReportGrade {

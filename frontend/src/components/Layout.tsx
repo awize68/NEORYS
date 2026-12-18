@@ -43,7 +43,7 @@ function useMenu(): MenuSection[] {
   if (role === "parent") {
     return [
       { title: t("vdc.section.school"), items: [
-        home, soon("attendance", "🗓️"),
+        home, { to: "/vie-scolaire", label: t("vdc.module.attendance"), icon: "🗓️" },
         { to: "/notes", label: t("releve.title"), icon: "📊" },
         soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"), soon("documents", "📁"), notifItem,
       ] },
@@ -60,12 +60,13 @@ function useMenu(): MenuSection[] {
     if (examLabel) neorys.push({ to: "/moi/examens", label: examLabel, icon: "🎓" });
     neorys.push({ to: "/moi/hors-connexion", label: t("nav.offline"), icon: "📶", badge: offline.pending, badgeTitle: t("offline.bannerPending", { count: offline.pending }) });
     return [
-      { title: t("vdc.section.school"), items: [home, soon("attendance", "🗓️"), { to: "/notes", label: t("releve.title"), icon: "📊" }, { to: "/mes-cours", label: t("lib.title"), icon: "📚" }, soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"), soon("documents", "📁"), notifItem] },
+      { title: t("vdc.section.school"), items: [home, { to: "/vie-scolaire", label: t("vdc.module.attendance"), icon: "🗓️" }, { to: "/notes", label: t("releve.title"), icon: "📊" }, { to: "/mes-cours", label: t("lib.title"), icon: "📚" }, soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"), soon("documents", "📁"), notifItem] },
       { title: "NEORYS", items: neorys },
     ];
   }
   // Enseignant et responsable
-  const school: MenuItem[] = [home, soon("attendance", "🗓️")];
+  const school: MenuItem[] = [home, { to: "/appel", label: t("att.takeCall"), icon: "📝" }];
+  if (role === "admin") school.push({ to: "/vie-scolaire", label: t("vdc.module.attendance"), icon: "🗓️" });
   if (course) school.push({ to: `/cours/${course}`, label: t("vdc.module.grades"), icon: "📊" });
   school.push(soon("timetable", "🕒"), soon("homework", "📘"), soon("messages", "✉️"));
   if (course) school.push({ to: `/cours/${course}/ressources`, label: t("vdc.module.documents"), icon: "📁" });

@@ -483,17 +483,28 @@ function Cards({ cards, onClear }: { cards: Credential[]; onClear: () => void })
 
 /** Ce que voient les familles : moyenne de la classe (désactivée par défaut). */
 function FamilySettings({ d, onDone }: { d: Overview; onDone: () => void }) {
-  const cur = d.settings["grades.class_average"];
-  const m = useMutation({ mutationFn: (value: boolean) => post("/api/administration/settings/grades.class_average", { value }, "PUT"), onSuccess: onDone });
+  const m = useMutation({ mutationFn: ({ key, value }: { key: string; value: boolean }) => post(`/api/administration/settings/${key}`, { value }, "PUT"), onSuccess: onDone });
+  const rows: [string, string, string][] = [
+    ["grades.class_average", "admin.classAverage", "admin.classAverageHint"],
+    ["attendance.notify_parents", "admin.attNotify", "admin.attNotifyHint"],
+    ["attendance.sms", "admin.attSms", "admin.attSmsHint"],
+  ];
   return (
     <Card title={t("admin.familySettings")}>
-      <label className="flex items-start gap-2 text-sm text-slate-700">
-        <input type="checkbox" className="mt-1" checked={!!cur?.value} disabled={m.isPending || cur?.locked} onChange={(e) => m.mutate(e.target.checked)} />
-        <span>
-          {t("admin.classAverage")}
-          <span className="block text-xs text-slate-500">{t("admin.classAverageHint")}</span>
-        </span>
-      </label>
+      <div className="space-y-3">
+        {rows.map(([key, label, hint]) => {
+          const cur = d.settings[key];
+          return (
+            <label key={key} className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-1" checked={!!cur?.value} disabled={m.isPending || cur?.locked} onChange={(e) => m.mutate({ key, value: e.target.checked })} />
+              <span>
+                {t(label)}
+                <span className="block text-xs text-slate-500">{t(hint)}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
       {m.error && <ErrorBox error={m.error} />}
     </Card>
   );

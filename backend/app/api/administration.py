@@ -156,7 +156,7 @@ def set_subjects(body: SubjectsIn, institution_id: uuid.UUID | None = Inst, db: 
 
 
 # Réglages qu'un responsable d'établissement change lui-même depuis « Mon établissement ».
-SCHOOL_SETTINGS = {"grades.class_average": bool}
+SCHOOL_SETTINGS = {"grades.class_average": bool, "attendance.notify_parents": bool, "attendance.sms": bool}
 
 
 class SettingIn(BaseModel):

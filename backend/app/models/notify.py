@@ -15,7 +15,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamped, enum_check, fk, uuid_pk
 
-NOTIFICATION_KINDS = ("grade.published", "account.created", "remediation.done", "info")
+NOTIFICATION_KINDS = ("grade.published", "account.created", "remediation.done", "info",
+                      "attendance.absent", "attendance.late", "attendance.corrected", "attendance.reviewed")
 EMAIL_STATUSES = ("none", "pending", "sent", "skipped", "failed")
 
 

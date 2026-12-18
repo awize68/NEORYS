@@ -152,6 +152,20 @@ def render(n: m.Notification, reader: m.User) -> dict[str, str]:
     elif n.kind == "remediation.done":
         title = tr("notif.remediation.title", **p)
         body = tr("notif.remediation.body", **p)
+    elif n.kind.startswith("attendance."):
+        from app.services.attendance import fmt_day
+
+        values = {**p, "day": fmt_day(p["day"]) if p.get("day") else ""}
+        sub = n.kind.split(".", 1)[1]
+        title = tr(f"notif.attendance.{sub}.title", **values)
+        if sub == "reviewed":
+            body = tr(f"notif.attendance.reviewed.{p.get('decision', 'accepted')}", **values)
+            if p.get("comment"):
+                body += " " + tr("notif.attendance.reviewed.comment", **values)
+        else:
+            body = tr(f"notif.attendance.{sub}.body", **values)
+            if sub == "late" and p.get("minutes"):
+                body += " " + tr("notif.attendance.late.minutes", **values)
     elif n.kind == "account.created":
         title = tr("notif.account.title", **p)
         body = tr("notif.account.body", **p)

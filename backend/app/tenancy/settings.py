@@ -52,6 +52,10 @@ REGISTRY: dict[str, SettingDef] = {
     "notifications.rest_days": SettingDef([], "Jours de repos (1 = lundi … 7 = dimanche) : pas d'e-mail ces jours-là."),
     "grades.class_average": SettingDef(False, "Afficher la moyenne de la classe aux familles (tuile "
                                      "« Dernières notes », suivi de l'enfant). Désactivé par défaut."),
+    "attendance.notify_parents": SettingDef(True, "Prévenir les parents d'une absence ou d'un retard dès l'appel "
+                                          "(notification dans NEORYS et e-mail)."),
+    "attendance.sms": SettingDef(False, "Envoyer aussi un SMS aux parents en cas d'absence (opérateur à configurer "
+                                 "sur le serveur). Désactivé par défaut."),
     "grades.show_rank": SettingDef(False, "Afficher le rang de l'élève (désactivé : à décider avec l'établissement)."),
 }
 

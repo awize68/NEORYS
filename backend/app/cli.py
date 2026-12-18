@@ -110,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("moodle-sync", help="lit les notes de toutes les plateformes Moodle (à lancer par cron)")
     sub.add_parser("demo-parents", help="ajoute les parents d'Inès, de Tom et de Sami, sans rien effacer")
     sub.add_parser("demo-matieres", help="ajoute les autres matières des classes de démo, leurs profs et des notes")
+    sub.add_parser("demo-absences", help="ajoute quelques absences et retards à la 3e A (après demo-parents)")
     sub.add_parser("notify-send", help="envoie les e-mails de notification en attente (à lancer par cron si besoin)")
     ts = sub.add_parser("notify-test", help="envoie un e-mail d'essai pour vérifier le serveur SMTP")
     ts.add_argument("email")
@@ -368,6 +369,15 @@ def main(argv: list[str] | None = None) -> int:
 
             try:
                 print("\n".join(demo_subjects.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "demo-absences":
+            from app.services import demo_attendance
+
+            try:
+                print("\n".join(demo_attendance.add(db)))
                 db.commit()
             except LookupError as exc:
                 print(exc)

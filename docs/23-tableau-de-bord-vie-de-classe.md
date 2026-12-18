@@ -23,7 +23,8 @@ Les rubriques qui arrivent dans les lots suivants portent l'étiquette « bient�
 |---|---|
 | Cahier de textes / Travail à faire, Documents | VC3 |
 | Messagerie (carnet de liaison) | VC4 |
-| Vie scolaire (absences, retards), Emploi du temps | VC5 |
+| Emploi du temps | VC5 |
+| Vie scolaire (absences, retards) | fait : voir `docs/26-absences-retards.md` |
 
 La pastille orange de « Notifications » compte les notifications non lues. Celle de « À valider » compte les propositions de l'IA en attente.
 

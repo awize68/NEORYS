@@ -6,6 +6,7 @@ import { fmtDate, fmtNumber, t } from "../i18n";
 import { api, type NextActivity } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { reviewQueueKey, type ReviewQueue } from "./ReviewQueue";
+import { AttendanceTile } from "./VieScolaire";
 import { ChildGrades, Consent, useNotifications, useSelectedChild, type ChildOverview } from "./Family";
 
 /* Accueil « Vie de classe » : une page d'accueil par rôle, faite de tuiles (une par rubrique du menu).
@@ -112,7 +113,7 @@ function StudentHome() {
         <Tile title={t("vdc.tile.lastGrades")} icon="📊" tone="blue" to="/notes"><StudentGradesList limit={4} /></Tile>
         <Tile title={t("vdc.tile.homework")} icon="📘" tone="green" soonLot={3} />
         <Tile title={t("vdc.tile.neorys")} icon="🧭" tone="violet" to="/moi"><NextStep /></Tile>
-        <Tile title={t("vdc.module.attendance")} icon="🗓️" tone="amber" soonLot={5} />
+        <Tile title={t("vdc.module.attendance")} icon="🗓️" tone="amber" to="/vie-scolaire"><AttendanceTile /></Tile>
         <Tile title={t("vdc.module.messages")} icon="✉️" tone="teal" soonLot={4} />
         <Tile title={t("notif.title")} icon="🔔" tone="slate" to="/notifications"><LatestNotifications /></Tile>
       </div>
@@ -165,7 +166,7 @@ function ParentHome() {
           <Tile title={t("vdc.tile.lastGrades")} icon="📊" tone="blue" to="/notes" wide><ChildGrades id={child.id} compact /></Tile>
           <Tile title={t("vdc.tile.revision")} icon="🧭" tone="violet" to={`/famille/enfants/${child.id}`}><Revision id={child.id} /></Tile>
           <Tile title={t("vdc.tile.homework")} icon="📘" tone="green" soonLot={3} />
-          <Tile title={t("vdc.module.attendance")} icon="🗓️" tone="amber" soonLot={5} />
+          <Tile title={t("vdc.module.attendance")} icon="🗓️" tone="amber" to="/vie-scolaire"><AttendanceTile childId={child.id} /></Tile>
           <Tile title={t("notif.title")} icon="🔔" tone="slate" to="/notifications"><LatestNotifications studentId={child.id} /></Tile>
         </div>
       )}
@@ -232,6 +233,11 @@ function StaffHome() {
           <p className="text-3xl font-semibold text-slate-900">{fmtNumber(queue.data?.counts.total ?? 0)}</p>
           <p className="text-xs text-slate-500">{t("vdc.toValidateHint")}</p>
         </Tile>
+        {user!.role === "admin" ? (
+          <Tile title={t("vdc.module.attendance")} icon="🗓️" tone="amber" to="/vie-scolaire"><p className="text-slate-600">{t("att.tileOffice")}</p></Tile>
+        ) : (
+          <Tile title={t("att.takeCall")} icon="📝" tone="amber" to="/appel"><p className="text-slate-600">{t("att.tileStaff")}</p></Tile>
+        )}
         <Tile title={t("vdc.tile.homework")} icon="📘" tone="teal" soonLot={3} />
         <Tile title={t("vdc.module.messages")} icon="✉️" tone="violet" soonLot={4} />
         <Tile title={t("notif.title")} icon="🔔" tone="slate" to="/notifications"><LatestNotifications /></Tile>
@@ -248,7 +254,7 @@ export function VieDeClasseHome() {
   return <StaffHome />;
 }
 
-const SOON_LOT: Record<string, number> = { homework: 3, documents: 3, messages: 4, attendance: 5, timetable: 5 };
+const SOON_LOT: Record<string, number> = { homework: 3, documents: 3, messages: 4, timetable: 5 };
 
 export function SoonPage() {
   const { module = "" } = useParams();

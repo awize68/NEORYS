@@ -24,6 +24,8 @@ RLS_TABLES: dict[str, str] = {
     "app_user": "institution_id",
     "guardianship": "institution_id",
     "notification": "institution_id",
+    "attendance_call": "institution_id",
+    "attendance_record": "institution_id",
 }
 """Tables cloisonnées et colonne qui porte l'établissement. Les tables de traces suivront (lot S5)."""
 

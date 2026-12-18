@@ -108,6 +108,14 @@ class Settings(BaseSettings):
     """Envoi des e-mails en attente par le serveur lui-même, toutes les N secondes ; 0 : seulement par la commande
     `python -m app.cli notify-send` (cron)."""
 
+    # Absences et retards : SMS aux parents (docs/26-absences-retards.md). L'opérateur est à négocier avec
+    # l'établissement : `none` (aucun SMS), `log` (écrit dans le journal, pour les essais) ou `http` (passerelle
+    # de l'opérateur, appelée en POST JSON {"to", "text", "sender"} avec le jeton en en-tête Authorization).
+    sms_provider: str = Field("none", validation_alias=_env("sms_provider"))
+    sms_http_url: str = Field("", validation_alias=_env("sms_http_url"))
+    sms_http_token: str = Field("", validation_alias=_env("sms_http_token"), repr=False)
+    sms_sender: str = Field("NEORYS", validation_alias=_env("sms_sender"))
+
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Connexion par l'ENT, via Keycloak (OpenID Connect). Désactivée par défaut : comptes locaux seulement.
