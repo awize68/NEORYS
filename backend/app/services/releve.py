@@ -43,6 +43,10 @@ def report(db: Session, student: m.User, *, for_parent: bool = False) -> dict[st
     subjects = []
     for crs in sorted(courses.values(), key=lambda c: (_subject_label(db, c), c.code)):
         teacher = db.get(m.User, crs.teacher_id) if crs.teacher_id else None
+        # Matière couverte par NEORYS (au moins un chapitre publié) : ses notes sous le seuil ont un parcours de
+        # révision avec le tuteur. Les autres matières figurent au relevé sans ce lien.
+        neorys = db.scalar(select(func.count()).select_from(m.CoursePack).where(
+            m.CoursePack.course_id == crs.id, m.CoursePack.status == "published")) > 0
         grades = []
         for rec, item in by_course.get(crs.id, []):
             below = rec.score < scale.pass_mark
@@ -52,7 +56,7 @@ def report(db: Session, student: m.User, *, for_parent: bool = False) -> dict[st
                                  "at": rec.graded_at or rec.created_at, "below": below,
                                  "done": rec.remediation_done_at is not None,
                                  "class_average": round(float(avg), 1) if avg is not None else None}
-            if below and for_parent and rec.remediation_done_at is None:
+            if below and neorys and for_parent and rec.remediation_done_at is None:
                 try:
                     g["progress"] = moodle.plan(db, student, str(rec.id), touch=False)["progress"]
                 except Exception:  # noqa: BLE001  (chapitre sans exercice jouable : pas d'avancement à montrer)
@@ -66,7 +70,7 @@ def report(db: Session, student: m.User, *, for_parent: bool = False) -> dict[st
                 .where(m.GradeItem.course_id == crs.id).group_by(m.GradeRecord.student_id)).scalars().all()
             class_avg = _mean([float(x) for x in per_student])
         subjects.append({"code": crs.code, "label": _subject_label(db, crs), "course": crs.label,
-                         "teacher": teacher.display_name if teacher else None,
+                         "teacher": teacher.display_name if teacher else None, "neorys": neorys,
                          "average": _mean([g["score"] for g in grades]), "class_average": class_avg,
                          "grades": grades})
     averages = [s["average"] for s in subjects if s["average"] is not None]

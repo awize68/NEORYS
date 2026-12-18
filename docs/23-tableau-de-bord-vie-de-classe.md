@@ -40,11 +40,13 @@ Tous les rôles arrivent sur `/accueil` après connexion. L'accueil affiche « B
 
 ### Relevé de notes (`/notes`)
 
-L'entrée « Relevé de notes » du menu ouvre un tableau avec une ligne par matière. Chaque ligne donne les notes de l'élève, sa moyenne et la moyenne de la classe. La moyenne de la classe n'apparaît que si le réglage `grades.class_average` est actif. En bas du tableau figure la moyenne générale. Le rang n'est pas affiché.
+L'entrée « Relevé de notes » du menu ouvre un tableau avec une ligne pour **chaque matière de la classe**, qu'elle soit suivie dans NEORYS ou non, et même sans note. Chaque ligne donne les notes de l'élève, sa moyenne et la moyenne de la classe. La moyenne de la classe n'apparaît que si le réglage `grades.class_average` est actif. En bas du tableau figure la moyenne générale. Le rang n'est pas affiché.
 
 Ce que le relevé apporte par rapport à un relevé classique :
 
-- **Élève** : une note sous le seuil est cliquable (pastille rouge 🧭). Elle ouvre le parcours de révision NEORYS de ce contrôle (`/moi/notes/<id>`). Le nom de la matière est cliquable aussi : il ouvre le dossier de la matière, avec ses chapitres et ses exercices (`/moi/dossiers/<cours>`).
+- Une matière suivie dans NEORYS (au moins un chapitre publié pour la classe) porte l'étiquette **NEORYS**.
+- **Élève** : dans une matière NEORYS, une note sous le seuil est cliquable (pastille rouge 🧭). Elle ouvre le parcours de révision de ce contrôle (`/moi/notes/<id>`). Dans les autres matières, la note est en rouge mais pas cliquable, car il n'y a pas encore d'exercices.
+- Le nom de la matière est cliquable : il ouvre ses chapitres et ses exercices pour une matière NEORYS (`/moi/dossiers/<cours>`), et sinon le dossier « Cours » de la matière (`/mes-cours/<cours>`, voir doc 24).
 - **Parent** : le relevé est celui de l'enfant choisi dans le menu. Une note sous le seuil montre l'avancement de la révision (par exemple 🧭 3/6) et mène à la page de suivi de l'enfant. Rien n'est affiché avant l'accord de suivi.
 - Une note retravaillée jusqu'au bout porte une coche verte.
 
@@ -87,6 +89,7 @@ cd backend
 python -m app.cli seed-demo
 python -m app.cli demo-moodle --tool-url http://localhost:5173
 python -m app.cli demo-parents
+python -m app.cli demo-matieres   # Français, Anglais, Histoire-géo, Physique-chimie, SVT : profs et notes
 ```
 
 Le mot de passe de tous les comptes de démonstration est `demo`. Exemples : `ines` (élève), `martin` (enseignant), `admin` (administration), `samira.benali@exemple.ma` (parent).
@@ -106,7 +109,7 @@ cd backend
 python -m pytest -q tests/test_releve.py tests/test_parents.py
 ```
 
-`test_releve.py` vérifie le regroupement par matière, les moyennes, l'absence de rang, l'avancement vu par le parent, et le refus sans accord de suivi ou pour un autre rôle.
+`test_releve.py` vérifie le regroupement par matière, la présence de toutes les matières de la classe (avec `demo-matieres`), les moyennes, l'absence de rang, l'avancement vu par le parent, et le refus sans accord de suivi ou pour un autre rôle.
 
 ### Vérification à la main
 
