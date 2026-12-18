@@ -177,7 +177,8 @@ def test_offline_bundle_checks_numbers_by_hash_and_sync_is_idempotent(client):
     paper = next(p for p in b["papers"] if "A)" in p["title"])
     by = {q["number"]: q for q in paper["questions"]}
     chk = by["2.1"]["check"]
-    assert chk["hash"] == light_hash(chk["salt"], "eq:10/1") and "10" not in chk["hash"]
+    assert chk["hash"] == light_hash(chk["salt"], "eq:10/1")
+    assert "eq:10" not in str(chk)  # la réponse n'est pas en clair (le haché, aléatoire, peut contenir « 10 »)
     assert by["1.2"]["check"] is None  # expression : vérifiée au retour du réseau
     assert by["2.1"]["figure"]["given"] and by["2.1"]["figure"]["steps"] == []  # figure du sujet
     att = {"id": str(uuid.uuid4()), "paper": paper["id"], "mode": "mock", "submitted_at": "2026-12-17T10:00:00Z",
