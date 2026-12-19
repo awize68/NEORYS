@@ -5,11 +5,13 @@ d'observations « élève, compétence, réussite, aide reçue, moment ». Ce qu
 servir demain. Le format xAPI est le standard des LRS (Ralph, Learning Locker...) : les traces pourront y être
 envoyées telles quelles, sans réécriture.
 
-Quatre déclarations, une par trace source, avec un identifiant déterministe (uuid5) : réécrire est sans effet.
+Cinq déclarations, une par trace source, avec un identifiant déterministe (uuid5) : réécrire est sans effet.
 - réponse à un exercice : verbe ADL `answered`, résultat (réussite, indice le plus précis reçu, erreur type) ;
 - indice demandé (niveaux 1 à 4) : verbe NEORYS `requested-hint` ;
 - solution affichée (porte de sortie) : verbe NEORYS `viewed-solution` ;
-- capsule terminée : verbe ADL `completed`, score et décision (acquis, presque acquis, à reprendre).
+- capsule terminée : verbe ADL `completed`, score et décision (acquis, presque acquis, à reprendre) ;
+- copie d'annale rendue (entraînement ou examen blanc) : verbe ADL `completed`, score au rendu et résultat de chaque
+  question, avec l'aide reçue (docs/20, docs/28).
 Chaque déclaration porte les compétences en jeu (`knowledge-components`), l'unité d'un modèle BKT.
 
 Protection des données (élèves mineurs) : l'élève est un pseudonyme (HMAC d'une clé serveur), sans nom ni
@@ -232,6 +234,43 @@ def record_hint(db: Session, h: m.HintRequest) -> None:
         _store(db, "hint_request", h.id, h.student_id, statement_for_hint(db, h, s))
 
 
+def statement_for_exam(db: Session, a: m.ExamAttempt, s: Settings | None = None,
+                       lookup: _Lookup | None = None) -> dict[str, Any]:
+    """Copie d'annale rendue. Les réponses écrites ne sont pas recopiées (seulement juste, faux ou ouverte)."""
+    s = s or get_settings()
+    paper = db.get(m.ExamPaper, a.paper_id)
+    qs = db.scalars(select(m.ExamQuestion).where(m.ExamQuestion.paper_id == paper.id)
+                    .order_by(m.ExamQuestion.position)).all()
+    answers = a.answers or {}
+    detail = [{"question": q.number, "result": (answers.get(str(q.id)) or {}).get("result") or "unanswered",
+               "help": int((answers.get(str(q.id)) or {}).get("help", 0))} for q in qs]
+    base = _base(s)
+    paper_iri = f"{base}/exams/{paper.country_pack}/{paper.exam}/{paper.id}"
+    st: dict[str, Any] = {
+        "id": str(statement_id("exam_attempt", a.id)), "version": XAPI_VERSION,
+        "actor": {"objectType": "Agent", "account": {"homePage": f"{base}/learners",
+                                                      "name": pseudonym(a.student_id, s)}},
+        "verb": {"id": COMPLETED, "display": {"fr-FR": "a terminé"}},
+        "object": {"objectType": "Activity", "id": paper_iri,
+                   "definition": {"type": "http://adlnet.gov/expapi/activities/assessment",
+                                  "name": {paper.locale or "fr": paper.title}}},
+        "result": {"completion": True,
+                   "score": {"raw": a.score or 0.0, "min": 0, "max": paper.points,
+                             "scaled": round((a.score or 0.0) / paper.points, 4) if paper.points else 0},
+                   "extensions": {ext(s, "exam-mode"): a.mode, ext(s, "exam-questions"): detail}},
+        "context": {"platform": "NEORYS", "language": paper.locale or "fr",
+                    "extensions": {ext(s, "exam"): f"{paper.exam} {paper.subject} {paper.year}"}},
+        "timestamp": _iso(a.submitted_at or a.created_at)}
+    return st
+
+
+def record_exam(db: Session, a: m.ExamAttempt) -> None:
+    """À appeler quand la copie vient d'être rendue (`submitted_at` posé)."""
+    s = get_settings()
+    if s.xapi_enabled and a.submitted_at is not None:
+        _store(db, "exam_attempt", a.id, a.student_id, statement_for_exam(db, a, s))
+
+
 def record_capsule(db: Session, r: m.CapsuleResult) -> None:
     s = get_settings()
     if s.xapi_enabled:
@@ -243,7 +282,7 @@ def backfill(db: Session) -> dict[str, int]:
     s = get_settings()
     lk = _Lookup(db)
     done = {(t, i) for t, i in db.execute(select(m.XapiStatement.source_type, m.XapiStatement.source_id))}
-    out = {"learning_event": 0, "hint_request": 0, "capsule_result": 0}
+    out = {"learning_event": 0, "hint_request": 0, "capsule_result": 0, "exam_attempt": 0}
     for ev in db.scalars(select(m.LearningEvent).order_by(m.LearningEvent.occurred_at)):
         if ("learning_event", ev.id) not in done:
             _store(db, "learning_event", ev.id, ev.student_id, statement_for_event(db, ev, s, lk))
@@ -256,6 +295,11 @@ def backfill(db: Session) -> dict[str, int]:
         if ("capsule_result", r.id) not in done:
             _store(db, "capsule_result", r.id, r.student_id, statement_for_capsule(db, r, s, lk))
             out["capsule_result"] += 1
+    for a in db.scalars(select(m.ExamAttempt).where(m.ExamAttempt.submitted_at.is_not(None))
+                        .order_by(m.ExamAttempt.submitted_at)):
+        if ("exam_attempt", a.id) not in done:
+            _store(db, "exam_attempt", a.id, a.student_id, statement_for_exam(db, a, s))
+            out["exam_attempt"] += 1
     return out
 
 

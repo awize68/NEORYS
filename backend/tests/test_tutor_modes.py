@@ -102,3 +102,32 @@ def test_default_course_is_one_with_neorys_exercises(client, seeded_db):
     h = login(client, "ines")
     assert client.get("/api/analysis/activities", headers=h).status_code == 200
     assert client.get("/api/students/me/next", headers=h).json()["mode"] == "after_course"
+
+
+def test_after_a_test_the_capsule_on_the_resisting_mistake_is_offered(client, seeded_db):
+    """Tom (9/20) a l'erreur type M02 en cours : la capsule validée qui la reprend lui est proposée pendant le
+    parcours après le contrôle (docs/28), puis on peut la revoir depuis le dossier « Cours »."""
+    from app.db import session_factory
+    from app.services import demo_capsule
+
+    h = login(client, "tom")
+    low = next(g for g in client.get("/api/grades/me", headers=h).json()["grades"] if g["below"])
+    assert client.get(f"/api/students/me/capsules/after-test/{low['id']}", headers=h).json()["capsule"] is None
+    with session_factory(seeded_db)() as db:
+        demo_capsule.prepare(db, "tom")  # capsule M02 validée, erreur M02 qui résiste
+        db.commit()
+    offer = client.get(f"/api/students/me/capsules/after-test/{low['id']}", headers=h).json()["capsule"]
+    assert offer and offer["course"] and not offer["again"]
+    # un autre élève ne peut pas interroger la note de Tom
+    assert client.get(f"/api/students/me/capsules/after-test/{low['id']}",
+                      headers=login(client, "ines")).status_code == 404
+    assert client.get("/api/students/me/capsules", headers=h).json()["capsules"] == []
+    payload = {"type": "capsule:resultat", "statut": "terminee", "decision": "valide",
+               "quiz": {"score": 4, "total": 5}, "erreurs_dominantes": [], "certitudes_erronees": 0}
+    r = client.post(f"/api/students/me/capsules/{offer['id']}/results?course={offer['course']}", headers=h,
+                    json={"payload": payload})
+    assert r.status_code == 201, r.text
+    # réussie : elle ne revient pas après le contrôle, et elle est rangée dans « Mes capsules »
+    assert client.get(f"/api/students/me/capsules/after-test/{low['id']}", headers=h).json()["capsule"] is None
+    mine = client.get(f"/api/students/me/capsules?course={offer['course']}", headers=h).json()["capsules"]
+    assert [(c["id"], c["decision"], c["passages"]) for c in mine] == [(offer["id"], "valide", 1)]

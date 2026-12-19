@@ -26,6 +26,7 @@ from app.i18n.catalog import CATALOG
 from app.i18n.messages import tr, ui_locale
 from app.llm.provider import LlmService, get_provider
 from app.services import exams as xs
+from app.services import xapi
 
 router = APIRouter(prefix="/api/exams", tags=["annales"])
 staff = require_roles("admin")  # le Responsable gère la bibliothèque de son établissement
@@ -396,6 +397,8 @@ def submit_attempt(attempt_id: str, db: Session = Depends(get_db), user: m.User 
     except xs.ExamError as exc:
         raise _fail(exc) from exc
     xs.submit(a, xs.questions_of(db, p))
+    db.flush()
+    xapi.record_exam(db, a)
     db.commit()
     return _attempt_out(db, a, p)
 

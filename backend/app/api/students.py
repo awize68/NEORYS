@@ -311,6 +311,30 @@ def _capsule_for(db: Session, crs: m.Course, capsule_id: uuid.UUID) -> m.Capsule
     return cap
 
 
+@router.get("/me/capsules")
+def my_capsules(course: str | None = Query(None), db: Session = Depends(get_db),
+                user: m.User = Depends(current_user)):
+    """Capsules déjà faites dans un cours, à revoir depuis le dossier « Cours » (docs/28)."""
+    from app.services.capsules import my_capsules as mine
+
+    student, crs = _resolve(db, user, "me", course)
+    return {"course": crs.code, "capsules": mine(db, student, crs)}
+
+
+@router.get("/me/capsules/after-test/{record_id}")
+def capsule_after_test(record_id: str, db: Session = Depends(get_db), user: m.User = Depends(current_user)):
+    """Capsule proposée pendant le parcours après un contrôle (docs/28), ou `null`."""
+    from app.services import moodle
+    from app.services.capsules import after_test_offer
+
+    if user.role != "student":
+        raise HTTPException(403, "Réservé à l'élève")
+    try:
+        return {"capsule": after_test_offer(db, user, record_id)}
+    except moodle.MoodleError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @router.get("/{student_id}/capsules/{capsule_id}")
 def capsule(student_id: str, capsule_id: uuid.UUID, course: str | None = Query(None), db: Session = Depends(get_db),
             user: m.User = Depends(current_user)):

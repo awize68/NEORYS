@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, Loading } from "../components/ui";
 import { api, type Brique, type CapsuleSummary } from "../lib/api";
 import { getLocale, t } from "../i18n";
@@ -81,15 +81,20 @@ const VERDICT: Record<string, string> = {
 /** Élève : la capsule que le moteur lui a conseillée. */
 export function StudentCapsulePage() {
   const { capsuleId = "" } = useParams();
+  // ?cours= : capsule d'une autre matière que la première (après un contrôle, dossier « Cours »).
+  const [params] = useSearchParams();
+  const courseQs = params.get("cours") ? `?course=${encodeURIComponent(params.get("cours")!)}` : "";
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["capsule", capsuleId], queryFn: () => api<StudentCapsule>(`/api/students/me/capsules/${capsuleId}`) });
+  const q = useQuery({ queryKey: ["capsule", capsuleId, courseQs], queryFn: () => api<StudentCapsule>(`/api/students/me/capsules/${capsuleId}${courseQs}`) });
   const [result, setResult] = useState<Result | null>(null);
   const save = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      api<Result>(`/api/students/me/capsules/${capsuleId}/results`, { method: "POST", body: JSON.stringify({ payload }) }),
+      api<Result>(`/api/students/me/capsules/${capsuleId}/results${courseQs}`, { method: "POST", body: JSON.stringify({ payload }) }),
     onSuccess: (r) => {
       setResult(r);
       void qc.invalidateQueries({ queryKey: ["next"] });
+      void qc.invalidateQueries({ queryKey: ["capsule-after-test"] });
+      void qc.invalidateQueries({ queryKey: ["my-capsules"] });
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
   });

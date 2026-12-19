@@ -682,12 +682,18 @@ def sync_attempt(db: Session, user: m.User, body: dict[str, Any]) -> dict[str, A
             entry["self_points"] = max(0.0, min(float(w["self_points"]), q.points or 0.0))
         answers[qid] = entry
     a.answers = answers
+    just_submitted = False
     if body.get("submitted_at") and a.submitted_at is None:
         at = body["submitted_at"] if body["submitted_at"].tzinfo else body["submitted_at"].replace(tzinfo=UTC)
         a.submitted_at = min(at, datetime.now(UTC))
+        just_submitted = True
     if a.submitted_at is not None:
         a.score = score(a, list(qs.values()))
     db.flush()
+    if just_submitted:  # copie rendue hors connexion : même trace xAPI qu'en ligne
+        from app.services import xapi
+
+        xapi.record_exam(db, a)
     return {"id": str(a.id), "status": status, "score": a.score,
             "results": {k: {"result": v.get("result"), "feedback": v.get("feedback")} for k, v in answers.items()}}
 
