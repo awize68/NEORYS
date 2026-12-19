@@ -286,6 +286,21 @@ def my_plan(record_id: str, db: Session = Depends(get_db), user: m.User = Depend
     return out
 
 
+@grades.get("/me/{record_id}/next")
+def my_plan_next(record_id: str, db: Session = Depends(get_db), user: m.User = Depends(student)):
+    """Exercice suivant pendant l'accompagnement après ce contrôle (mode « après un contrôle »)."""
+    from app.api.common import course_pack_row, load_pack_cached
+    from app.services import remediation as rem
+
+    try:
+        out = moodle.plan(db, user, record_id)
+    except moodle.MoodleError as exc:
+        raise _fail(exc) from exc
+    crs = get_course(db, out["course"]["code"])
+    db.commit()
+    return rem.next_out(out, load_pack_cached(db, course_pack_row(db, crs)))
+
+
 # --------------------------------------------------------------------------- côté prof
 def _course(db: Session, user: m.User, code: str) -> m.Course:
     crs = get_course(db, code)

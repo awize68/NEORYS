@@ -174,7 +174,7 @@ def guide_competencies(child: str, f: dict[str, Any]) -> str:
 
 
 def guide_tutor(child: str, f: dict[str, Any]) -> str:
-    lines = [tr("explain.about"), tr("explain.tutor.end", child=child)]
+    lines = [tr("explain.about"), tr("explain.tutor.modes", child=child), tr("explain.tutor.end", child=child)]
     rev = _revision_items(f["report"])
     if rev:
         lines.append(tr("explain.overview.revision", list="; ".join(rev)))

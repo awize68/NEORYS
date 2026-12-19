@@ -11,11 +11,21 @@ import { StudentStatePill } from "./MyProgress";
 /** Après une note (Moodle ou examen blanc) : carte « Ta note » et parcours de remédiation avec le tuteur. */
 type Grade = { id: string; source: "moodle" | "exam"; name: string; course: string | null; score: number; at: string | null; below: boolean; done: boolean; seen: boolean };
 type MyGrades = { max: number; pass_mark: number; grades: Grade[] };
-type Step = { kind: "practice" | "check"; activity: string; title: string; done: boolean };
-type Part = { key: string; label: string; chapter: string; chapter_code: string; state: MasteryState; practice_here: boolean; steps: Step[] };
+type StepKind = "diagnose" | "target" | "recheck" | "practice" | "check";
+type Step = { kind: StepKind; activity: string; title: string; done: boolean };
+type Part = { key: string; label: string; chapter: string; chapter_code: string; state: MasteryState; focus: "weak" | "contradicted"; practice_here: boolean; steps: Step[] };
 type Plan = {
   id: string; name: string; course: { code: string; label: string }; score: number; max: number; pass_mark: number; below: boolean;
   at: string | null; competencies_by: "auto" | "teacher"; parts: Part[]; done: boolean; progress: { done: number; total: number };
+  strengths: { key: string; label: string }[]; contradicted: boolean;
+};
+
+const STEP_CLS: Record<StepKind, string> = {
+  diagnose: "bg-sky-50 text-sky-800 ring-sky-200",
+  target: "bg-rose-50 text-rose-700 ring-rose-200",
+  recheck: "bg-violet-50 text-violet-800 ring-violet-200",
+  practice: "bg-slate-100 text-slate-700 ring-slate-200",
+  check: "bg-amber-50 text-amber-800 ring-amber-200",
 };
 
 const note = (score: number, max: number) => `${fmtNumber(score)}/${fmtNumber(max)}`;
@@ -73,7 +83,9 @@ export function GradePlanPage() {
           <span className="text-base font-medium text-slate-900">{p.name}</span>
         </div>
         <p className="text-sm text-slate-600">{p.course.label}{p.at ? ` · ${fmtDate(p.at)}` : ""}</p>
-        <p className="mt-3 text-sm text-slate-800">{p.done ? t("grades.allDone") : p.below ? t("grades.introBelow") : t("grades.introAbove")}</p>
+        <p className="mt-3"><span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-200">{t("mode.afterTest")}</span></p>
+        <p className="mt-2 text-sm text-slate-800">{p.done ? t("grades.allDone") : p.below ? t("grades.introGaps") : t("grades.introAbove")}</p>
+        {p.contradicted && !p.done && <p className="mt-1 text-sm text-slate-700">{t("grades.contradicted")}</p>}
         {p.progress.total > 0 && (
           <div className="mt-3">
             <div className="h-2 overflow-hidden rounded-full bg-white">
@@ -88,6 +100,7 @@ export function GradePlanPage() {
       {p.parts.map((part, i) => (
         <Card key={part.key} title={<span>{i + 1}. {part.label}</span>} actions={<StudentStatePill state={part.state} />}>
           <p className="text-xs text-slate-500">{t("grades.chapter", { chapter: part.chapter })}</p>
+          <p className="mt-1 text-sm text-slate-700">{t(`grades.focus.${part.focus}`)}</p>
           {part.practice_here ? (
             <ol className="mt-3 space-y-2">
               {part.steps.map((s) => (
@@ -95,7 +108,7 @@ export function GradePlanPage() {
                   <span className="flex items-center gap-2 text-sm">
                     <span className={s.done ? "text-emerald-600" : "text-slate-300"} aria-hidden>{s.done ? "✓" : "○"}</span>
                     <span className="font-medium text-slate-800">{s.title}</span>
-                    {s.kind === "check" && <Pill cls="bg-amber-50 text-amber-800 ring-amber-200">{t("grades.check")}</Pill>}
+                    <Pill cls={STEP_CLS[s.kind] ?? STEP_CLS.practice} title={t(`grades.stepWhy.${s.kind}`)}>{t(`grades.step.${s.kind}`)}</Pill>
                   </span>
                   <button type="button" onClick={() => setActive(active === s.activity ? null : s.activity)}
                     className={`rounded-md px-3 py-1.5 text-sm font-medium ${s.activity === next?.activity ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-300 text-slate-700 hover:bg-slate-50"}`}>
@@ -109,9 +122,15 @@ export function GradePlanPage() {
           )}
         </Card>
       ))}
+      {p.strengths.length > 0 && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <p className="font-medium">{t("grades.strengths")}</p>
+          <ul className="mt-1 list-inside list-disc">{p.strengths.map((x) => <li key={x.key}>{x.label}</li>)}</ul>
+        </div>
+      )}
       {active && (
         <div className="rounded-xl border-2 border-brand-100 p-2">
-          <Exercise key={active} start={active} />
+          <Exercise key={active} start={active} record={p.id} />
         </div>
       )}
     </div>

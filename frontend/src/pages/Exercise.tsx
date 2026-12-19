@@ -35,8 +35,10 @@ const STATUS: Record<string, { icon: string; cls: string; title: string }> = {
 type Rephrased = { text: string; ai: boolean; reason?: string; validated?: boolean };
 
 /** « M'exercer » côté élève : SymPy vérifie chaque ligne dès qu'elle est écrite ; en cas d'erreur, ou sur
- * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution. */
-export default function Exercise({ start }: { start?: string } = {}) {
+ * demande, le tuteur propose des indices de plus en plus précis, sans jamais donner la solution.
+ * Deux modes : après le cours (par défaut : préparation et entraînement, progression du chapitre) et après un
+ * contrôle (`record` : le tuteur ne propose que les étapes du parcours centré sur les lacunes du contrôle). */
+export default function Exercise({ start, record }: { start?: string; record?: string } = {}) {
   const qc = useQueryClient();
   const acts = useQuery({
     queryKey: ["sandbox-activities"],
@@ -48,7 +50,10 @@ export default function Exercise({ start }: { start?: string } = {}) {
         return Object.values(b.activities).map((a) => ({ ...a, role: "", relation: "", worked_solution: [] }));
       }),
   });
-  const next = useQuery({ queryKey: ["next"], queryFn: () => api<NextActivity>("/api/students/me/next") });
+  const next = useQuery({
+    queryKey: ["next", record ?? "course"],
+    queryFn: () => api<NextActivity>(record ? `/api/grades/me/${record}/next` : "/api/students/me/next"),
+  });
   const [code, setCode] = useState("");
   const [lines, setLines] = useState<string[]>([""]);
   const [nl, setNl] = useState<NumberLine>({ bound: "", closed: false, side: "right" });
@@ -187,7 +192,7 @@ export default function Exercise({ start }: { start?: string } = {}) {
   // Question libre : l'orchestrateur reconnaît l'intention et répond par un indice, une vérification,
   // un passage du cours ou l'exercice suivant (jamais la solution).
   const ask = useMutation({
-    mutationFn: (message: string) => api<AskReply>("/api/tutor/ask", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt, message }) }),
+    mutationFn: (message: string) => api<AskReply>("/api/tutor/ask", { method: "POST", body: JSON.stringify({ ...work(), attempt_id: attempt, message, ...(record ? { record } : {}) }) }),
     onSuccess: (r) => {
       setQuestion("");
       if (r.hint) setHints((hs) => [...hs, { ...r.hint!, text: r.text }]);
@@ -226,6 +231,7 @@ export default function Exercise({ start }: { start?: string } = {}) {
       void qc.invalidateQueries({ queryKey: ["student"] });
       void qc.invalidateQueries({ queryKey: ["progress"] });
       void qc.invalidateQueries({ queryKey: ["next"] });
+      if (record) void qc.invalidateQueries({ queryKey: ["grades"] });
     },
   });
 
@@ -254,6 +260,7 @@ export default function Exercise({ start }: { start?: string } = {}) {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">{t("nav.practice")}</h1>
+        <p className="mb-1"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${record ? "bg-rose-50 text-rose-700 ring-rose-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200"}`}>{record ? t("mode.afterTest") : t("mode.afterCourse")}</span></p>
         <p className="text-sm text-slate-500">
           {act?.figure ? t("fig.intro") : t("ex.intro")}
         </p>
