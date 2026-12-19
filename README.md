@@ -21,6 +21,7 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Capsules interactives toutes matières : 6 étapes, catalogue de gestes, préparées par l'IA, relues dans « À valider », proposées seulement dans les cas opportuns | [docs/10-capsules-interactives.md](docs/10-capsules-interactives.md) |
 | Connexion par l'ENT (Keycloak, GAR), comptes créés sans saisie, traces xAPI pour un futur modèle BKT | [docs/11-connexion-ent-et-traces-xapi.md](docs/11-connexion-ent-et-traces-xapi.md) |
 | Capsules et connexion ENT dans la Vie de classe : parents par l'ENT, capsule après un contrôle, « Mes capsules » du dossier Cours | [docs/28-capsules-et-ent-vie-de-classe.md](docs/28-capsules-et-ent-vie-de-classe.md) |
+| Contrôles préparés avec NEORYS et passés dans Moodle : proposition argumentée, validation par le prof, import guidé, résultats lus question par question | [docs/29-controles-moodle.md](docs/29-controles-moodle.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |

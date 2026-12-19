@@ -108,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     dm = sub.add_parser("demo-moodle", help="installe le Moodle simulé (bouton « Mon tuteur », notes, messages)")
     dm.add_argument("--tool-url", default="http://localhost:5173", help="adresse de NEORYS vue par le navigateur")
     sub.add_parser("moodle-sync", help="lit les notes de toutes les plateformes Moodle (à lancer par cron)")
+    sub.add_parser("demo-moodle-quiz", help="la 3e A passe dans le Moodle simulé le dernier contrôle validé, puis "
+                                            "NEORYS lit les résultats question par question")
     sub.add_parser("demo-parents", help="ajoute les parents d'Inès, de Tom et de Sami, sans rien effacer")
     sub.add_parser("demo-matieres", help="ajoute les autres matières des classes de démo, leurs profs et des notes")
     sub.add_parser("demo-absences", help="ajoute quelques absences et retards à la 3e A (après demo-parents)")
@@ -360,6 +362,15 @@ def main(argv: list[str] | None = None) -> int:
 
             try:
                 print("\n".join(demo_moodle.setup(db, args.tool_url)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "demo-moodle-quiz":
+            from app.services import demo_moodle
+
+            try:
+                print("\n".join(demo_moodle.demo_quiz(db)))
                 db.commit()
             except LookupError as exc:
                 print(exc)

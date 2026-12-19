@@ -32,6 +32,8 @@ ITEMS = [(501, "Contrôle n°2 — Résoudre une équation du premier degré", {
          (502, "Contrôle n°1 — Nombres relatifs et opérations inverses", {"ines": 12, "sami": 15, "tom": 11})]
 SENT: list[dict[str, Any]] = []
 """Messages « envoyés » dans le Moodle simulé (lus par les tests et l'écran Moodle)."""
+QUIZZES: dict[int, dict[str, Any]] = {}
+"""Tests Moodle simulés : {id: {name, timeclose, attempts: {userid: [tentative]}}} (voir `pass_test`)."""
 
 
 def _key() -> tuple[bytes, str]:
@@ -99,7 +101,85 @@ def ws(function: str, params: dict[str, Any]) -> Any:
         for msg in params.get("messages", []):
             SENT.append(dict(msg))
         return [{"msgid": len(SENT)}]
+    if function == "mod_quiz_get_quizzes_by_courses":
+        if CONTEXT not in {str(c) for c in params.get("courseids", [])}:
+            return {"quizzes": []}
+        return {"quizzes": [{"id": qid, "course": int(CONTEXT), "name": q["name"], "timeclose": q["timeclose"]}
+                            for qid, q in QUIZZES.items()]}
+    if function == "mod_quiz_get_user_attempts":
+        q = QUIZZES.get(int(params["quizid"]))
+        atts = (q or {}).get("attempts", {}).get(int(params["userid"]), [])
+        return {"attempts": [{k: a[k] for k in ("id", "state", "timefinish")} for a in atts]}
+    if function == "mod_quiz_get_attempt_review":
+        for q in QUIZZES.values():
+            for atts in q["attempts"].values():
+                for a in atts:
+                    if a["id"] == int(params["attemptid"]):
+                        return {"attempt": {"id": a["id"]}, "questions": a["questions"]}
+        return {"exception": "invalidrecord", "message": "attempt"}
     return {"exception": "invalid_function", "message": function}
+
+
+# --------------------------------------------------------------------------- test Moodle simulé
+def question_html(slot: int, statement: str, ref_line: str, choices: list[str], checked: int | None) -> str:
+    """Correction d'un QCM telle que la rend Moodle 5.1 (qtype_multichoice) dans mod_quiz_get_attempt_review."""
+    radios = []
+    for i, text in enumerate(choices):
+        ident = f"q9:{slot}_answer{i}"
+        on = ' checked="checked"' if checked == i else ""
+        radios.append(f'<div class="r{i % 2}"><input type="radio" name="q9:{slot}_answer" value="{i}" id="{ident}" '
+                      f'aria-labelledby="{ident}_label" disabled="disabled"{on} class="form-check-input">'
+                      f'<div class="d-flex w-auto" id="{ident}_label" data-region="answer-label">'
+                      f'<span class="answernumber">{"abcd"[i]}. </span><div class="flex-fill ms-1">{escape(text)}</div>'
+                      f'</div></div>')
+    return (f'<div id="question-9-{slot}" class="que multichoice deferredfeedback"><div class="content">'
+            f'<div class="formulation clearfix"><div class="qtext"><p>{escape(statement)}</p>'
+            f'<p><small>{escape(ref_line)}</small></p></div><div class="ablock"><div class="answer">{"".join(radios)}'
+            f'</div></div></div></div></div>')
+
+
+def pass_test(test: m.ClassTest, answers: dict[str, dict[str, int]], *, quiz_id: int = 7001,
+              timeclose: int = 0, decsep: str = ",") -> None:
+    """La classe passe dans le Moodle simulé le test importé depuis NEORYS. `answers` : {élève: {Q1: n° du choix}}
+    (choix dans l'ordre du contrôle NEORYS : 0 = la bonne réponse). Moodle mélange les choix : on les renverse."""
+    from app.services.class_tests import ref_line
+
+    attempts: dict[int, list[dict[str, Any]]] = {}
+    for n, (user, picks) in enumerate(answers.items()):
+        uid = USERS[user][0]
+        questions = []
+        for slot, q in enumerate(test.questions, start=1):
+            shown = list(reversed(q["choices"]))
+            pick = picks.get(q["id"])
+            checked = None if pick is None else len(shown) - 1 - pick
+            right = pick == 0
+            mark = f"{q['points'] if right else 0:.2f}".replace(".", decsep)
+            questions.append({"slot": slot, "type": "multichoice", "mark": mark, "maxmark": q["points"],
+                              "state": "gradedright" if right else "gradedwrong",
+                              "html": question_html(slot, q["statement"], ref_line(test, q),
+                                                    [c["text"] for c in shown], checked)})
+        attempts[uid] = [{"id": quiz_id * 100 + n, "state": "finished", "timefinish": int(time.time()) - 600,
+                          "questions": questions}]
+    QUIZZES[quiz_id] = {"name": test.title, "timeclose": timeclose, "attempts": attempts}
+
+
+def demo_quiz(db: Session) -> list[str]:
+    """CLI `demo-moodle-quiz` : la classe de 3e A passe dans le Moodle simulé le dernier contrôle validé."""
+    crs = db.scalar(select(m.Course).where(m.Course.code == COURSE))
+    p = platform(db)
+    test = db.scalar(select(m.ClassTest).where(m.ClassTest.course_id == crs.id, m.ClassTest.status == "validated")
+                     .order_by(m.ClassTest.validated_at.desc())) if crs else None
+    if p is None or test is None:
+        raise LookupError("Lancez d'abord demo-moodle, puis préparez et validez un contrôle dans NEORYS.")
+    wrong = {q["id"]: next((i for i, c in enumerate(q["choices"]) if c["misconception"]), 1) for q in test.questions}
+    answers = {"ines": wrong, "tom": {q["id"]: (0 if i % 2 else wrong[q["id"]]) for i, q in enumerate(test.questions)},
+               "sami": {q["id"]: 0 for q in test.questions}}
+    pass_test(test, answers)
+    from app.services import moodle
+
+    r = moodle.sync(db, p, only=crs)
+    return [f"Test « {test.title} » passé par Inès, Tom et Sami dans le Moodle simulé.",
+            f"Résultats lus : {r['tests']['results']} réponses, {r['tests']['traces']} traces d'apprentissage."]
 
 
 # --------------------------------------------------------------------------- page d'autorisation simulée

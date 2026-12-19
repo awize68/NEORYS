@@ -177,6 +177,20 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
                 rec.graded_at = datetime.fromtimestamp(int(stamp), UTC) if stamp else rec.graded_at or now
                 report["grades"] += 1
     db.flush()
+    # Tests Moodle préparés avec NEORYS : résultats lus question par question, compétence par compétence.
+    from app.services import class_tests
+
+    report["tests"] = {"attempts": 0, "results": 0, "traces": 0}
+    for crs, ctx in linked_courses(db, p):
+        if only is not None and crs.id != only.id:
+            continue
+        try:
+            r = class_tests.read_results(db, p, crs, ctx, now=now)
+        except (MoodleError, class_tests.ClassTestError) as exc:
+            report["errors"].append(f"{crs.label} (tests) : {exc}")
+            continue
+        for k in report["tests"]:
+            report["tests"][k] += r[k]
     if new_items:
         emb = embedder or get_embedder()
         for item in new_items:

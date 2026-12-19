@@ -13,6 +13,7 @@ import { CourseChapters, MyClasses, StudentChapter, StudentFolder, StudentHome }
 import { StudentCapsulePage, TeacherCapsulePage } from "./pages/CapsulePage";
 import ChapterSummaryPage from "./pages/ChapterSummaryPage";
 import Dashboard from "./pages/Dashboard";
+import ClassTestsPage from "./pages/ClassTests";
 import Exercise from "./pages/Exercise";
 import { AccountPage, ChildPage, FamilyHome, NotificationsPage } from "./pages/Family";
 import { SoonPage, VieDeClasseHome } from "./pages/VieDeClasse";
@@ -95,6 +96,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/moi/chapitres/:packCode" element={<ChapterSummaryPage />} />
               <Route path="/moi/capsules/:capsuleId" element={<StudentCapsulePage />} />
               <Route path="/cours/:courseCode/capsules/:capsuleId" element={<TeacherCapsulePage />} />
+              <Route path="/cours/:courseCode/controles" element={<ClassTestsPage />} />
               <Route path="/cours/:courseCode/ressources" element={<ResourcesPage />} />
               <Route path="/cours/:courseCode/ressources/:resourceId" element={<ResourceAnalysisPage />} />
               <Route path="/cours/:courseCode/a-valider" element={<ReviewQueuePage />} />
