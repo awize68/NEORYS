@@ -91,7 +91,7 @@ set_env OIDC_IDP_HINT ent-demo
 echo "OIDC_ISSUER=$KC_URL/realms/neorys (redémarrer ./scripts/dev.sh pour la prendre en compte)"
 if [ -x "$ROOT/backend/.venv/bin/python" ]; then
   # Sans effet bloquant : au démarrage de la VM, PostgreSQL peut ne pas être encore prêt, Keycloak démarre quand même.
-  (cd "$ROOT/backend" && .venv/bin/alembic upgrade head >/dev/null && .venv/bin/python -m app.cli ent-demo-links) \
+  (cd "$ROOT/backend" && .venv/bin/alembic upgrade head >/dev/null 2>&1 && .venv/bin/python -m app.cli ent-demo-links) \
     || echo "Liens ENT de démonstration non écrits (base NEORYS indisponible ?) : relancer ./scripts/keycloak-dev.sh --no-start"
 fi
 $START || { echo "Keycloak est prêt, non lancé (--no-start)."; exit 0; }

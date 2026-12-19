@@ -23,10 +23,15 @@ die() { echo "$*" >&2; exit 1; }
 
 [ -d /run/systemd/system ] || die "systemd n'est pas actif sur cette machine : lancer ./scripts/keycloak-dev.sh dans un terminal."
 
-# Compte qui fera tourner Keycloak : celui qui possède le dépôt (pas root, même si on passe par sudo).
-RUN_USER="$(stat -c '%U' "$ROOT")"
-[ "$RUN_USER" != "root" ] || RUN_USER="${SUDO_USER:-root}"
-as_user() { if [ "$(id -un)" = "$RUN_USER" ]; then "$@"; else $SUDO -u "$RUN_USER" "$@"; fi; }
+# Compte qui fera tourner Keycloak : celui à qui appartiennent déjà ses fichiers (backend/var/keycloak), sinon le
+# propriétaire du dépôt. Root convient aussi : c'est le cas d'une VM où tout a été lancé en root.
+if [ -d "$ROOT/backend/var/keycloak" ]; then RUN_USER="$(stat -c '%U' "$ROOT/backend/var/keycloak")"
+else RUN_USER="$(stat -c '%U' "$ROOT")"; fi
+as_user() {
+  if [ "$(id -un)" = "$RUN_USER" ]; then "$@"
+  elif [ "$(id -u)" -eq 0 ]; then runuser -u "$RUN_USER" -- "$@"
+  else sudo -u "$RUN_USER" "$@"; fi
+}
 
 kc_host() {  # adresse enregistrée par keycloak-dev.sh, sinon celle qu'on donne, sinon la première IP de la VM
   local h="${KC_HOST:-}"
