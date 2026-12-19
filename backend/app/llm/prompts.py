@@ -253,10 +253,50 @@ class ExamQuestionDraft(BaseModel):
     source_blocks: list[str] = Field(default_factory=list)
 
 
+class ParentExplanation(BaseModel):
+    """Réponse de l'IA explicative aux parents (espace Vie de classe)."""
+    answer: str = Field(min_length=1, max_length=2000)
+    contact_teacher: bool = False
+    """Vrai si la question relève d'un échange avec l'établissement (sensible, avis sur un professeur...)."""
+
+
+def _offline_parent(v: dict[str, Any]) -> dict[str, Any]:
+    # Hors ligne : la réponse du guide, construite à partir des données de l'enfant, sans reformulation.
+    return {"answer": v["_guide"], "contact_teacher": bool(v.get("_contact"))}
+
+
 class ExamPreparation(BaseModel):
     questions: list[ExamQuestionDraft] = Field(min_length=1, max_length=60)
 
 PROMPTS: dict[str, Prompt] = {p.id: p for p in [
+    Prompt(
+        id="explain_for_parent",
+        version=1,
+        system=("Tu aides les parents d'élèves à comprendre la scolarité de leur enfant dans NEORYS : les notes, les "
+                "compétences et le travail fait avec le tuteur. Tu t'adresses à des familles qui ne connaissent pas "
+                "forcément le vocabulaire de l'école, parfois dans une autre langue que celle des cours.\n"
+                "Règles absolues :\n"
+                "- Tu t'appuies UNIQUEMENT sur les faits fournis ; si l'information n'y est pas, tu le dis simplement "
+                "et tu proposes d'interroger le professeur. Tu n'inventes ni note, ni compétence, ni date.\n"
+                "- Tu n'émets aucun avis sur un professeur, une note ou une décision de l'établissement, et tu ne "
+                "compares jamais l'enfant à d'autres élèves.\n"
+                "- Tu ne poses aucun diagnostic (santé, comportement, trouble d'apprentissage, orientation).\n"
+                "- Pour une question sensible (santé, harcèlement, conflit, sanction, désaccord avec une note), tu "
+                "réponds avec bienveillance en quelques phrases et tu invites à contacter l'établissement : mets alors "
+                "contact_teacher à vrai.\n"
+                "- Ton ton est simple, chaleureux et encourageant, sans jargon ; vouvoie le parent.\n"
+                "- 150 mots au plus, en phrases courtes ; une liste courte si elle aide."),
+        template=(
+            "Langue de la réponse : {language}. Réponds dans cette langue, quelle que soit celle des faits.\n\n"
+            "Faits sur {child} (seule source autorisée) :\n{facts}\n\n"
+            "Ce que NEORYS fait (pour expliquer) :\n{about}\n\n"
+            "Question du parent : {question}\n\n"
+            "Réponds en JSON conforme au schéma fourni : answer (ta réponse) et contact_teacher."
+        ),
+        output_model=ParentExplanation,
+        offline=_offline_parent,
+        max_output_tokens=1200,
+    ),
     Prompt(
         id="exam_prepare",
         version=1,

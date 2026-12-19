@@ -134,6 +134,7 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
     scale = scale_of(db, p.institution_id)
     report = {"courses": 0, "items": 0, "grades": 0, "new": 0, "messages": 0, "errors": []}
     new_items: list[m.GradeItem] = []
+    new_records: list[tuple[m.GradeRecord, m.GradeItem, m.Course]] = []
     for crs, ctx in linked_courses(db, p):
         if only is not None and crs.id != only.id:
             continue
@@ -169,6 +170,7 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
                 if rec is None:
                     rec = m.GradeRecord(item_id=item.id, student_id=student.id, score=score)
                     db.add(rec)
+                    new_records.append((rec, item, crs))
                     report["new"] += 1
                 rec.score, rec.raw = score, f"{fmt(float(gi['graderaw']))} / {fmt(high)}"
                 stamp = gi.get("gradedategraded") or gi.get("gradedatesubmitted")
@@ -182,6 +184,11 @@ def sync(db: Session, p: m.LtiPlatform, embedder: Embedder | None = None, *, onl
                 infer(db, item, emb)
             except EmbeddingUnavailable:  # modèle de plongement arrêté : rapprochement par les mots
                 infer(db, item, LexicalEmbedder())
+    # Espace Vie de classe : l'élève et ses parents voient la nouvelle note dans NEORYS (et par e-mail).
+    from app.services import notifications
+
+    report["notifications"] = sum(notifications.grade_published(db, rec, item, crs, scale.pass_mark, scale.max)
+                                  for rec, item, crs in new_records)
     if p.send_messages:
         report["messages"] = notify(db, p, scale, report["errors"])
     p.last_sync_at, p.last_sync_report = now, report
@@ -315,27 +322,30 @@ def _mastery(db: Session, student: m.User, course: m.Course) -> dict[uuid.UUID, 
                            .where(m.CompetencyMastery.profile_id == prof.id)).all())
 
 
-def plan(db: Session, student: m.User, record_id: str) -> dict[str, Any]:
-    """Parcours de remédiation : pour chaque compétence du contrôle (deux au plus), deux exercices
-    d'entraînement puis un exercice de vérification, choisis dans le chapitre où l'élève s'exerce. Une étape
-    est faite quand l'élève l'a réussie depuis la note ; tout le parcours réussi clôt la remédiation."""
+def plan(db: Session, student: m.User, record_id: str, *, touch: bool = True) -> dict[str, Any]:
+    """Accompagnement après un contrôle, centré sur les lacunes (services/remediation.py) : pour chaque
+    compétence du contrôle qui pose problème (deux au plus), l'erreur type de l'élève, un entraînement puis une
+    vérification comme au contrôle. Une étape est faite quand l'élève l'a réussie depuis la note ; tout le
+    parcours réussi clôt la remédiation."""
     from app.api.common import course_pack_row, load_pack_cached
-    from app.core.recommender import playable
+    from app.services import remediation as rem
 
     rec, item, crs = _record(db, student, record_id)
     scale = scale_of(db, student.institution_id)
-    if rec.seen_at is None:
+    if touch and rec.seen_at is None:  # `touch=False` : lecture par un parent, rien n'est marqué
         rec.seen_at = datetime.now(UTC)
     work = course_pack_row(db, crs)
     pack = load_pack_cached(db, work)
     comps = {k: (c, pk) for k, c, pk in course_competencies(db, crs)}
     keys = [k for k in item.competencies if k in comps]
     mastery = _mastery(db, student, crs)
+    states = {k: mastery.get(c.id, "not_observed") for k, (c, _) in comps.items()}
     if not keys:  # contrôle non relié au référentiel : les compétences les plus fragiles du chapitre en cours
-        order = {"fragile": 0, "in_progress": 1, "not_observed": 2, "mastered": 3}
-        own = [(k, c) for k, (c, pk) in comps.items() if pk.id == work.id]
-        keys = [k for k, c in sorted(own, key=lambda kc: order.get(mastery.get(kc[1].id, "not_observed"), 2))
-                ][:MAX_COMPETENCIES]
+        own = [k for k, (c, pk) in comps.items() if pk.id == work.id]
+        keys = sorted(own, key=lambda k: rem.ORDER.get(states[k], 2))[:MAX_COMPETENCIES]
+    weak, strong, contradicted = rem.gaps(keys, states)
+    weak = weak[:MAX_COMPETENCIES]
+    known = rem.student_misconceptions(db, student, crs)
     since = rec.graded_at or rec.created_at
     solved = set(db.scalars(
         select(m.Activity.code).join(m.LearningEvent, m.LearningEvent.activity_id == m.Activity.id)
@@ -345,28 +355,32 @@ def plan(db: Session, student: m.User, record_id: str) -> dict[str, Any]:
                m.ResponseAnalysis.core_correct.is_(True))))
     used: set[str] = set()
     parts = []
-    for key in keys:
+    for key in weak:
         comp, pk = comps[key]
         steps = []
         if pk.id == work.id:
-            acts = sorted((a for a in pack.activities.values()
-                           if playable(a) and any(link.id == comp.code for link in a.competencies)),
-                          key=lambda a: (a.difficulty or 0, a.id))
-            practice = [a for a in acts if a.id not in used][:3]
-            for i, a in enumerate(practice):
-                used.add(a.id)
-                steps.append({"kind": "check" if i == len(practice) - 1 and len(practice) > 1 else "practice",
-                              "activity": a.id, "title": a.title or a.statement[:80], "done": a.id in solved})
+            for s in rem.steps_for(pack, comp.code, states[key], known, used, contradicted=contradicted):
+                s.pop("_misconception", None)
+                steps.append({**s, "done": s["activity"] in solved})
         parts.append({"key": key, "label": comp.student_label or comp.label, "chapter": pk.title,
-                      "chapter_code": pk.code, "state": mastery.get(comp.id, "not_observed"),
+                      "chapter_code": pk.code, "state": states[key],
+                      "focus": "contradicted" if contradicted else "weak",
                       "practice_here": pk.id == work.id, "steps": steps})
+    strengths = [{"key": k, "label": comps[k][0].student_label or comps[k][0].label} for k in strong]
     all_steps = [s for p in parts for s in p["steps"]]
-    if all_steps and all(s["done"] for s in all_steps) and rec.remediation_done_at is None:
+    if touch and all_steps and all(s["done"] for s in all_steps) and rec.remediation_done_at is None:
         rec.remediation_done_at = datetime.now(UTC)
+        from app.services import notifications
+
+        notifications.remediation_done(db, rec, item)
     db.flush()
-    return {"id": str(rec.id), "name": item.name, "course": {"code": crs.code, "label": crs.label},
+    nxt = next((s for s in all_steps if not s["done"]), None)
+    return {"id": str(rec.id), "mode": "after_test", "name": item.name,
+            "course": {"code": crs.code, "label": crs.label},
             "score": rec.score, "max": scale.max, "pass_mark": scale.pass_mark, "below": rec.score < scale.pass_mark,
             "at": rec.graded_at, "competencies_by": item.competencies_source, "parts": parts,
+            "strengths": strengths, "contradicted": contradicted,
+            "next": {"activity": nxt["activity"], "kind": nxt["kind"], "title": nxt["title"]} if nxt else None,
             "done": rec.remediation_done_at is not None,
             "progress": {"done": sum(1 for s in all_steps if s["done"]), "total": len(all_steps)}}
 

@@ -106,7 +106,7 @@ def import_resource(db: Session, course: m.Course, filename: str, data: bytes, u
                      file_uri=f"storage://{rel.as_posix()}", checksum=checksum, version=version,
                      uploaded_by=user.id if user else None, uploaded_at=datetime.now(UTC),
                      processing_status="pending", lineage_id=lineage, original_filename=filename,
-                     size_bytes=len(data))
+                     size_bytes=len(data), student_visible=bool(prev and prev.student_visible))
     db.add(res)
     db.flush()
     try:

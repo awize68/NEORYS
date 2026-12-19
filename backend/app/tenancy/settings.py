@@ -46,6 +46,17 @@ REGISTRY: dict[str, SettingDef] = {
     "levels.enabled": SettingDef(None, "Niveaux ouverts (None : tous ceux du pack pays)."),
     "teacher_advice.threshold": SettingDef(0.4, "Part de la classe à partir de laquelle un conseil est proposé."),
     "teacher_advice.min_students": SettingDef(5, "Nombre minimal d'élèves concernés pour un conseil."),
+    "notifications.quiet_hours": SettingDef(["20:00", "07:00"],
+                                            "Heures calmes [début, fin], heure de l'établissement : aucun e-mail "
+                                            "n'est envoyé aux familles entre ces heures, il part à la fin."),
+    "notifications.rest_days": SettingDef([], "Jours de repos (1 = lundi … 7 = dimanche) : pas d'e-mail ces jours-là."),
+    "grades.class_average": SettingDef(False, "Afficher la moyenne de la classe aux familles (tuile "
+                                     "« Dernières notes », suivi de l'enfant). Désactivé par défaut."),
+    "attendance.notify_parents": SettingDef(True, "Prévenir les parents d'une absence ou d'un retard dès l'appel "
+                                          "(notification dans NEORYS et e-mail)."),
+    "attendance.sms": SettingDef(False, "Envoyer aussi un SMS aux parents en cas d'absence (opérateur à configurer "
+                                 "sur le serveur). Désactivé par défaut."),
+    "grades.show_rank": SettingDef(False, "Afficher le rang de l'élève (désactivé : à décider avec l'établissement)."),
 }
 
 

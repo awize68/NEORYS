@@ -43,8 +43,11 @@ def _resolve(db: Session, user: m.User, student_id: str, course_code: str | None
     if course_code:
         course = get_course(db, course_code)
     else:
+        # Cours par défaut : le premier qui a un chapitre NEORYS (les autres matières n'ont pas d'exercices).
+        has_pack = select(m.CoursePack.course_id).where(m.CoursePack.course_id == m.Course.id).exists()
         course = db.scalar(select(m.Course).join(m.GroupMember, m.GroupMember.group_id == m.Course.group_id)
-                           .where(m.GroupMember.user_id == student.id).order_by(m.Course.code))
+                           .where(m.GroupMember.user_id == student.id)
+                           .order_by(has_pack.desc(), m.Course.code).limit(1))
         if course is None:
             raise HTTPException(404, "Aucun cours pour cet élève")
     if not can_access_student(db, user, student, course):
@@ -453,7 +456,8 @@ def next_activity(student_id: str, course: str | None = Query(None), db: Session
                      capsules=offers, capsule_today=capsule_today)
     act = pack.activities.get(step.activity) if step.activity else None
     out = {"kind": step.kind, "activity": step.activity, "title": act.title if act else step.capsule_title,
-           "statement": act.statement if act else None, "why": step.student_message, "capsule": step.capsule}
+           "statement": act.statement if act else None, "why": step.student_message, "capsule": step.capsule,
+           "mode": "after_course"}
     if user.role != "student":
         out |= {"competency": step.competency, "misconception": step.misconception, "rule": step.rule,
                 "rationale": step.rationale, "alternatives": step.alternatives, "prerequisite": step.prerequisite}

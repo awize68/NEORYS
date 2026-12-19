@@ -245,7 +245,8 @@ def overview(db: Session, inst: m.Institution) -> dict:
         "subjects": subjects(db, inst),
         "levels": levels(db, inst),
         "users": [{"id": str(u.id), "display_name": u.display_name, "username": u.username, "role": u.role,
-                   "groups": [str(x) for x in member_of.get(u.id, [])]} for u in users],
+                   "groups": [str(x) for x in member_of.get(u.id, [])],
+                   **({"email": u.email, "phone": u.phone} if u.role == "parent" else {})} for u in users],
         "courses": [{"id": str(c.id), "code": c.code, "label": c.label, "discipline": c.discipline,
                      "group_id": str(c.group_id) if c.group_id else None,
                      "teacher_ids": cts.get(c.id) or ([str(c.teacher_id)] if c.teacher_id else [])} for c in courses],
@@ -253,7 +254,10 @@ def overview(db: Session, inst: m.Institution) -> dict:
 
 
 # --------------------------------------------------------------------------- import CSV
-FIELDS = ("last_name", "first_name", "full_name", "group", "level", "role", "external_id", "email")
+FIELDS = ("last_name", "first_name", "full_name", "group", "level", "role", "external_id", "email",
+          "parent1_name", "parent1_email", "parent1_phone", "parent2_name", "parent2_email", "parent2_phone")
+GUARDIAN_SLOTS = (1, 2)
+"""Colonnes des parents d'un élève (espace Vie de classe) : nom, e-mail et téléphone, deux parents par ligne."""
 SYNONYMS = {
     "last_name": ("nom", "nom de famille", "last name", "lastname", "surname", "family name", "apellido",
                   "apellidos", "sobrenome", "اللقب", "النسب"),
@@ -266,6 +270,18 @@ SYNONYMS = {
     "external_id": ("identifiant", "matricule", "id", "numero", "numéro", "student id", "code", "ine",
                     "massar", "registration", "matrícula", "matricula"),
     "email": ("email", "e-mail", "mail", "courriel", "correo"),
+    **{f"parent{i}_name": (f"parent {i}", f"parent{i}", f"nom parent {i}", f"responsable {i}",
+                           f"responsable legal {i}", f"guardian {i}", f"parent {i} name", f"nombre tutor {i}",
+                           f"nome responsavel {i}")
+       for i in GUARDIAN_SLOTS},
+    **{f"parent{i}_email": (f"email parent {i}", f"e-mail parent {i}", f"mail parent {i}", f"courriel parent {i}",
+                            f"parent {i} email", f"parent {i} e-mail", f"guardian {i} email",
+                            f"email responsable {i}", f"correo tutor {i}")
+       for i in GUARDIAN_SLOTS},
+    **{f"parent{i}_phone": (f"telephone parent {i}", f"téléphone parent {i}", f"tel parent {i}",
+                            f"portable parent {i}", f"parent {i} phone", f"guardian {i} phone",
+                            f"telephone responsable {i}", f"telefono tutor {i}", f"telefone responsavel {i}")
+       for i in GUARDIAN_SLOTS},
 }
 ROLE_WORDS = {"student": ("eleve", "élève", "student", "alumno", "aluno", "pupil"),
               "teacher": ("enseignant", "professeur", "prof", "teacher", "docente", "professor")}
@@ -308,6 +324,8 @@ class ImportReport:
     updated: int = 0
     groups_created: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    guardians: int = 0
+    """Liens parent ↔ élève créés ou confirmés (en aperçu : parents valides trouvés dans le fichier)."""
 
 
 def _cell(row: list[str], mapping: dict[str, int], f: str) -> str:
@@ -343,6 +361,8 @@ def import_people(db: Session, inst: m.Institution, content: str, mapping: dict[
             rep.updated += user is not None
             if user is None:
                 rep.created.append(Credential("", name, "", "", role, _cell(row, mapping, "group") or None))
+            if role == "student":
+                _import_guardians(db, inst, None, row, mapping, n, rep, by)
             continue
         if user is None:
             user, cred = create_account(db, inst, role, name, by=by, email=_cell(row, mapping, "email"))
@@ -364,5 +384,38 @@ def import_people(db: Session, inst: m.Institution, content: str, mapping: dict[
                 db.add(m.GroupMember(group_id=g.id, user_id=user.id))
             if cred is not None:
                 cred.group = g.label
+        if role == "student":
+            _import_guardians(db, inst, user, row, mapping, n, rep, by)
     db.flush()
     return rep
+
+
+def _guardian_cells(row: list[str], mapping: dict[str, int], i: int) -> tuple[str, str, str]:
+    return (_cell(row, mapping, f"parent{i}_name"), _cell(row, mapping, f"parent{i}_email"),
+            _cell(row, mapping, f"parent{i}_phone"))
+
+
+def _import_guardians(db: Session, inst: m.Institution, student: m.User | None, row: list[str],
+                      mapping: dict[str, int], n: int, rep: ImportReport, by: m.User | None) -> None:
+    """Parents de la ligne : un compte par e-mail (réutilisé s'il existe), relié à l'élève. En aperçu (`student`
+    vide), seule la validité de l'e-mail et du téléphone est vérifiée."""
+    from app.services import guardians as gd
+
+    for i in GUARDIAN_SLOTS:
+        name, email, phone = _guardian_cells(row, mapping, i)
+        if not (name or email or phone):
+            continue
+        try:
+            gd.clean_email(email)
+            gd.clean_phone(phone)
+            if student is None:
+                rep.guardians += 1
+                continue
+            res = gd.link_guardian(db, inst, student, display_name=name or email, email=email, phone=phone,
+                                   by=by)
+        except gd.GuardianError as exc:
+            rep.errors.append(f"Ligne {n}, parent {i} : {exc}")
+            continue
+        rep.guardians += 1
+        if res.credential is not None:
+            rep.created.append(res.credential)

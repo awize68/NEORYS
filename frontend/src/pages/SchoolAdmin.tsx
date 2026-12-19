@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
-import { useEffect, useState, type FormEvent } from "react";
-import { Card, ErrorBox, Loading } from "../components/ui";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Card, ErrorBox, Loading, Pill } from "../components/ui";
 import { api } from "../lib/api";
 import { t } from "../i18n";
 
@@ -13,16 +13,19 @@ interface Overview {
   groups: { id: string; label: string; level: string | null; school_year_id: string | null; students: number }[];
   subjects: { code: string; label: string }[];
   levels: { code: string; label: string; subjects: string[] }[];
-  users: { id: string; display_name: string; username: string; role: string; groups: string[] }[];
+  users: { id: string; display_name: string; username: string; role: string; groups: string[]; guardians?: number; email?: string | null; phone?: string | null }[];
   courses: { id: string; code: string; label: string; discipline: string; group_id: string | null; teacher_ids: string[] }[];
   settings: Record<string, { value: unknown; source: string; locked: boolean }>;
 }
 interface Credential { user_id: string; display_name: string; username: string; code: string; role: string; group: string | null }
-interface Preview { headers: string[]; fields: string[]; mapping: Record<string, number>; rows: string[][]; total: number; to_create: number; to_update: number; errors: string[] }
-interface ImportResult { created: Credential[]; updated: number; groups_created: string[]; errors: string[] }
+interface Preview { headers: string[]; fields: string[]; mapping: Record<string, number>; rows: string[][]; total: number; to_create: number; to_update: number; errors: string[]; guardians: number }
+interface ImportResult { created: Credential[]; updated: number; groups_created: string[]; errors: string[]; guardians: number }
+interface Guardian { id: string; parent_id: string; display_name: string; email: string | null; phone: string | null; relation: string; legal: boolean; receives_grades: boolean; consent: boolean }
+const RELATIONS = ["mother", "father", "guardian", "other"] as const;
 
 const roleLabel = (r: string) => t(`admin.role.${r === "school_admin" ? "admin" : r}`);
-const FIELDS = ["last_name", "first_name", "full_name", "group", "level", "role", "external_id", "email"];
+const FIELDS = ["last_name", "first_name", "full_name", "group", "level", "role", "external_id", "email",
+  "parent1_name", "parent1_email", "parent1_phone", "parent2_name", "parent2_email", "parent2_phone"];
 const fieldLabel = (f: string) => (FIELDS.includes(f) ? t(`admin.field.${f}`) : f);
 const btn = "rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50";
 const btn2 = "rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50";
@@ -53,6 +56,7 @@ export default function SchoolAdmin() {
         <Subjects d={d} onDone={refresh} />
         <Levels d={d} onDone={refresh} />
         <Groups d={d} onDone={refresh} />
+        <FamilySettings d={d} onDone={refresh} />
       </div>
       <div className="print:hidden">
         <Courses d={d} onDone={refresh} />
@@ -271,6 +275,7 @@ function People({ d, onDone, onCards }: { d: Overview; onDone: () => void; onCar
   const [name, setName] = useState("");
   const [group, setGroup] = useState("");
   const [filter, setFilter] = useState("student");
+  const [open, setOpen] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: () => post<Credential>("/api/administration/users", { display_name: name, role, group_id: role === "student" && group ? group : null }),
     onSuccess: (c) => { setName(""); onCards([c]); onDone(); },
@@ -297,7 +302,7 @@ function People({ d, onDone, onCards }: { d: Overview; onDone: () => void; onCar
       </form>
       {create.error && <ErrorBox error={create.error} />}
       <div className="mb-2 flex gap-2 text-sm">
-        {(["student", "teacher", "admin"] as const).map((r) => (
+        {(["student", "teacher", "admin", "parent"] as const).map((r) => (
           <button key={r} type="button" onClick={() => setFilter(r)} className={`rounded-full px-3 py-0.5 ${filter === r ? "bg-brand-50 text-brand-700 ring-1 ring-brand-200" : "text-slate-600 hover:bg-slate-50"}`}>
             {t(`admin.roles.${r}`)} ({d.users.filter((u) => u.role === r).length})
           </button>
@@ -306,19 +311,73 @@ function People({ d, onDone, onCards }: { d: Overview; onDone: () => void; onCar
       <table className="w-full text-sm">
         <tbody>
           {list.map((u) => (
-            <tr key={u.id} className="border-t border-slate-100">
-              <td className="py-1">{u.display_name}</td>
-              <td className="py-1 font-mono text-xs text-slate-500">{u.username}</td>
-              <td className="py-1 text-slate-500">{u.groups.map(groupLabel).join(", ")}</td>
-              <td className="py-1 text-end">
-                <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => reset.mutate(u.id)}>{t("admin.newCode")}</button>
-              </td>
-            </tr>
+            <Fragment key={u.id}>
+              <tr className="border-t border-slate-100">
+                <td className="py-1">{u.display_name}</td>
+                <td className="py-1 font-mono text-xs text-slate-500">{u.username}</td>
+                <td className="py-1 text-slate-500">{u.role === "parent" ? u.phone : u.groups.map(groupLabel).join(", ")}</td>
+                <td className="py-1 text-end whitespace-nowrap">
+                  {u.role === "student" && (
+                    <button type="button" className="me-3 text-xs text-brand-700 hover:underline" onClick={() => setOpen(open === u.id ? null : u.id)}>
+                      {t("admin.guardians.button", { count: u.guardians ?? 0 })}
+                    </button>
+                  )}
+                  <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => reset.mutate(u.id)}>{t("admin.newCode")}</button>
+                </td>
+              </tr>
+              {open === u.id && (
+                <tr><td colSpan={4} className="bg-slate-50 p-3"><Guardians studentId={u.id} onCards={onCards} onDone={onDone} /></td></tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
       {reset.error && <ErrorBox error={reset.error} />}
     </Card>
+  );
+}
+
+function Guardians({ studentId, onCards, onDone }: { studentId: string; onCards: (c: Credential[]) => void; onDone: () => void }) {
+  const qc = useQueryClient();
+  const key = ["school", "guardians", studentId];
+  const q = useQuery({ queryKey: key, queryFn: () => api<{ guardians: Guardian[] }>(`/api/administration/students/${studentId}/guardians`) });
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [relation, setRelation] = useState<string>("mother");
+  const [emailed, setEmailed] = useState<boolean | null>(null);
+  const refresh = () => { void qc.invalidateQueries({ queryKey: key }); onDone(); };
+  const add = useMutation({
+    mutationFn: () => post<{ guardians: Guardian[]; credential: Credential | null; emailed: boolean }>(`/api/administration/students/${studentId}/guardians`, { display_name: name, email, phone, relation }),
+    onSuccess: (r) => { setName(""); setEmail(""); setPhone(""); setEmailed(r.credential ? r.emailed : null); if (r.credential) onCards([r.credential]); refresh(); },
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api(`/api/administration/guardians/${id}`, { method: "DELETE" }), onSuccess: refresh });
+  return (
+    <div className="space-y-3 text-sm">
+      {q.data && q.data.guardians.length === 0 && <p className="text-slate-500">{t("admin.guardians.none")}</p>}
+      {q.data?.guardians.map((g) => (
+        <div key={g.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="font-medium">{g.display_name}</span>
+          <span className="text-slate-500">{t(`admin.relation.${g.relation}`)}</span>
+          <span className="font-mono text-xs" dir="ltr">{g.email}</span>
+          <span className="font-mono text-xs" dir="ltr">{g.phone}</span>
+          <Pill cls={g.consent ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-amber-50 text-amber-800 ring-amber-200"}>{t(g.consent ? "admin.guardians.consent" : "admin.guardians.noConsent")}</Pill>
+          <button type="button" className="text-xs text-rose-700 hover:underline" onClick={() => remove.mutate(g.id)}>{t("admin.guardians.remove")}</button>
+        </div>
+      ))}
+      <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate(); }}>
+        <input className={input} placeholder={t("admin.guardians.name")} value={name} onChange={(e) => setName(e.target.value)} />
+        <select className={input} value={relation} onChange={(e) => setRelation(e.target.value)}>
+          {RELATIONS.map((r) => <option key={r} value={r}>{t(`admin.relation.${r}`)}</option>)}
+        </select>
+        <input className={input} type="email" placeholder={t("admin.guardians.email")} value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
+        <input className={input} type="tel" placeholder={t("admin.guardians.phone")} value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" />
+        <button className={btn} disabled={!name.trim() || !email.trim() || !phone.trim() || add.isPending}>{t("admin.guardians.add")}</button>
+      </form>
+      <p className="text-xs text-slate-500">{t("admin.guardians.hint")}</p>
+      {emailed !== null && <p className="text-xs text-emerald-700">{t(emailed ? "admin.guardians.emailed" : "admin.guardians.cardOnly")}</p>}
+      {(add.error || remove.error) && <ErrorBox error={add.error ?? remove.error} />}
+    </div>
   );
 }
 
@@ -372,7 +431,7 @@ function Import({ onDone }: { onDone: (c: Credential[]) => void }) {
             <thead><tr>{p.headers.map((h, i) => <th key={i} className="text-start text-slate-500">{h}</th>)}</tr></thead>
             <tbody>{p.rows.map((r, i) => <tr key={i} className="border-t border-slate-100">{r.map((c, j) => <td key={j} className="py-0.5 pe-2">{c}</td>)}</tr>)}</tbody>
           </table>
-          <p className="text-sm">{t("admin.previewSummary", { total: p.total, create: p.to_create, update: p.to_update })}</p>
+          <p className="text-sm">{t("admin.previewSummary", { total: p.total, create: p.to_create, update: p.to_update })}{p.guardians > 0 && t("admin.previewGuardians", { count: p.guardians })}</p>
           {p.errors.length > 0 && <ul className="text-xs text-amber-700">{p.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
           <button type="button" className={btn} disabled={commit.isPending || commit.isSuccess} onClick={() => commit.mutate()}>{t("admin.doImport")}</button>
           {commit.error && <ErrorBox error={commit.error} />}
@@ -418,6 +477,35 @@ function Cards({ cards, onClear }: { cards: Credential[]; onClear: () => void })
           </div>
         ))}
       </div>
+    </Card>
+  );
+}
+
+/** Ce que voient les familles : moyenne de la classe (désactivée par défaut). */
+function FamilySettings({ d, onDone }: { d: Overview; onDone: () => void }) {
+  const m = useMutation({ mutationFn: ({ key, value }: { key: string; value: boolean }) => post(`/api/administration/settings/${key}`, { value }, "PUT"), onSuccess: onDone });
+  const rows: [string, string, string][] = [
+    ["grades.class_average", "admin.classAverage", "admin.classAverageHint"],
+    ["attendance.notify_parents", "admin.attNotify", "admin.attNotifyHint"],
+    ["attendance.sms", "admin.attSms", "admin.attSmsHint"],
+  ];
+  return (
+    <Card title={t("admin.familySettings")}>
+      <div className="space-y-3">
+        {rows.map(([key, label, hint]) => {
+          const cur = d.settings[key];
+          return (
+            <label key={key} className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-1" checked={!!cur?.value} disabled={m.isPending || cur?.locked} onChange={(e) => m.mutate({ key, value: e.target.checked })} />
+              <span>
+                {t(label)}
+                <span className="block text-xs text-slate-500">{t(hint)}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {m.error && <ErrorBox error={m.error} />}
     </Card>
   );
 }

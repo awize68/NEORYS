@@ -88,7 +88,7 @@ export function rememberOfflineUser(me: Me | null) {
 }
 
 // ---------------------------------------------------------------- types
-export type Role = "admin" | "teacher" | "student";
+export type Role = "admin" | "teacher" | "student" | "parent";
 export type MasteryState = "not_observed" | "fragile" | "in_progress" | "mastered";
 
 export interface Me {
@@ -510,6 +510,7 @@ export interface ResourceOut {
   version: number;
   lineage_id: string;
   size_bytes: number | null;
+  student_visible?: boolean;
   uploaded_at: string;
   status: ResourceStatus;
   error: string | null;

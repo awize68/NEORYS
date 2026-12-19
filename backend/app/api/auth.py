@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import models as m
 from app.auth import oidc
 from app.auth.deps import current_user
-from app.auth.security import create_token, verify_password
+from app.auth.security import create_token, hash_password, verify_password
 from app.config import get_settings
 from app.db import get_db
 from app.i18n.locales import SUPPORTED, user_locale
@@ -32,6 +32,8 @@ def user_out(db: Session, u: m.User) -> dict:
     elif u.role == "student":
         courses = list(db.scalars(select(m.Course).join(m.GroupMember, m.GroupMember.group_id == m.Course.group_id)
                                   .where(m.GroupMember.user_id == u.id).order_by(m.Course.code)))
+    elif u.role == "parent":
+        courses = []
     else:
         courses = list(db.scalars(select(m.Course).where(m.Course.institution_id == u.institution_id)
                                   .order_by(m.Course.code)))
@@ -72,13 +74,31 @@ def update_me(body: LocaleIn, user: m.User = Depends(current_user), db: Session 
     return user_out(db, user)
 
 
+class PasswordIn(BaseModel):
+    current: str
+    new: str
+
+
+@router.post("/me/password")
+def change_password(body: PasswordIn, user: m.User = Depends(current_user), db: Session = Depends(get_db)):
+    """La personne choisit son mot de passe (un parent remplace le code reçu par e-mail ou sur sa carte)."""
+    if not verify_password(body.current, user.password_hash):
+        raise HTTPException(403, "Mot de passe actuel incorrect")
+    if len(body.new) < 8:
+        raise HTTPException(422, "Le nouveau mot de passe doit faire au moins 8 caractères")
+    user.password_hash = hash_password(body.new)
+    db.add(m.AuditLog(actor=f"user:{user.id}", action="user.password", object_type="app_user", object_id=user.id))
+    db.commit()
+    return {"ok": True}
+
+
 @router.get("/demo-accounts")
 def demo_accounts(db: Session = Depends(get_db)):
     """Comptes fictifs affichés sur l'écran de connexion (mode démonstration uniquement)."""
     s = get_settings()
     if not s.demo_mode:
         return {"enabled": False, "accounts": []}
-    order = {"teacher": 0, "student": 1, "admin": 2}
+    order = {"teacher": 0, "student": 1, "parent": 2, "admin": 3}
     users = sorted(db.scalars(select(m.User).where(m.User.deleted_at.is_(None),
                                                   m.User.password_hash.startswith("scrypt$"))),
                    key=lambda u: (order.get(u.role, 9), u.display_name))

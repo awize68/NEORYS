@@ -108,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     dm = sub.add_parser("demo-moodle", help="installe le Moodle simulé (bouton « Mon tuteur », notes, messages)")
     dm.add_argument("--tool-url", default="http://localhost:5173", help="adresse de NEORYS vue par le navigateur")
     sub.add_parser("moodle-sync", help="lit les notes de toutes les plateformes Moodle (à lancer par cron)")
+    sub.add_parser("demo-parents", help="ajoute les parents d'Inès, de Tom et de Sami, sans rien effacer")
+    sub.add_parser("demo-matieres", help="ajoute les autres matières des classes de démo, leurs profs et des notes")
+    sub.add_parser("demo-absences", help="ajoute quelques absences et retards à la 3e A (après demo-parents)")
+    sub.add_parser("notify-send", help="envoie les e-mails de notification en attente (à lancer par cron si besoin)")
+    ts = sub.add_parser("notify-test", help="envoie un e-mail d'essai pour vérifier le serveur SMTP")
+    ts.add_argument("email")
     sd = sub.add_parser("seed-demo")
     sd.add_argument("--if-empty", action="store_true")
     ev = sub.add_parser("eval-extraction")
@@ -358,6 +364,59 @@ def main(argv: list[str] | None = None) -> int:
             except LookupError as exc:
                 print(exc)
                 return 1
+        elif args.cmd == "demo-matieres":
+            from app.services import demo_subjects
+
+            try:
+                print("\n".join(demo_subjects.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "demo-absences":
+            from app.services import demo_attendance
+
+            try:
+                print("\n".join(demo_attendance.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "demo-parents":
+            from app.services import demo_parents
+
+            try:
+                print("\n".join(demo_parents.add(db)))
+                db.commit()
+            except LookupError as exc:
+                print(exc)
+                return 1
+        elif args.cmd == "notify-send":
+            from app.services import notifications
+
+            if not notifications.smtp_ready():
+                print("SMTP non configuré (NEORYS_SMTP_HOST, NEORYS_SMTP_FROM) : les e-mails restent non envoyés.")
+            r = notifications.send_pending(db)
+            db.commit()
+            print(f"{r['sent']} envoyés, {r['failed']} en échec, {r['skipped']} non envoyés")
+        elif args.cmd == "notify-test":
+            from email.message import EmailMessage
+
+            from app.config import get_settings as _settings
+            from app.services import notifications
+
+            if not notifications.smtp_ready():
+                print("SMTP non configuré : renseignez NEORYS_SMTP_HOST et NEORYS_SMTP_FROM dans backend/.env.")
+                return 1
+            msg = EmailMessage()
+            msg["Subject"], msg["From"], msg["To"] = "NEORYS : essai d'envoi", _settings().smtp_from, args.email
+            msg.set_content("Si vous lisez ce message, NEORYS peut envoyer les notifications par e-mail.")
+            try:
+                notifications._send(msg)
+            except Exception as exc:  # noqa: BLE001
+                print(f"Échec : {exc}")
+                return 1
+            print(f"E-mail d'essai envoyé à {args.email}.")
         elif args.cmd == "moodle-sync":
             from sqlalchemy import select
 

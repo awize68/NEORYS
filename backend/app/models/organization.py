@@ -11,8 +11,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamped, enum_check, fk, uuid_pk
 
-ROLES = ("admin", "teacher", "student")
-"""Rôle principal du compte (écrans et contrôles historiques). Les droits fins viennent de `role_assignment`."""
+ROLES = ("admin", "teacher", "student", "parent")
+"""Rôle principal du compte (écrans et contrôles historiques). Les droits fins viennent de `role_assignment`.
+`parent` : responsable d'un ou plusieurs élèves (espace Vie de classe), relié par `guardianship`."""
+GUARDIAN_RELATIONS = ("mother", "father", "guardian", "other")
 
 SCOPE_TYPES = ("platform", "country", "organization", "institution", "group", "course")
 SCHOOL_YEAR_STATUSES = ("planned", "active", "archived")
@@ -150,6 +152,8 @@ class User(Base, Timestamped):
     password_hash: Mapped[str] = mapped_column(Text)
     locale: Mapped[str | None] = mapped_column(String(16))
     """Langue d'interface choisie par la personne (None : celle de l'établissement, réglage `locale.ui`)."""
+    phone: Mapped[str | None] = mapped_column(String(32))
+    """Téléphone, demandé aux parents seulement (joindre la famille, SMS). Jamais demandé à un élève."""
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -187,6 +191,26 @@ class GroupMember(Base):
     __tablename__ = "group_member"
     group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student_group.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Guardianship(Base, Timestamped):
+    """Lien entre un parent (compte `parent`) et un élève. Un parent a un seul compte pour tous ses enfants."""
+
+    __tablename__ = "guardianship"
+    __table_args__ = (UniqueConstraint("guardian_id", "student_id", name="uq_guardianship_guardian_student"),
+                      enum_check("relation", GUARDIAN_RELATIONS))
+    id: Mapped[uuid.UUID] = uuid_pk()
+    guardian_id: Mapped[uuid.UUID] = fk("app_user.id")
+    student_id: Mapped[uuid.UUID] = fk("app_user.id")
+    institution_id: Mapped[uuid.UUID] = fk("institution.id")
+    """Établissement de l'élève : la ligne est cloisonnée avec lui (RLS)."""
+    relation: Mapped[str] = mapped_column(String(16), default="guardian")
+    legal: Mapped[bool] = mapped_column(Boolean, default=True)
+    """Responsable légal (reçoit les informations officielles)."""
+    receives_grades: Mapped[bool] = mapped_column(Boolean, default=True)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Charte acceptée et consentement donné pour l'enfant, à la première connexion du parent."""
+    created_by: Mapped[uuid.UUID | None] = fk("app_user.id", nullable=True, ondelete="SET NULL", index=False)
 
 
 class Course(Base, Timestamped):

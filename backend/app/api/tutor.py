@@ -294,6 +294,8 @@ def rephrase_hint(hint_id: uuid.UUID, course: str | None = Query(None), db: Sess
 # --------------------------------------------------------------------------- orchestrateur (question libre)
 class AskIn(HintIn):
     message: str | None = Field(None, max_length=500, description="Question libre de l'élève (non conservée)")
+    record: str | None = Field(None, description="Note du contrôle : mode « après un contrôle », centré sur les "
+                                                 "lacunes (l'exercice suivant est celui du parcours de remédiation)")
 
 
 @router.post("/ask")
@@ -312,14 +314,26 @@ def ask(body: AskIn, db: Session = Depends(get_db), user: m.User = Depends(requi
     tools = Tools(
         hint=lambda trace: give_hint(db, user, body, agent=trace),
         check=lambda: line_check(engine_for(pack), act, body.response(), pack),
-        next=lambda: next_activity("me", crs.code, db, user),
+        next=(lambda: _after_test_next(db, user, body.record, pack)) if body.record
+        else (lambda: next_activity("me", crs.code, db, user)),
         retriever=Retriever(db, pack, pack_row, crs, embedder))
     reply = TutorAgent(pack, act, embedder, tools).handle(body.message)
     db.add(m.AuditLog(actor=f"user:{user.username}", action="tutor.ask", object_type="activity", object_id=None,
-                      details={"activity": act.id, "intent": reply.intent, "method": reply.method,
+                      details={"activity": act.id, "mode": "after_test" if body.record else "after_course",
+                               "intent": reply.intent, "method": reply.method,
                                "trace": [{"tool": t.tool, "summary": t.summary, "ms": t.ms} for t in reply.trace]}))
     db.commit()
     return reply.as_dict(with_trace=False)
+
+
+def _after_test_next(db: Session, user: m.User, record: str, pack) -> dict:  # noqa: ANN001
+    from app.services import moodle
+    from app.services import remediation as rem
+
+    try:
+        return rem.next_out(moodle.plan(db, user, record), pack)
+    except moodle.MoodleError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 
 class AskPreviewIn(AskIn):

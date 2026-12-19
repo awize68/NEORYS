@@ -49,7 +49,7 @@ def _resource_out(db: Session, res: m.Resource) -> dict:
     return {"id": str(res.id), "code": res.code, "title": res.title, "filename": res.original_filename,
             "mime_type": res.mime_type, "version": res.version, "lineage_id": str(res.lineage_id),
             "size_bytes": res.size_bytes, "uploaded_at": res.uploaded_at, "status": res.processing_status,
-            "error": res.error_message, "items": dict(counts),
+            "error": res.error_message, "items": dict(counts), "student_visible": res.student_visible,
             "classes": [{"code": c.code, "label": _class_label(db, c)} for c in plans.resource_classes(db, res)],
             "last_run": _run_out(run) if run else None}
 
@@ -153,6 +153,21 @@ def set_resource_classes(course_code: str, resource_id: str, body: ClassesIn, db
     course = _course(db, user, course_code)
     res = _resource(db, course, resource_id)
     plans.share_resource(db, res, _targets(db, user, course, body.classes))
+    db.commit()
+    return _resource_out(db, res)
+
+
+class StudentsIn(BaseModel):
+    visible: bool
+
+
+@router.put("/api/courses/{course_code}/resources/{resource_id}/students")
+def set_resource_students(course_code: str, resource_id: str, body: StudentsIn, db: Session = Depends(get_db),
+                          user: m.User = Depends(teacher)):
+    """Montre (ou cache) ce document aux élèves, dans leur dossier « Cours ». Vaut pour toutes ses versions."""
+    res = _resource(db, _course(db, user, course_code), resource_id)
+    for r in db.scalars(select(m.Resource).where(m.Resource.lineage_id == res.lineage_id)) if res.lineage_id else [res]:
+        r.student_visible = body.visible
     db.commit()
     return _resource_out(db, res)
 

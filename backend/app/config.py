@@ -92,6 +92,30 @@ class Settings(BaseSettings):
     """Fichiers importés par les enseignants (hors du dépôt ; volume dédié sous Docker)."""
     max_upload_mb: int = 20
 
+    # Espace Vie de classe : notifications par e-mail (lot VC1). Sans serveur SMTP, les notifications restent
+    # visibles dans l'application et les e-mails sont marqués « non envoyés ».
+    public_url: str = Field("", validation_alias=_env("public_url"))
+    """Adresse de NEORYS vue par les familles (liens des e-mails), ex. https://neorys.mon-ecole.ma."""
+    smtp_host: str = Field("", validation_alias=_env("smtp_host"))
+    smtp_port: int = Field(587, validation_alias=_env("smtp_port"))
+    smtp_username: str = Field("", validation_alias=_env("smtp_username"))
+    smtp_password: str = Field("", validation_alias=_env("smtp_password"), repr=False)
+    smtp_from: str = Field("", validation_alias=_env("smtp_from"))
+    """Adresse d'envoi de l'établissement, ex. « Collège Atlas <vie-de-classe@college-atlas.ma> »."""
+    smtp_security: str = Field("starttls", validation_alias=_env("smtp_security"))
+    """`starttls` (port 587), `ssl` (port 465) ou `none` (relais local)."""
+    notify_interval_seconds: int = Field(60, validation_alias=_env("notify_interval_seconds"))
+    """Envoi des e-mails en attente par le serveur lui-même, toutes les N secondes ; 0 : seulement par la commande
+    `python -m app.cli notify-send` (cron)."""
+
+    # Absences et retards : SMS aux parents (docs/26-absences-retards.md). L'opérateur est à négocier avec
+    # l'établissement : `none` (aucun SMS), `log` (écrit dans le journal, pour les essais) ou `http` (passerelle
+    # de l'opérateur, appelée en POST JSON {"to", "text", "sender"} avec le jeton en en-tête Authorization).
+    sms_provider: str = Field("none", validation_alias=_env("sms_provider"))
+    sms_http_url: str = Field("", validation_alias=_env("sms_http_url"))
+    sms_http_token: str = Field("", validation_alias=_env("sms_http_token"), repr=False)
+    sms_sender: str = Field("NEORYS", validation_alias=_env("sms_sender"))
+
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Connexion par l'ENT, via Keycloak (OpenID Connect). Désactivée par défaut : comptes locaux seulement.

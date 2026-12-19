@@ -266,6 +266,16 @@ def my_grades(db: Session = Depends(get_db), user: m.User = Depends(student)):
     return moodle.my_grades(db, user)
 
 
+@grades.get("/me/report")
+def my_report(db: Session = Depends(get_db), user: m.User = Depends(student)):
+    """Relevé de notes de l'élève, par matière (espace Vie de classe)."""
+    from app.services import releve
+
+    out = releve.report(db, user)
+    db.commit()
+    return out
+
+
 @grades.get("/me/{record_id}")
 def my_plan(record_id: str, db: Session = Depends(get_db), user: m.User = Depends(student)):
     try:
@@ -274,6 +284,21 @@ def my_plan(record_id: str, db: Session = Depends(get_db), user: m.User = Depend
         raise _fail(exc) from exc
     db.commit()
     return out
+
+
+@grades.get("/me/{record_id}/next")
+def my_plan_next(record_id: str, db: Session = Depends(get_db), user: m.User = Depends(student)):
+    """Exercice suivant pendant l'accompagnement après ce contrôle (mode « après un contrôle »)."""
+    from app.api.common import course_pack_row, load_pack_cached
+    from app.services import remediation as rem
+
+    try:
+        out = moodle.plan(db, user, record_id)
+    except moodle.MoodleError as exc:
+        raise _fail(exc) from exc
+    crs = get_course(db, out["course"]["code"])
+    db.commit()
+    return rem.next_out(out, load_pack_cached(db, course_pack_row(db, crs)))
 
 
 # --------------------------------------------------------------------------- côté prof
