@@ -4,9 +4,11 @@
 #
 #   ./scripts/keycloak-dev.sh            télécharge Keycloak la première fois, configure NEORYS et le lance (port 8080)
 #   ./scripts/keycloak-dev.sh --reset    efface la base de Keycloak et réimporte les deux royaumes
+#   ./scripts/keycloak-dev.sh --no-start prépare tout (Java, Keycloak, royaumes, backend/.env) sans lancer Keycloak
 #   KC_HOST=192.168.1.20 ./scripts/keycloak-dev.sh   adresse vue par le navigateur (défaut : première IP de la VM)
 #
 # À lancer dans un deuxième terminal, à côté de ./scripts/dev.sh. Ctrl+C arrête Keycloak.
+# Pour qu'il tourne en permanence (démarrage de la VM, arrière-plan) : ./scripts/keycloak-service.sh install (docs/31).
 # Console d'administration : http://<IP>:8080/admin (admin / admin, développement uniquement).
 set -euo pipefail
 
@@ -16,10 +18,12 @@ KC_PORT="${KC_PORT:-8080}"
 VAR="$ROOT/backend/var/keycloak"
 KC_HOME="$VAR/keycloak-$KC_VERSION"
 RESET=false
+START=true
 for arg in "$@"; do
   case "$arg" in
     --reset) RESET=true ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    --no-start) START=false ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Option inconnue : $arg" >&2; exit 2 ;;
   esac
 done
@@ -86,8 +90,11 @@ set_env OIDC_CLIENT_SECRET "$CLIENT_SECRET"
 set_env OIDC_IDP_HINT ent-demo
 echo "OIDC_ISSUER=$KC_URL/realms/neorys (redémarrer ./scripts/dev.sh pour la prendre en compte)"
 if [ -x "$ROOT/backend/.venv/bin/python" ]; then
-  (cd "$ROOT/backend" && .venv/bin/alembic upgrade head >/dev/null && .venv/bin/python -m app.cli ent-demo-links)
+  # Sans effet bloquant : au démarrage de la VM, PostgreSQL peut ne pas être encore prêt, Keycloak démarre quand même.
+  (cd "$ROOT/backend" && .venv/bin/alembic upgrade head >/dev/null && .venv/bin/python -m app.cli ent-demo-links) \
+    || echo "Liens ENT de démonstration non écrits (base NEORYS indisponible ?) : relancer ./scripts/keycloak-dev.sh --no-start"
 fi
+$START || { echo "Keycloak est prêt, non lancé (--no-start)."; exit 0; }
 
 # --------------------------------------------------------------------------- lancement
 step "Keycloak $KC_VERSION sur $KC_URL"

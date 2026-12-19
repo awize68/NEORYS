@@ -64,6 +64,9 @@ cd /opt/NEORYS
 ./scripts/dev.sh                    # 2e terminal : API (8000) et interface (5173)
 ```
 
+Pour que Keycloak tourne en permanence (démarrage avec la VM, sans terminal) : `./scripts/keycloak-service.sh install`,
+voir [docs/31](31-keycloak-permanent.md). Le premier terminal n'est alors plus nécessaire.
+
 Sans Keycloak, `./scripts/dev.sh` suffit : les comptes locaux restent disponibles. Une fois les royaumes
 réimportés, les lancements suivants de Keycloak se font sans `--reset`.
 

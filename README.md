@@ -23,6 +23,7 @@ L'application est navigable de bout en bout sur le scénario de démonstration (
 | Capsules et connexion ENT dans la Vie de classe : parents par l'ENT, capsule après un contrôle, « Mes capsules » du dossier Cours | [docs/28-capsules-et-ent-vie-de-classe.md](docs/28-capsules-et-ent-vie-de-classe.md) |
 | Contrôles préparés avec NEORYS et passés dans Moodle : proposition argumentée, validation par le prof, import guidé, résultats lus question par question | [docs/29-controles-moodle.md](docs/29-controles-moodle.md) |
 | Mettre à jour la VM de test avec toutes les nouveautés (branche, dépendances, démo, lancement) | [docs/30-mise-a-jour-vm.md](docs/30-mise-a-jour-vm.md) |
+| Faire tourner Keycloak en permanence sur la VM (service systemd, démarrage automatique) | [docs/31-keycloak-permanent.md](docs/31-keycloak-permanent.md) |
 | Pack de chapitre (YAML) | [data/packs/maths-equations-inequations-1/](data/packs/maths-equations-inequations-1/) |
 | Données de démonstration (élèves fictifs, traces) | [data/demo/](data/demo/) |
 | Corpus de test : supports d'enseignants fictifs (DOCX, PDF, PPTX) et vérité terrain, 2 chapitres | [data/corpus/](data/corpus/) |
@@ -80,7 +81,7 @@ La configuration est dans `backend/.env` (copié de [backend/.env.example](backe
 
 ### Connexion par l'ENT (Keycloak)
 
-Dans un deuxième terminal, `./scripts/keycloak-dev.sh` télécharge Keycloak (une fois), configure `backend/.env` et lance un ENT simulé (comptes fictifs, mot de passe `demo`). Relancer ensuite `./scripts/dev.sh` : l'écran de connexion propose « Se connecter avec l'ENT ». Détails, branchement d'un vrai ENT ou du GAR, et traces xAPI : [docs/11](docs/11-connexion-ent-et-traces-xapi.md).
+Dans un deuxième terminal, `./scripts/keycloak-dev.sh` télécharge Keycloak (une fois), configure `backend/.env` et lance un ENT simulé (comptes fictifs, mot de passe `demo`). Relancer ensuite `./scripts/dev.sh` : l'écran de connexion propose « Se connecter avec l'ENT ». Détails, branchement d'un vrai ENT ou du GAR, et traces xAPI : [docs/11](docs/11-connexion-ent-et-traces-xapi.md). Pour qu'il démarre avec la VM et tourne en arrière-plan : `./scripts/keycloak-service.sh install` ([docs/31](docs/31-keycloak-permanent.md)).
 
 ### Où tourne Ollama ?
 
