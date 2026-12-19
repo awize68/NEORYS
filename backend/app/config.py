@@ -131,9 +131,10 @@ class Settings(BaseSettings):
     """Espace de nommage des identifiants opaques (IDO) reçus : deux sources différentes ne se mélangent pas."""
     oidc_student_name: str = Field("prenom_initiale", validation_alias=_env("oidc_student_name"))
     """Nom d'élève conservé : `prenom_initiale` (Inès D.), `prenom` ou `complet`. Minimisation RGPD."""
-    oidc_role_map: str = Field("National_elv=student,National_ens=teacher,National_doc=teacher",
+    oidc_role_map: str = Field("National_elv=student,National_ens=teacher,National_doc=teacher,National_tut=parent",
                                validation_alias=_env("oidc_role_map"))
-    """Profils ENT/GAR acceptés et rôle NEORYS correspondant. Les autres (parents, personnels) sont refusés."""
+    """Profils ENT/GAR acceptés et rôle NEORYS correspondant (élève, enseignant, parent). Les autres (personnels de
+    direction, vie scolaire...) sont refusés pour l'instant."""
     oidc_discipline_map: str = Field("MATH=mathematiques,FRANC=francais", validation_alias=_env("oidc_discipline_map"))
     """Matière ENT (fragment du libellé ou du code, sans accent) -> discipline NEORYS. Un enseignant reçoit un cours
     par classe et par discipline qui a un pack installé, sans rien saisir."""

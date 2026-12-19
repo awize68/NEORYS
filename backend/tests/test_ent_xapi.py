@@ -38,8 +38,13 @@ def test_profiles_names_and_classes():
                                    given_name="Paul", family_name="Bernard"), s)
     assert (t.role, t.disciplines, display_name(t, s)) == ("teacher", ["mathematiques"], "M. Bernard")
     assert profile_from_claims(claims(ent_profils="National_elv", ent_classes="3B"), s).classes == [("3B", "3B")]
-    with pytest.raises(ProvisioningError):  # parent : pas encore d'accès
-        profile_from_claims(claims(ent_profils=["National_tut"]), s)
+    par = profile_from_claims(claims(ent_profils=["National_tut"], ent_enfants=["ent-demo-1001"],
+                                     given_name="Alex", family_name="Fictif"), s)
+    assert (par.role, par.children, display_name(par, s)) == ("parent", ["ent-demo-1001"], "Alex Fictif")
+    # un élève ne transmet pas d'enfants, même si l'attribut est là par erreur
+    assert profile_from_claims(claims(ent_enfants=["x"]), s).children == []
+    with pytest.raises(ProvisioningError):  # direction, vie scolaire : pas encore d'accès
+        profile_from_claims(claims(ent_profils=["National_dir"]), s)
     with pytest.raises(ProvisioningError):
         profile_from_claims(claims(ent_uai=None), s)
 
@@ -74,6 +79,23 @@ def test_new_teacher_gets_a_ready_course_without_typing_anything(db):
     other = provision(db, claims(ent_ido="prof-3", ent_profils=["National_ens"], ent_matieres=["MATHEMATIQUES"]))
     martin_course = db.scalar(select(m.Course).where(m.Course.code == "CRS-MATH-3A"))
     assert martin_course.teacher_id != other.id
+
+
+def test_parent_is_linked_to_the_children_the_ent_gives(db):
+    parent = provision(db, claims(ent_ido="par-1", ent_profils=["National_tut"], ent_classes=[],
+                                  ent_enfants=["ent-demo-1001", "inconnu-42"], given_name="Alex",
+                                  family_name="Fictif"))
+    ines = db.scalar(select(m.User).where(m.User.username == "ines"))
+    links = db.scalars(select(m.Guardianship).where(m.Guardianship.guardian_id == parent.id)).all()
+    assert parent.role == "parent" and parent.email is None and parent.phone is None
+    assert [g.student_id for g in links] == [ines.id]  # l'enfant inconnu de NEORYS est ignoré
+    assert links[0].consent_at is None  # le parent donnera son consentement à sa première visite
+    # aucune classe créée ni rejointe pour un parent
+    assert db.scalar(select(m.GroupMember).where(m.GroupMember.user_id == parent.id)) is None
+    # l'ENT ne lui attribue plus cet enfant : le lien disparaît
+    provision(db, claims(ent_ido="par-1", ent_profils=["National_tut"], ent_classes=[], ent_enfants=[]))
+    db.expire_all()
+    assert db.scalar(select(m.Guardianship).where(m.Guardianship.guardian_id == parent.id)) is None
 
 
 def test_unknown_school_is_refused(db):
@@ -163,10 +185,22 @@ def test_full_ent_login(client, fake_keycloak):
     assert not any(n.startswith("ent-") for n in names)
 
 
+def test_parent_logs_in_through_the_ent_then_consents(client, fake_keycloak):
+    r = _ent_login(client, fake_keycloak, claims(ent_ido="par-2", ent_profils=["National_tut"], ent_classes=[],
+                                                 ent_enfants=["ent-demo-1001"], given_name="Alex",
+                                                 family_name="Fictif"))
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["role"] == "parent"
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    kids = client.get("/api/parent/children", headers=h).json()
+    kids = kids.get("children", kids) if isinstance(kids, dict) else kids
+    assert [k["display_name"] for k in kids] == ["Inès (élève A)"] and kids[0]["consent"] is False
+
+
 def test_ent_login_rejects_forged_answers(client, fake_keycloak):
     assert _ent_login(client, fake_keycloak, claims(), state_override="autre").status_code == 401
     assert _ent_login(client, fake_keycloak, claims(), nonce_override="rejoue").status_code == 401
-    r = _ent_login(client, fake_keycloak, claims(ent_profils=["National_tut"]))
+    r = _ent_login(client, fake_keycloak, claims(ent_profils=["National_dir"]))
     assert r.status_code == 403 and r.json()["logout_url"]  # de quoi fermer la session ENT
     assert client.post("/api/auth/oidc/start", json={"redirect_uri": "http://evil.test/ailleurs"}).status_code == 400
 
@@ -208,7 +242,7 @@ def test_answers_and_hints_are_written_as_xapi(client, seeded_db):
         text = json.dumps([ev, hs], ensure_ascii=False)
         assert "Inès" not in text and "ines" not in text and str(ines_id) not in text and "18/6" not in text
         # rejouer le rattrapage ne duplique rien
-        assert xapi.backfill(db) == {"learning_event": 0, "hint_request": 0, "capsule_result": 0}
+        assert xapi.backfill(db) == {"learning_event": 0, "hint_request": 0, "capsule_result": 0, "exam_attempt": 0}
         out = io.StringIO()
         xapi.export_bkt(db, out)
         rows = list(csv.DictReader(io.StringIO(out.getvalue())))

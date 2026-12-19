@@ -479,7 +479,8 @@ def main(argv: list[str] | None = None) -> int:
             db.commit()
             if not args.quiet or any(counts.values()):
                 print(f"Traces xAPI ajoutées : {counts['learning_event']} réponse(s), "
-                      f"{counts['hint_request']} indice(s) ou solution(s), {counts['capsule_result']} capsule(s).")
+                      f"{counts['hint_request']} indice(s) ou solution(s), {counts['capsule_result']} capsule(s), "
+                      f"{counts['exam_attempt']} copie(s) d'annale.")
         elif args.cmd == "xapi-export":
             from app.services import xapi
 

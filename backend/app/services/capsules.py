@@ -254,6 +254,52 @@ def offers(db: Session, pack_row: m.ChapterPack, student_id, course_id) -> tuple
     return out, any(r.created_at.astimezone().date() == today for r in results)
 
 
+def after_test_offer(db: Session, student: m.User, record_id: str) -> dict[str, Any] | None:
+    """Après un contrôle (docs/27), la capsule qui reprend l'erreur type EN COURS de l'élève sur une compétence du
+    parcours de lacunes, si le professeur l'a validée. C'est le cas opportun : la note confirme que l'erreur
+    résiste. Mêmes garde-fous qu'après le cours : une capsule par jour, une capsule réussie ne revient pas, une
+    capsule « à reprendre » revient une fois à sa date. Lecture seule : rien n'est marqué, la note non plus."""
+    from app.api.common import course_pack_row, load_pack_cached
+    from app.services import moodle
+    from app.services import remediation as rem
+
+    plan = moodle.plan(db, student, record_id, touch=False)
+    crs = db.scalar(select(m.Course).where(m.Course.code == plan["course"]["code"]))
+    pack_row = course_pack_row(db, crs)
+    pack = load_pack_cached(db, pack_row)
+    comps = {link.id for part in plan["parts"] for step in part["steps"]
+             if (a := pack.activities.get(step["activity"])) is not None for link in a.competencies}
+    known = rem.student_misconceptions(db, student, crs)
+    caps, today_done = offers(db, pack_row, student.id, crs.id)
+    if today_done or plan.get("done") or not plan.get("below"):
+        return None
+    for c in caps:
+        mc = pack.misconceptions.get(c.target) if c.target_kind == "misconception" else None
+        if mc is None or known.get(mc.id) != "active" or not comps & set(mc.competencies):
+            continue
+        if c.due(date.today()):
+            return {"id": c.id, "title": c.title, "course": crs.code, "again": bool(c.decisions)}
+    return None
+
+
+def my_capsules(db: Session, student: m.User, course: m.Course) -> list[dict[str, Any]]:
+    """Capsules que l'élève a déjà rencontrées dans ce cours, pour les revoir depuis son dossier « Cours ».
+    Une capsule jamais proposée n'y figure pas : on ne la découvre que dans les cas opportuns."""
+    rows = db.execute(select(m.Capsule, m.CapsuleResult)
+                      .join(m.CapsuleResult, m.CapsuleResult.capsule_id == m.Capsule.id)
+                      .where(m.CapsuleResult.student_id == student.id, m.CapsuleResult.course_id == course.id,
+                             m.Capsule.status == "validated")
+                      .order_by(m.CapsuleResult.created_at)).all()
+    out: dict[uuid.UUID, dict[str, Any]] = {}
+    for cap, res in rows:
+        e = out.setdefault(cap.id, {"id": str(cap.id), "title": cap.title, "passages": 0})
+        e["passages"] += 1
+        e["decision"] = res.decision
+        e["at"] = res.created_at
+        e["next_review"] = res.next_review
+    return sorted(out.values(), key=lambda x: x["at"], reverse=True)
+
+
 def record_result(db: Session, capsule: m.Capsule, student: m.User, course: m.Course,
                   payload: dict[str, Any], row_id: uuid.UUID | None = None) -> m.CapsuleResult:
     s = summarize_result(payload)

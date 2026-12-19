@@ -55,8 +55,10 @@ fi
 # shellcheck disable=SC1090
 . "$SECRETS"
 
-if $RESET || [ ! -f "$VAR/host" ] || [ "$(cat "$VAR/host")" != "$HOST" ]; then
-  # Première fois, ou la VM a changé d'adresse : les adresses de retour sont dans les royaumes, on réimporte.
+REALMS_SUM="$(cat "$ROOT/keycloak/realm-neorys.json" "$ROOT/keycloak/realm-ent-demo.json" | sha256sum | cut -c1-16)"
+if $RESET || [ ! -f "$VAR/host" ] || [ "$(cat "$VAR/host")" != "$HOST" ] \
+   || [ "$(cat "$VAR/realms.sum" 2>/dev/null)" != "$REALMS_SUM" ]; then
+  # Première fois, VM qui a changé d'adresse, ou royaumes modifiés dans le dépôt : on réimporte.
   step "Royaumes neorys et ent-demo pour $KC_URL"
   rm -rf "$KC_HOME/data/h2" "$KC_HOME/data/import"
   mkdir -p "$KC_HOME/data/import"
@@ -66,6 +68,7 @@ if $RESET || [ ! -f "$VAR/host" ] || [ "$(cat "$VAR/host")" != "$HOST" ]; then
         "$ROOT/keycloak/$f" > "$KC_HOME/data/import/$f"
   done
   echo "$HOST" > "$VAR/host"
+  echo "$REALMS_SUM" > "$VAR/realms.sum"
 fi
 
 # --------------------------------------------------------------------------- NEORYS : backend/.env et démo
@@ -92,7 +95,7 @@ cat <<MSG
 Connexion par l'ENT simulé : http://$HOST:5173 > « Se connecter avec l'ENT », mot de passe demo pour tous.
   martin (Mme Martin, 3e A)   tom, ines, sami (leurs traces de démo)   lina (nouvelle élève de 3e A)
   bernard (M. Bernard, 3e B : son cours est créé à sa première connexion)   noe (élève de 3e B)
-  parent (profil parent : refusé)
+  parent (Alex Fictif, parent d'Inès : consentement puis « Mes enfants »)   direction (profil non ouvert : refusé)
 MSG
 export KC_BOOTSTRAP_ADMIN_USERNAME="${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}"
 export KC_BOOTSTRAP_ADMIN_PASSWORD="${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin}"

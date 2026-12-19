@@ -13,7 +13,7 @@ préparer un modèle appris de la maîtrise (BKT, puis éventuellement DKT).*
   discipline est installé. Les élèves sont inscrits dans leur classe à leur propre connexion.
 - « Se déconnecter » ferme aussi la session ENT. C'est indispensable sur un poste partagé de salle informatique :
   sinon l'élève suivant serait connecté sous le nom du précédent.
-- Un profil non prévu (parent, personnel) voit un message clair et un lien pour se déconnecter de l'ENT.
+- Les parents sont acceptés depuis le lot Vie de classe (docs/28). Un profil non prévu (direction, vie scolaire) voit un message clair et un lien pour se déconnecter de l'ENT.
 
 ## 2. Architecture
 
@@ -162,6 +162,7 @@ Comptes de l'ENT simulé (mot de passe `demo`) :
 | `lina` | nouvelle élève : compte créé, inscrite en 3e A, apparaît dans la classe de Mme Martin |
 | `bernard` | nouvel enseignant de 3e B : son cours de mathématiques est créé à sa première connexion |
 | `noe` | élève de 3e B : rejoint la classe de M. Bernard |
-| `parent` | profil parent : refusé, avec un lien pour se déconnecter de l'ENT |
+| `parent` | parent d'Inès : relié à elle, charte à accepter, puis « Mes enfants » (docs/28) |
+| `direction` | profil non ouvert : refusé, avec un lien pour se déconnecter de l'ENT |
 
 Console d'administration Keycloak : `http://<IP>:8080/admin` (admin / admin, développement uniquement).

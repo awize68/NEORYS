@@ -96,6 +96,42 @@ function DocRow({ doc, courseCode }: { doc: Doc; courseCode: string }) {
   );
 }
 
+interface MyCapsule {
+  id: string;
+  title: string;
+  passages: number;
+  decision: "valide" | "consolidation" | "remediation";
+}
+
+/** Capsules déjà faites dans la matière, à revoir (docs/28). Une capsule jamais proposée n'apparaît pas. */
+function MyCapsules({ courseCode }: { courseCode: string }) {
+  const q = useQuery({
+    queryKey: ["my-capsules", courseCode],
+    queryFn: () => api<{ capsules: MyCapsule[] }>(`/api/students/me/capsules?course=${encodeURIComponent(courseCode)}`),
+  });
+  const caps = q.data?.capsules ?? [];
+  if (caps.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="text-lg font-semibold text-slate-800">✨ {t("lib.capsulesTitle")}</h2>
+      <p className="text-sm text-slate-500">{t("lib.capsulesText")}</p>
+      <ul className="space-y-2">
+        {caps.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
+            <span className="text-sm">
+              <span className="font-medium text-slate-800">{c.title}</span>
+              <span className="ms-2 text-xs text-slate-500">{t(`lib.capsuleState.${c.decision}`)}</span>
+            </span>
+            <Link to={`/moi/capsules/${c.id}?cours=${encodeURIComponent(courseCode)}`} className="rounded-md border border-violet-200 px-3 py-1 text-sm text-violet-700 hover:bg-violet-50">
+              {t("lib.capsuleRedo")}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function CourseSubjectPage() {
   const { courseCode = "" } = useParams();
   const q = useQuery({ queryKey: ["library", courseCode], queryFn: () => api<SubjectOut>(`/api/me/library/${courseCode}`) });
@@ -126,6 +162,7 @@ export function CourseSubjectPage() {
           <ul className="space-y-2">{s.other.map((d) => <DocRow key={d.id} doc={d} courseCode={s.code} />)}</ul>
         </section>
       )}
+      <MyCapsules courseCode={s.code} />
       <section className="rounded-xl border border-violet-200 bg-violet-50 p-4">
         <h2 className="font-semibold text-violet-900">🧭 {t("lib.tutorTitle")}</h2>
         <p className="mt-1 text-sm text-violet-900/80">{t("lib.tutorText")}</p>

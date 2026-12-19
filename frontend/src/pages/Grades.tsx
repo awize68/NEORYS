@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AfterTestCapsule } from "../components/AfterTestCapsule";
 import { Card, ErrorBox, Loading, Pill } from "../components/ui";
 import { fmtDate, fmtNumber, t } from "../i18n";
 import { api } from "../lib/api";
@@ -96,6 +97,7 @@ export function GradePlanPage() {
         )}
       </div>
 
+      {p.below && !p.done && <AfterTestCapsule record={p.id} />}
       {p.parts.length === 0 && <p className="text-sm text-slate-500">{t("grades.noSkills")}</p>}
       {p.parts.map((part, i) => (
         <Card key={part.key} title={<span>{i + 1}. {part.label}</span>} actions={<StudentStatePill state={part.state} />}>

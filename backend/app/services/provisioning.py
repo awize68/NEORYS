@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import unicodedata
+import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app.config import Settings, get_settings
+from app.i18n.messages import tr
 from app.services import plans
 from app.tenancy import refs
 from app.tenancy.permissions import grant_default
@@ -49,6 +51,8 @@ class EntProfile:
     given_name: str = ""
     family_name: str = ""
     civility: str = ""
+    children: list[str] = field(default_factory=list)
+    """Parent : identifiants opaques (IDO) de ses enfants, transmis par l'ENT. Rien d'autre sur eux."""
 
 
 def _list(v: Any) -> list[str]:
@@ -75,18 +79,19 @@ def _split_code(value: str) -> tuple[str, str]:
 
 def profile_from_claims(claims: dict[str, Any], s: Settings | None = None) -> EntProfile:
     s = s or get_settings()
-    roles = {k.lower(): v for k, v in _pairs(s.oidc_role_map)} | {"student": "student", "teacher": "teacher"}
+    roles = {k.lower(): v for k, v in _pairs(s.oidc_role_map)} | {
+        "student": "student", "teacher": "teacher", "parent": "parent"}
     found = {roles[p.lower()] for p in _list(claims.get("ent_profils")) if p.lower() in roles}
-    role = "teacher" if "teacher" in found else "student" if "student" in found else None
+    # Un enseignant qui est aussi parent d'élève se connecte en enseignant (un compte par rôle viendra plus tard).
+    role = next((r for r in ("teacher", "student", "parent") if r in found), None)
     if role is None:
-        raise ProvisioningError("NEORYS est ouvert aux élèves et aux enseignants. Ce profil ENT n'y a pas encore "
-                                "accès.")
+        raise ProvisioningError(tr("ent.profile"))
     uai = (_list(claims.get("ent_uai")) or [""])[0].upper()
     if not uai:
-        raise ProvisioningError("L'ENT n'a pas indiqué l'établissement (UAI).")
+        raise ProvisioningError(tr("ent.noUai"))
     subject = (_list(claims.get("ent_ido")) or [str(claims.get("sub") or "")])[0]
     if not subject:
-        raise ProvisioningError("L'ENT n'a pas transmis d'identifiant.", 401)
+        raise ProvisioningError(tr("ent.noId"), 401)
     disc_map = [(_fold(k), v) for k, v in _pairs(s.oidc_discipline_map)]
     disciplines: list[str] = []
     for mat in _list(claims.get("ent_matieres")):
@@ -97,10 +102,13 @@ def profile_from_claims(claims: dict[str, Any], s: Settings | None = None) -> En
                       classes=[_split_code(c) for c in _list(claims.get("ent_classes"))], disciplines=disciplines,
                       given_name=str(claims.get("given_name") or "").strip(),
                       family_name=str(claims.get("family_name") or "").strip(),
-                      civility=(_list(claims.get("ent_civilite")) or [""])[0])
+                      civility=(_list(claims.get("ent_civilite")) or [""])[0],
+                      children=_list(claims.get("ent_enfants")) if role == "parent" else [])
 
 
 def display_name(p: EntProfile, s: Settings) -> str:
+    if p.role == "parent":
+        return " ".join(x for x in (p.given_name, p.family_name) if x) or "Parent"
     if p.role == "teacher":
         if p.civility and p.family_name:
             return f"{p.civility} {p.family_name}"
@@ -121,14 +129,14 @@ def provision(db: Session, claims: dict[str, Any], s: Settings | None = None) ->
     inst_id = refs.find(db, refs.UAI, "institution", p.uai)
     inst = db.get(m.Institution, inst_id) if inst_id else None
     if inst is None:
-        raise ProvisioningError(f"Cet établissement (UAI {p.uai}) n'est pas encore inscrit à NEORYS.")
+        raise ProvisioningError(tr("ent.unknownSchool", uai=p.uai))
     link = db.scalar(select(m.ExternalIdentity).where(m.ExternalIdentity.provider == s.oidc_provider_name,
                                                       m.ExternalIdentity.subject == p.subject))
     user = db.get(m.User, link.user_id) if link else None
     if user is not None and (user.deleted_at is not None or user.institution_id != inst.id):
-        raise ProvisioningError("Ce compte n'est plus actif dans NEORYS.")
+        raise ProvisioningError(tr("ent.inactive"))
     if user is not None and user.role == "admin":
-        raise ProvisioningError("Un compte d'administration ne se connecte pas par l'ENT.")
+        raise ProvisioningError(tr("ent.admin"))
     if user is None:
         digest = hashlib.sha256(f"{s.oidc_provider_name}:{p.subject}".encode()).hexdigest()[:12]
         user = m.User(institution_id=inst.id, role=p.role, display_name=display_name(p, s),
@@ -145,11 +153,42 @@ def provision(db: Session, claims: dict[str, Any], s: Settings | None = None) ->
         user.display_name = display_name(p, s)
         user.role = p.role
     link.last_login_at = datetime.now(UTC)
-    groups = _sync_groups(db, inst, user, p)
-    if p.role == "teacher":
-        _sync_courses(db, inst, user, groups, p.disciplines, s)
+    if p.role == "parent":
+        _sync_children(db, inst, user, p, s)
+    else:
+        groups = _sync_groups(db, inst, user, p)
+        if p.role == "teacher":
+            _sync_courses(db, inst, user, groups, p.disciplines, s)
     db.flush()
     return user
+
+
+def _sync_children(db: Session, inst: m.Institution, parent: m.User, p: EntProfile, s: Settings) -> None:
+    """Relie le parent aux enfants que l'ENT lui attribue, s'ils ont déjà un compte NEORYS dans l'établissement.
+
+    Le consentement n'est pas donné par l'ENT : le parent accepte la charte à sa première visite, enfant par
+    enfant, comme un parent invité par l'établissement (docs/22). Pour un compte parent né de l'ENT, l'ENT fait
+    foi : un enfant qui n'est plus dans sa liste est délié."""
+    wanted: set[uuid.UUID] = set()
+    for ido in p.children:
+        uid = db.scalar(select(m.ExternalIdentity.user_id).where(m.ExternalIdentity.provider == s.oidc_provider_name,
+                                                                 m.ExternalIdentity.subject == ido))
+        child = db.get(m.User, uid) if uid else None
+        if child is None or child.role != "student" or child.institution_id != inst.id or child.deleted_at:
+            continue  # enfant pas encore connecté à NEORYS : il sera relié à la prochaine connexion du parent
+        wanted.add(child.id)
+        if db.scalar(select(m.Guardianship).where(m.Guardianship.guardian_id == parent.id,
+                                                  m.Guardianship.student_id == child.id)) is None:
+            db.add(m.Guardianship(guardian_id=parent.id, student_id=child.id, institution_id=inst.id,
+                                  relation="guardian", legal=True, receives_grades=True))
+            db.add(m.AuditLog(actor="system:ent", action="guardian.link", object_type="app_user",
+                              object_id=child.id, details={"guardian": str(parent.id), "source": "ent"}))
+    if parent.password_hash == NO_PASSWORD:
+        for g in db.scalars(select(m.Guardianship).where(m.Guardianship.guardian_id == parent.id)):
+            if g.student_id not in wanted:
+                db.add(m.AuditLog(actor="system:ent", action="guardian.unlink", object_type="app_user",
+                                  object_id=g.student_id, details={"guardian": str(parent.id), "source": "ent"}))
+                db.delete(g)
 
 
 def _sync_groups(db: Session, inst: m.Institution, user: m.User, p: EntProfile) -> list[m.Group]:

@@ -1,6 +1,8 @@
 """« Préparer le Brevet / le Bac » (lot S10) : bibliothèque d'annales par pays, relecture, travail de l'élève."""
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -211,6 +213,11 @@ def test_teacher_sees_mock_exam_results_of_the_class(client, seeded_db):
     client.post(f"/api/exams/attempts/{a['attempt']['id']}/questions/{q11['id']}/answer", json={"answer": "8/10"},
                 headers=ines)
     client.post(f"/api/exams/attempts/{a['attempt']['id']}/submit", headers=ines)
+    with session_factory(seeded_db)() as db:  # copie rendue : une trace xAPI pseudonymisée (docs/28)
+        st = db.scalar(select(m.XapiStatement.statement).where(
+            m.XapiStatement.source_id == uuid.UUID(a["attempt"]["id"])))
+        assert st["verb"]["id"].endswith("/completed") and st["result"]["score"]["raw"] == 0
+        assert "8/10" not in str(st) and "Inès" not in str(st)
     r = client.get(f"/api/exams/classes/{code}/results", headers=t).json()
     assert r["exams"][0]["code"] == "brevet"
     row = next(s for s in r["students"] if s["name"].startswith("Inès"))
