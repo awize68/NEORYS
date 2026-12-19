@@ -6,6 +6,7 @@ import { ACTION, MASTERY, MASTERY_ORDER, RECO_STATUS } from "../lib/labels";
 import { t } from "../i18n";
 import ExamResults from "../components/ExamResults";
 import { CourseGradesCard } from "./Grades";
+import { ClassTestsLink } from "./ClassTests";
 
 export default function Dashboard() {
   const { courseCode = "" } = useParams();
@@ -178,6 +179,7 @@ export default function Dashboard() {
         </Card>
       </div>
       <CourseGradesCard courseCode={courseCode} />
+      <ClassTestsLink courseCode={courseCode} />
       <ExamResults courseCode={courseCode} studentLink={studentLink} />
     </div>
   );

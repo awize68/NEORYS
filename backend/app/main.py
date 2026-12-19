@@ -14,6 +14,7 @@ from app.api import (
     attendance,
     auth,
     capsules,
+    class_tests,
     country_packs,
     courses,
     exams,
@@ -70,7 +71,7 @@ def create_app() -> FastAPI:
     for r in (auth.router, courses.router, students.router, referential.router, analysis.router, admin.router,
               resources.router, tutor.router, review.router, capsules.router, administration.router, home.router,
               country_packs.router, offline.router, exams.router, lti.router, lti.grades, family.router,
-              notifications.router, library.router, attendance.router):
+              notifications.router, library.router, attendance.router, class_tests.router):
         app.include_router(r)
 
     @app.get("/api/health", tags=["santé"])
